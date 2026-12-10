@@ -65,6 +65,9 @@ public sealed record StudyCase(
 public sealed record StudyTlxItem(string Key, StudyText Label, StudyText Low, StudyText High);
 
 /// <param name="Practice">One practice case per kind of screen, in order: NEWS2 only, with a concern, with an AI alert.</param>
+/// <param name="BreakHalfway">
+/// A rest after half of the cases. The two halves of the file are then shown as two blocks, so balance each half.
+/// </param>
 public sealed record StudyDefinition(
     string StudyId,
     string Version,
@@ -73,7 +76,8 @@ public sealed record StudyDefinition(
     IReadOnlyList<StudyCase> Cases,
     IReadOnlyList<StudyText> Sus,
     IReadOnlyList<StudyTlxItem> Tlx,
-    IReadOnlyList<StudyTerm>? Glossary = null)
+    IReadOnlyList<StudyTerm>? Glossary = null,
+    bool BreakHalfway = false)
 {
     public static readonly IReadOnlyList<string> TlxKeys = ["mental", "physical", "temporal", "performance", "effort", "frustration"];
 
@@ -86,6 +90,9 @@ public sealed record StudyDefinition(
 
     /// <summary>Condition C is offered only when every case has an AI alert.</summary>
     public bool OffersAi => Cases.All(c => c.AiAlert is not null);
+
+    /// <summary>How many cases come before the break; null without one.</summary>
+    public int? BreakAfter => BreakHalfway ? Cases.Count / 2 : null;
 
     public StudyCase? Case(string id) => Cases.FirstOrDefault(c => c.Id == id);
 
@@ -142,6 +149,11 @@ public sealed record StudyDefinition(
         foreach (var id in Cases.Select(c => c.Id).Concat(Practice.Select(c => c.Id)).GroupBy(id => id, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1))
         {
             yield return $"Duplicate case id '{id.Key}'.";
+        }
+
+        if (BreakHalfway && Cases.Count % 2 != 0)
+        {
+            yield return "A break halfway needs an even number of cases.";
         }
 
         var kinds = Cases.Count > 0 && OffersAi ? 3 : 2;

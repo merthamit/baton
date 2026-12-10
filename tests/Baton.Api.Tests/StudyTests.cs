@@ -215,6 +215,52 @@ public class StudyAssignmentTests
     }
 }
 
+public class StudyBreakTests
+{
+    private static readonly StudyCondition[] AB = [StudyCondition.A, StudyCondition.B];
+
+    private static StudyDefinition WithBreak => StudySamples.WithCases(24) with { BreakHalfway = true };
+
+    [Fact]
+    public void With_a_break_each_half_of_the_file_is_shown_on_one_side_of_it()
+    {
+        var study = WithBreak;
+        var halves = study.Cases.Select(c => c.Id).Chunk(12).ToList();
+
+        for (var n = 1; n <= 4; n++)
+        {
+            var trials = StudyAssignment.Assign(study, AB, $"H{n:00}", n);
+            var first = trials.Take(12).ToList();
+
+            Assert.Equal(Enumerable.Range(0, 24), trials.Select(t => t.Index));
+            Assert.Contains(halves, h => h.Order().SequenceEqual(first.Select(t => t.CaseId).Order()));
+            Assert.Equal(6, first.Count(t => t.Condition == StudyCondition.A)); // both screens equally on each side
+            Assert.Equal(12, trials.Count(t => t.Condition == StudyCondition.A));
+        }
+    }
+
+    [Fact]
+    public void Over_four_participants_each_half_comes_first_twice_and_once_per_rotation()
+    {
+        var seen = Enumerable.Range(1, 4)
+            .Select(n => StudyAssignment.Assign(WithBreak, AB, $"H{n:00}", n))
+            .Select(trials => (FirstHalfFirst: trials.Take(12).Any(t => t.CaseId == "C01"), C01: trials.Single(t => t.CaseId == "C01").Condition))
+            .ToList();
+
+        Assert.Equal(4, seen.Distinct().Count());
+    }
+
+    [Fact]
+    public void Only_an_even_number_of_cases_can_have_a_break_halfway()
+    {
+        var json = StudySamples.Edited(root => root["breakHalfway"] = true); // the sample has three cases
+
+        Assert.Contains("even number", Assert.Throws<InvalidDataException>(() => StudyDefinition.Parse(json)).Message, StringComparison.Ordinal);
+        Assert.Null(StudySamples.Sample.BreakAfter);
+        Assert.Equal(12, WithBreak.BreakAfter);
+    }
+}
+
 public class StudyStoreTests
 {
     private sealed class FakeTime : TimeProvider

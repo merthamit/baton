@@ -66,6 +66,8 @@ export interface StudySessionView {
   sus: string[];
   tlx: { key: string; label: string; low: string; high: string }[];
   glossary: GlossaryEntry[];
+  /** A rest is offered once this many cases are answered; null when there is none. */
+  breakAfter: number | null;
 }
 
 export interface CaseAnswer {

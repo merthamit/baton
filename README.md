@@ -173,13 +173,17 @@ cue is wrong? It is a research prototype for an ethics application, not a valida
   screen (not recorded) → every case once → SUS and raw NASA-TLX → a comparison of the screens (ranks, how often each
   cue seemed right, how it was used) → thank you. On every case: the decision, worry about the patient (0–10), and
   confidence. The instructions say that a concern and an AI alert can both be wrong, not how often; the cards carry no
-  warning of their own, so the two are compared fairly. Each case shows the patient, every set scored by the NEWS2 engine and only the cue of its
-  condition; the participant never sees the condition letter, the expert answer or whether the cue was right. Answers
+  warning of their own, so the two are compared fairly. Each case shows the patient, every set scored by the NEWS2 engine
+  and only the cue of its condition; the participant never sees the condition letter, the expert answer or whether the cue was right. Answers
   are taken in order and cannot be changed. Decision time is measured on the screen in milliseconds; the first decision pressed
   and its time are kept too.
 - **Assignment:** case *i* is in group *i* mod *k*; participant *n* sees group *g* in condition (*g* + *n*) mod *k*, so
   over *k* participants every case meets every condition once. The order is a shuffle seeded from the study id and the
   code (reproducible).
+- **Break:** with `"breakHalfway": true` in the case file the participant rests after half of the cases. The first and
+  second half of the file then stay on their own side of the break (balance each half), and which half comes first
+  alternates, so recruit in multiples of four for A + B. The next case appears, and its time starts, only when the
+  participant goes on; they can also return on another day through the same link.
 - **Case file** (`Baton:StudyFile`, JSON): consent text, three practice cases (NEWS2 only, a concern, an AI alert; two
   without AI alerts), cases (patient, chart notes, observation sets, a graded
   concern 0–3 and an AI alert, each with whether it is correct and which action it points to, and the expert answer),

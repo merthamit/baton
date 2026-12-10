@@ -28,6 +28,7 @@ export function Participant({ sessionId }: { sessionId: string }) {
   const [problem, setProblem] = useState<'gone' | 'error' | null>(null);
   const [instructed, setInstructed] = useState(false);
   const [practiced, setPracticed] = useState(0);
+  const [rested, setRested] = useState(false);
   const [consentError, setConsentError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -44,7 +45,7 @@ export function Participant({ sessionId }: { sessionId: string }) {
   }, [load]);
 
   // The page starts at the top for every new step, so the patient line is read first.
-  const step = view ? [view.status, view.consented, view.profiled, instructed, practiced, view.answered, view.questionnairesDone].join('-') : '';
+  const step = view ? [view.status, view.consented, view.profiled, instructed, practiced, view.answered, rested, view.questionnairesDone].join('-') : '';
   useEffect(() => {
     document.querySelector('.study-main')?.scrollIntoView?.({ block: 'start' });
   }, [step]);
@@ -162,6 +163,24 @@ export function Participant({ sessionId }: { sessionId: string }) {
           return null;
         }}
       />
+    );
+  }
+
+  // The next case is not mounted during the break, so its decision time starts only when the nurse goes on.
+  if (view.answered === view.breakAfter && !rested) {
+    return (
+      <article className="study-case">
+        <section className="study-card">
+          <h2>{t.studyBreakTitle}</h2>
+          <p>{t.studyBreakText(view.answered, view.total)}</p>
+          <p className="study-note">{t.studyBreakLater}</p>
+          <div className="study-actions">
+            <button type="button" className="btn confirm" onClick={() => setRested(true)}>
+              {t.studyBreakDone}
+            </button>
+          </div>
+        </section>
+      </article>
     );
   }
 

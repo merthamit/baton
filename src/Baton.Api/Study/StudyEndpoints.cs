@@ -49,7 +49,8 @@ public sealed record StudySessionView(
     IReadOnlyList<TrialView> Trials,
     IReadOnlyList<string> Sus,
     IReadOnlyList<TlxView> Tlx,
-    IReadOnlyList<TermView> Glossary);
+    IReadOnlyList<TermView> Glossary,
+    int? BreakAfter);
 
 public sealed record StudySessionSummary(string Id, string Participant, string ConditionSet, DateTimeOffset StartedAt, int Answered, int Total, StudyStatus Status);
 
@@ -122,7 +123,8 @@ public static class StudyEndpoints
                 s.Trials.Where(t => study.Case(t.CaseId) is not null).Select(t => new TrialView(t.Index, View(study.Case(t.CaseId)!, t.Condition, language))).ToList(),
                 study.Sus.Select(q => q.In(language)).ToList(),
                 study.Tlx.Select(q => new TlxView(q.Key, q.Label.In(language), q.Low.In(language), q.High.In(language))).ToList(),
-                (study.Glossary ?? []).Select(g => new TermView(g.Term.In(language), g.Text.In(language))).ToList()));
+                (study.Glossary ?? []).Select(g => new TermView(g.Term.In(language), g.Text.In(language))).ToList(),
+                study.BreakAfter));
         });
 
         app.MapPost("/api/study/sessions/{id}/consent", (string id, StudyConsentRequest body, StudyStore store) => Done(store.Consent(id, body.Agreed)));

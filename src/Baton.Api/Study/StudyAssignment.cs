@@ -29,13 +29,33 @@ public static class StudyAssignment
             .ToList();
 
         var random = new Random(Seed($"{study.StudyId}|{code.ToUpperInvariant()}"));
-        for (var i = assigned.Count - 1; i > 0; i--)
+        if (study.BreakAfter is not { } half)
         {
-            var j = random.Next(i + 1);
-            (assigned[i], assigned[j]) = (assigned[j], assigned[i]);
+            Shuffle(assigned, random);
+            return Numbered(assigned);
         }
 
-        return assigned.Select((a, i) => new StudyTrial(i, a.Id, a.Condition)).ToList();
+        // Each half of the file stays on its own side of the break, shuffled within itself, so both sides keep the file's
+        // balance. Which half comes first changes every k participants, so it crosses with the rotation of the conditions.
+        var first = assigned.Take(half).ToList();
+        var second = assigned.Skip(half).ToList();
+        Shuffle(first, random);
+        Shuffle(second, random);
+        return Numbered(participantNumber / k % 2 == 0 ? first.Concat(second) : second.Concat(first));
+    }
+
+    private static void Shuffle<T>(List<T> items, Random random)
+    {
+        for (var i = items.Count - 1; i > 0; i--)
+        {
+            var j = random.Next(i + 1);
+            (items[i], items[j]) = (items[j], items[i]);
+        }
+    }
+
+    private static List<StudyTrial> Numbered(IEnumerable<(string Id, StudyCondition Condition)> ordered)
+    {
+        return ordered.Select((a, i) => new StudyTrial(i, a.Id, a.Condition)).ToList();
     }
 
     /// <summary>FNV-1a over UTF-8: the same seed on every machine and .NET version (string.GetHashCode is randomised).</summary>

@@ -56,6 +56,7 @@ const session = (overrides: Partial<StudySessionView> = {}): StudySessionView =>
     { ...withConcern, id: 'P2' },
   ],
   glossary: [],
+  breakAfter: null,
   trials: [
     { index: 0, case: withConcern },
     { index: 1, case: plain },
@@ -258,6 +259,25 @@ describe('participant flow', () => {
     route({ '/api/study/sessions/s1': () => respond(200, { ...view, practice: [...view.practice, { ...withAi, id: 'P3' }] }) });
     renderIn(<Participant sessionId="s1" />);
     expect(await screen.findByText(/Both the concern and the AI alert can be wrong/)).toBeInTheDocument();
+  });
+
+  it('offers a rest halfway; the next case is not on screen, and not timed, until the nurse goes on', async () => {
+    route({ '/api/study/sessions/s1': () => respond(200, session({ consented: true, profiled: true, answered: 1, breakAfter: 1 })) });
+    renderIn(<Participant sessionId="s1" />);
+
+    expect(await screen.findByRole('heading', { name: 'Time for a break' })).toBeInTheDocument();
+    expect(screen.getByText(/You have finished 1 of 2 cases/)).toBeInTheDocument();
+    expect(screen.queryByText('What do you do now?')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'I am ready, go on' }));
+    expect(await screen.findByRole('heading', { name: 'Case 2 of 2' })).toBeInTheDocument();
+  });
+
+  it('shows the break only halfway, not on a later return', async () => {
+    const trials = [0, 1, 2, 3].map((index) => ({ index, case: plain }));
+    route({ '/api/study/sessions/s1': () => respond(200, session({ consented: true, profiled: true, answered: 3, total: 4, trials, breakAfter: 2 })) });
+    renderIn(<Participant sessionId="s1" />);
+
+    expect(await screen.findByRole('heading', { name: 'Case 4 of 4' })).toBeInTheDocument();
   });
 
   it('after the questionnaires asks to compare the screens, then thanks', async () => {
