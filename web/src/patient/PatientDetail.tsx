@@ -11,11 +11,13 @@ import { ScoreChart, type ChartMarker } from './ScoreChart';
 import './patient.css';
 
 /** Chart markers from the escalation records (the assessment shares the arrival's marker) and Baton's alerts. */
-function markersOf(records: EscalationRecordView[], events: WardEvent[]): ChartMarker[] {
+export function markersOf(records: EscalationRecordView[], events: WardEvent[]): ChartMarker[] {
   const fromRecords = records.flatMap<ChartMarker>((r, i) => {
     const key = `${r.kind}-${r.at}-${r.by}-${i}`;
     switch (r.kind) {
       case 'ConcernRaised':
+        // A grade 0 "not worried now" closes the flag; it is not a new one (WP1).
+        return r.level === 0 ? [] : [{ at: r.at, icon: 'flag', key }];
       case 'PatientOrFamilyConcern':
         return [{ at: r.at, icon: 'flag', key }];
       case 'Called':

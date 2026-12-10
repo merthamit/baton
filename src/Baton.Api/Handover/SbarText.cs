@@ -218,7 +218,10 @@ internal sealed class SbarText
     // Source labels
     public string ObservationsLabel(string time) => tr ? $"Ölçüm {time}" : $"Observations {time}";
 
-    public string ConcernLabel(string time) => tr ? $"Hemşire endişesi {time}" : $"Nurse concern {time}";
+    public string ConcernLabel(string time, int level = 2) =>
+        level == 0
+            ? (tr ? $"Artık endişe yok {time}" : $"No longer worried {time}")
+            : (tr ? $"Hemşire endişesi {time}" : $"Nurse concern {time}");
 
     public string FamilyLabel(string time) => tr ? $"Hasta/yakın endişesi {time}" : $"Patient/family concern {time}";
 

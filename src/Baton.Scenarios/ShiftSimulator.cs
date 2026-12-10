@@ -56,6 +56,7 @@ public static class ShiftSimulator
         ArgumentOutOfRangeException.ThrowIfNegative(options.NoiseLevel);
 
         var concerns = card.Events.Where(e => e.Kind == ScenarioEventKind.Concern).Select(e => e.Hour).Order().ToList();
+        var closes = card.Events.Where(e => e.Kind == ScenarioEventKind.ConcernClosed).Select(e => e.Hour).Order().ToList();
         var scale2 = card.Events.FirstOrDefault(e => e.Kind == ScenarioEventKind.Scale2Decision);
         var random = new Random(options.Seed);
 
@@ -97,7 +98,7 @@ public static class ShiftSimulator
                 events.Add(new ScenarioEvent(hour + CriticalCareCallDelayHours, ScenarioEventKind.CriticalCareCalled, $"NEWS2 {score.Total}: critical care team called"));
             }
 
-            hour = NextMeasurement(options.ShiftStart, hour, score, concerns);
+            hour = NextMeasurement(options.ShiftStart, hour, score, Effective(concerns, closes, hour));
             if (options.LateObservation is { } late && !lateApplied && Math.Abs(hour - late.DueHour) < 1e-6)
             {
                 lateApplied = true;
@@ -140,6 +141,18 @@ public static class ShiftSimulator
         return (truth, input, score);
     }
 
+    /// <summary>
+    /// The concerns that still act at <paramref name="hour"/> (WP1): one raised by then counts unless a grade 0 came
+    /// after it; one still ahead counts unless a grade 0 comes before its one-hour measurement.
+    /// </summary>
+    private static List<double> Effective(List<double> concerns, List<double> closes, double hour) =>
+        closes.Count == 0
+            ? concerns
+            : concerns.Where(c => c <= hour
+                    ? !closes.Any(x => x > c && x <= hour)
+                    : !closes.Any(x => x > c && x < c + MonitoringSchedule.ConcernResponse.TotalHours))
+                .ToList();
+
     private static double NextMeasurement(DateTimeOffset shiftStart, double hour, News2Result score, List<double> concerns)
     {
         var due = MonitoringSchedule.NextDue(shiftStart.AddHours(hour), score.Response, concerns.Select(c => shiftStart.AddHours(c)).ToList());
@@ -150,7 +163,7 @@ public static class ShiftSimulator
     // like the vitals do. Concerns and the Scale 2 decision stay where the card put them.
     private static ScenarioEvent Shifted(ScenarioEvent e, ScenarioCard card, SimulationOptions options)
     {
-        if (card.Delay is null || options.TreatmentDelayHours == 0 || e.Kind is ScenarioEventKind.Concern or ScenarioEventKind.Scale2Decision)
+        if (card.Delay is null || options.TreatmentDelayHours == 0 || e.Kind is ScenarioEventKind.Concern or ScenarioEventKind.ConcernClosed or ScenarioEventKind.Scale2Decision)
         {
             return e;
         }

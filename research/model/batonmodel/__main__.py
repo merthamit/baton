@@ -8,7 +8,7 @@ from pathlib import Path
 
 from .advisory import ALERT_AT, QUIET_BELOW
 from .data import OUTCOMES, MissingTable
-from .pipeline import run
+from .pipeline import TooFewEvents, run
 from .synthetic import write_synthetic
 
 
@@ -45,7 +45,7 @@ def main(argv: list[str] | None = None) -> int:
         else:
             data = write_synthetic(args.root / "data" / "synthetic", args.stays)
             out = run(data, args.root / "results" / "synthetic", boots=args.boots)
-    except MissingTable as error:
+    except (MissingTable, TooFewEvents) as error:
         print(f"error: {error}", file=sys.stderr)
         return 2
     print(f"Written to {out}")

@@ -36,7 +36,8 @@ def logistic_regression():
 
 
 def gradient_boosting(seed: int = 42):
-    return HistGradientBoostingClassifier(max_iter=300, learning_rate=0.05, early_stopping=True, random_state=seed)
+    # Early stopping on a validation set we pass in (split by patient), never on its own split by stay.
+    return HistGradientBoostingClassifier(max_iter=500, learning_rate=0.05, early_stopping=True, n_iter_no_change=20, random_state=seed)
 
 
 def coefficients(model, columns: list[str]) -> pd.DataFrame:

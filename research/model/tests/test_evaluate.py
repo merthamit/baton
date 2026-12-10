@@ -61,3 +61,34 @@ def test_the_calibration_table_has_ten_bins_of_mean_risk_and_observed_rate():
     assert len(table) == 10
     assert (table["mean_predicted"].diff().dropna() > 0).all()
     assert table["observed_rate"].iloc[-1] > table["observed_rate"].iloc[0]
+
+
+def test_a_lone_small_cell_in_a_group_takes_a_second_cell_with_it():
+    # The group total is published elsewhere, so one hidden cell could be found by subtraction.
+    table = pd.DataFrame({
+        "grouping": ["sex", "sex", "race", "race", "race"],
+        "group": ["F", "M", "A", "B", "C"],
+        "n": [500, 8, 400, 300, 9],
+        "events": [40, 3, 30, 25, 2],
+        "auroc": [0.8, 0.9, 0.7, 0.75, 0.6],
+    })
+    out = suppress(table, counts=["n", "events"], derived=["auroc"], group="grouping").set_index("group")
+    assert out.loc["M", "n"] == "<10" and out.loc["F", "n"] == "suppressed"
+    assert out.loc["F", "events"] == "suppressed" and pd.isna(out.loc["F", "auroc"])
+    assert out.loc["C", "n"] == "<10" and out.loc["B", "n"] == "suppressed" and out.loc["A", "n"] == "400"
+    assert out.loc["B", "events"] == "suppressed" and out.loc["A", "events"] == "30"
+    assert pd.isna(out.loc["B", "auroc"]) and out.loc["A", "auroc"] == 0.7
+
+
+def test_two_hidden_cells_need_no_complement():
+    table = pd.DataFrame({"grouping": ["g"] * 3, "n": [500, 8, 9], "events": [40, 3, 2], "auroc": [0.8, 0.9, 0.6]})
+    out = suppress(table, counts=["n", "events"], derived=["auroc"], group="grouping")
+    assert out.loc[0, "n"] == "500" and out.loc[0, "auroc"] == 0.8
+
+
+def test_the_validation_split_for_early_stopping_is_by_patient_too():
+    cohort = pd.DataFrame({"subject_id": np.repeat(np.arange(300), 2), "outcome": np.tile([0, 1], 300)})
+    train, _ = patient_split(cohort, seed=4)
+    fit, val = patient_split(cohort.loc[train], test_size=0.15, seed=4)
+    assert set(fit) | set(val) == set(train)
+    assert set(cohort.loc[fit, "subject_id"]).isdisjoint(cohort.loc[val, "subject_id"])

@@ -6,6 +6,7 @@ import { bed, chain } from '../fixtures';
 import { BedCard } from '../board/BedCard';
 import { ChainPanel } from '../patient/ChainPanel';
 import { ConfirmDialog } from './ConfirmDialog';
+import { markersOf } from '../patient/PatientDetail';
 
 // WP1: a concern has a grade (0 not worried now, 1 mild, 2 clear, 3 serious), entered with one tap and shown beside NEWS2.
 
@@ -69,5 +70,19 @@ describe('concern dialog', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Confirm' }));
 
     expect(onConfirm).toHaveBeenCalledWith({ text: 'Settled', tier: undefined, level: 0 });
+  });
+});
+
+describe('graded concern on the chart', () => {
+  it('flags an open concern but not a "not worried now"', () => {
+    const markers = markersOf(
+      [
+        { at: '2026-11-23T20:15:00+03:00', kind: 'ConcernRaised', by: 'Practitioner/synthetic-nurse', tier: null, text: 'Restless', simulated: null, level: 2 },
+        { at: '2026-11-23T22:00:00+03:00', kind: 'ConcernRaised', by: 'Practitioner/synthetic-nurse', tier: null, text: 'Settled', simulated: null, level: 0 },
+      ],
+      [],
+    );
+
+    expect(markers.map((m) => m.at)).toEqual(['2026-11-23T20:15:00+03:00']);
   });
 });

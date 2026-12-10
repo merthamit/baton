@@ -70,6 +70,19 @@ public class TryCourseTests
     }
 
     [Fact]
+    public void UserConcernClosedBeforeItActs_DoesNotTightenTheSchedule()
+    {
+        // WP1: a grade 0 "not worried now" at 15:30 closes the 15:00 concern before its one-hour measurement.
+        var result = Run(0, 2,
+            new TryAction(TryActionKind.Concern, At(7), "Looks unwell to me", Level: 2),
+            new TryAction(TryActionKind.Concern, At(7.5), "Settled", Level: 0));
+
+        Assert.DoesNotContain(result.Bed.Patient.Measurements, m => Math.Abs(m.Hour - 8) < 1e-6);
+        Assert.Equal(Scores(Watch[0]), Scores(result.Bed));
+        Assert.Contains(result.Records, r => r is ConcernRaised { Level: 0, Note: "Settled" });
+    }
+
+    [Fact]
     public void StablePatient_CourseUnchanged()
     {
         var result = Run(0, 2, Call(7));

@@ -13,6 +13,13 @@ from .data import load_cohort
 from .evaluate import SMALL_CELL, calibration, calibration_table, discrimination, suppress
 from .models import coefficients, features, gradient_boosting, logistic_regression, patient_split
 
+METRIC_VALUES = ["auroc", "auroc_low", "auroc_high", "auprc", "brier", "calibration_slope", "observed_minus_expected"]
+
+
+class TooFewEvents(ValueError):
+    """The test set has too few events or non-events to estimate anything (and to publish under the small-cell rule)."""
+
+
 GROUPS = {"age_band": "Age band", "gender": "Gender", "race_group": "Race group"}
 
 
@@ -39,7 +46,8 @@ def run(
     y = cohort["outcome"].to_numpy()
 
     lr = logistic_regression().fit(x.loc[train], y[train])
-    gb = gradient_boosting(seed).fit(x.loc[train], y[train])
+    fit, val = patient_split(cohort.loc[train], test_size=0.15, seed=seed)
+    gb = gradient_boosting(seed).fit(x.loc[fit], y[fit], X_val=x.loc[val], y_val=y[val])
     scores = {
         "NEWS2 (min)": (cohort.loc[test, "news2_min"].to_numpy(float), False),
         "NEWS2 (max)": (cohort.loc[test, "news2_max"].to_numpy(float), False),
@@ -47,6 +55,11 @@ def run(
         "Gradient boosting": (gb.predict_proba(x.loc[test])[:, 1], True),
     }
     y_test = y[test]
+    if y_test.sum() < SMALL_CELL or (len(y_test) - y_test.sum()) < SMALL_CELL or y[train].min() == y[train].max():
+        raise TooFewEvents(
+            f"The test set has {int(y_test.sum())} events in {len(y_test)} stays; at least {SMALL_CELL} events and "
+            f"{SMALL_CELL} non-events are needed. Use more data or a more common outcome."
+        )
 
     rows, calib, advisory = [], [], []
     for name, (score, is_probability) in scores.items():
@@ -56,11 +69,11 @@ def run(
         if is_probability:
             calib.append(calibration_table(y_test, score, name))
             advisory.append(band_table(y_test, score, name, quiet_below, alert_at))
-    metrics = suppress(pd.DataFrame(rows), ["n", "events"], ["auroc", "auroc_low", "auroc_high", "auprc"])
+    metrics = suppress(pd.DataFrame(rows), ["n", "events"], METRIC_VALUES)
     metrics.to_csv(out / "metrics.csv", index=False)
-    suppress(pd.concat(calib), ["n", "events"], ["mean_predicted", "observed_rate"]).to_csv(out / "calibration.csv", index=False)
+    suppress(pd.concat(calib), ["n", "events"], ["mean_predicted", "observed_rate"], group="model").to_csv(out / "calibration.csv", index=False)
 
-    suppress(pd.concat(advisory), ["n", "events"], ["observed_rate", "share_of_stays", "share_of_events"]).to_csv(out / "advisory.csv", index=False)
+    suppress(pd.concat(advisory), ["n", "events"], ["observed_rate", "share_of_stays", "share_of_events"], group="model").to_csv(out / "advisory.csv", index=False)
 
     test_frame = cohort.loc[test].reset_index(drop=True)
     sub = []
@@ -73,14 +86,14 @@ def run(
                 row[f"auroc {name}"] = discrimination(y_test[idx], score[idx], 0, seed)["auroc"] if ok else np.nan
             sub.append(row)
     sub = pd.DataFrame(sub)
-    suppress(sub, ["n", "events"], [c for c in sub.columns if c.startswith("auroc")]).to_csv(out / "subgroups.csv", index=False)
+    suppress(sub, ["n", "events"], [c for c in sub.columns if c.startswith("auroc")], group="grouping").to_csv(out / "subgroups.csv", index=False)
 
     bands = []
     for score in ["news2_min", "news2_max"]:
         grouped = cohort.groupby(_band(cohort[score]))["outcome"].agg(n="size", events="sum", observed_rate="mean").reset_index(names="band")
         grouped.insert(0, "score", "NEWS2 (min)" if score == "news2_min" else "NEWS2 (max)")
         bands.append(grouped)
-    suppress(pd.concat(bands), ["n", "events"], ["observed_rate"]).to_csv(out / "news2_range.csv", index=False)
+    suppress(pd.concat(bands), ["n", "events"], ["observed_rate"], group="score").to_csv(out / "news2_range.csv", index=False)
 
     coefficients(lr, list(x.columns)).to_csv(out / "coefficients.csv", index=False)
 

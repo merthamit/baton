@@ -40,6 +40,16 @@ public class GradedConcernSbarTests
     }
 
     [Fact]
+    public void A_zero_is_labelled_as_no_longer_worried_in_its_source()
+    {
+        var sbar = Build([new ConcernRaised(T(23, 20, 15), Nurse, "Restless", 2), new ConcernRaised(T(23, 23, 0), Nurse, "Settled", 0)]);
+
+        var labels = sbar.Sections.SelectMany(s => s.Sentences).SelectMany(s => s.Sources).Select(r => r.Label).ToList();
+        Assert.Contains("No longer worried 23:00", labels);
+        Assert.DoesNotContain("Nurse concern 23:00", labels);
+    }
+
+    [Fact]
     public void Only_the_latest_open_concern_is_recommended()
     {
         var sbar = Build([new ConcernRaised(T(23, 20, 15), Nurse, "Restless", 1), new ConcernRaised(T(23, 23, 0), Nurse, "Worse", 3)]);

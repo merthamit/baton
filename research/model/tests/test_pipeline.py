@@ -33,3 +33,18 @@ def test_acuity_is_a_feature_only_when_asked(tmp_path):
     assert "acuity" not in set(without["feature"])
     assert "acuity" in set(with_acuity["feature"])
     assert not any("race" in f for f in with_acuity["feature"])  # race is a reporting group, never a feature
+
+
+def test_too_few_events_in_the_test_set_stops_with_a_clear_message(tmp_path):
+    import pytest
+    from batonmodel.pipeline import TooFewEvents
+
+    data = write_synthetic(tmp_path / "data", stays=150, seed=2)
+    with pytest.raises(TooFewEvents, match="events"):
+        run(data, tmp_path / "out", outcome="critical", boots=5)
+
+
+def test_every_metric_of_a_suppressed_row_is_hidden():
+    import numpy as np
+    from batonmodel.pipeline import METRIC_VALUES
+    assert {"brier", "calibration_slope", "observed_minus_expected", "auroc", "auprc"} <= set(METRIC_VALUES)

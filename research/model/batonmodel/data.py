@@ -99,6 +99,8 @@ def load_cohort(root: Path | str, outcome: str = "critical") -> pd.DataFrame:
     if "hosp/admissions" in extra:
         died = set(extra["hosp/admissions"].loc[extra["hosp/admissions"]["hospital_expire_flag"] == 1, "hadm_id"])
         death = cohort["hadm_id"].isin(died).astype(int)
+    # A patient who died in the ED has no hospital admission: still the worst outcome, never a 0.
+    death = (death | (cohort["disposition"] == "EXPIRED")).astype(int)
 
     cohort["outcome"] = {
         "admission": admitted,

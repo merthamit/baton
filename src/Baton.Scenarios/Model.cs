@@ -34,6 +34,9 @@ public enum ScenarioEventKind
     /// <summary>Nurse "I am worried" flag. Triggers a measurement within 1 hour, then at least every 2 hours.</summary>
     Concern,
 
+    /// <summary>A nurse's grade 0 "not worried now" (WP1): earlier concerns stop tightening the schedule.</summary>
+    ConcernClosed,
+
     /// <summary>A clinician records the decision to use SpO2 Scale 2.</summary>
     Scale2Decision,
 

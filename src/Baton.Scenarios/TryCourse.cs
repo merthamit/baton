@@ -98,7 +98,10 @@ public static class TryCourse
         // The user's concerns replace the card's from the start on (they drive the 3C schedule).
         var events = card.Events
             .Where(e => !(e.Hour >= startHour && e.Kind is ScenarioEventKind.Concern or ScenarioEventKind.DoctorArrived or ScenarioEventKind.TreatmentStarted))
-            .Concat(actions.Where(a => a.Kind == TryActionKind.Concern).Select(a => new ScenarioEvent((a.At - shiftStart).TotalHours, ScenarioEventKind.Concern, a.Text ?? "")))
+            .Concat(actions.Where(a => a.Kind == TryActionKind.Concern).Select(a => new ScenarioEvent(
+                (a.At - shiftStart).TotalHours,
+                a.Level == ConcernRaised.None ? ScenarioEventKind.ConcernClosed : ScenarioEventKind.Concern,
+                a.Text ?? "")))
             .OrderBy(e => e.Hour)
             .ToList();
         var bed = Simulate(plan, card with { Events = events }, shiftStart, seed, bedIndex, noiseLevel, delay, until: startHour);

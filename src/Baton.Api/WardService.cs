@@ -220,6 +220,7 @@ public sealed class WardService(IVitalSignsSource source, EscalationOptions? esc
     private static readonly HashSet<ScenarioEventKind> ChainKinds =
     [
         ScenarioEventKind.Concern,
+        ScenarioEventKind.ConcernClosed,
         ScenarioEventKind.DoctorCalled,
         ScenarioEventKind.DoctorArrived,
         ScenarioEventKind.TreatmentStarted,

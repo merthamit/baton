@@ -111,7 +111,7 @@ public static class SbarBuilder
             record.At,
             record switch
             {
-                ConcernRaised => Text.ConcernLabel(Time(record.At)),
+                ConcernRaised concern => Text.ConcernLabel(Time(record.At), concern.Level),
                 PatientOrFamilyConcern => Text.FamilyLabel(Time(record.At)),
                 _ => CallOf(record) is { } call ? Text.CallLabel(call.Tier, Time(call.At)) : Text.PatientLabel,
             });

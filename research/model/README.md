@@ -24,9 +24,9 @@ python -m batonmodel run --data /path/to/mimic --outcome critical --out results/
 
 | `--outcome` | Meaning | Needs |
 |---|---|---|
-| `critical` (default) | ICU admission within 24 h of ED arrival, or death in hospital | icustays, admissions |
+| `critical` (default) | ICU admission within 24 h of ED arrival, or death in the ED or in hospital | icustays, admissions |
 | `icu_24h` | ICU admission within 24 h of ED arrival | icustays |
-| `hospital_death` | Death during the hospital admission | admissions |
+| `hospital_death` | Death in the ED (disposition EXPIRED) or during the hospital admission | admissions |
 | `admission` | Admitted from the ED | ED tables only |
 
 `--quiet-below` and `--alert-at` set the WP4 thresholds (defaults 0.03 and 0.20, see below). `--with-acuity` adds the triage nurse's ESI acuity (a judgement, not a measurement). `--boots` sets the bootstrap
@@ -63,7 +63,9 @@ samples for the AUROC interval, `--seed` the split.
 | `cohort.csv` | Cohort size, event rate, missing shares, settings |
 
 No file holds a patient-level row. A cell built on fewer than 10 people reads `<10`, and the rates or AUROCs built on
-it are left empty.
+it are left empty. Rows that add up to a published total (the bands, deciles and subgroups) never have a single hidden
+cell: its next-smallest neighbour is hidden too (`suppressed`), so nothing can be recovered by subtraction. A test set
+with fewer than 10 events or non-events stops the run with a message instead of a table.
 
 ## WP4: when should the AI stay silent?
 

@@ -57,23 +57,54 @@ def calibration_table(y, p, model: str, bins: int = 10) -> pd.DataFrame:
     return table
 
 
-def suppress(table: pd.DataFrame, counts: list[str], derived: list[str]) -> pd.DataFrame:
-    """Counts become text; a row with any count below SMALL_CELL (or fewer than SMALL_CELL non-events) loses its
-    derived values, and its small counts read "<10"."""
-    out = table.copy()
+def suppress(table: pd.DataFrame, counts: list[str], derived: list[str], group: str | None = None) -> pd.DataFrame:
+    """Applies the small-cell rule; counts become text.
+
+    A row is flagged when n, events or non-events is below SMALL_CELL: its derived values go, its events are hidden
+    and any count below SMALL_CELL reads "<10". The rows of a `group` add up to a total published elsewhere, so a
+    column with a single hidden cell in a group also hides its next-smallest cell ("suppressed"), and that row loses
+    its derived values too.
+    """
+    out = table.reset_index(drop=True).copy()
+    values = {c: out[c].astype(int) for c in counts}
     flagged = pd.Series(False, index=out.index)
     for column in counts:
-        flagged |= out[column] < SMALL_CELL
+        flagged |= values[column] < SMALL_CELL
     if "n" in counts and "events" in counts:
-        flagged |= (out["n"] - out["events"]) < SMALL_CELL
+        flagged |= (values["n"] - values["events"]) < SMALL_CELL
+
+    hidden = {c: values[c] < SMALL_CELL for c in counts}
+    if "events" in hidden:
+        hidden["events"] = hidden["events"] | flagged
+
+    groups = [out.index] if group is None else [rows.index for _, rows in out.groupby(group, sort=False)]
+    if group is not None:
+        for rows in groups:
+            for column in counts:
+                if hidden[column][rows].sum() == 1:
+                    visible = values[column][rows][~hidden[column][rows]]
+                    if len(visible):
+                        partner = visible.idxmin()
+                        hidden[column][partner] = True
+                        flagged[partner] = True
+                        if column == "n" and "events" in hidden:
+                            hidden["events"][partner] = True
+        # Hiding a partner's events can leave its own column with a single hidden cell: one more pass settles it.
+        for rows in groups:
+            for column in counts:
+                if hidden[column][rows].sum() == 1:
+                    visible = values[column][rows][~hidden[column][rows]]
+                    if len(visible):
+                        partner = visible.idxmin()
+                        hidden[column][partner] = True
+                        flagged[partner] = True
+
     for column in derived:
         out[column] = out[column].astype(float)
         out.loc[flagged, column] = np.nan
     for column in counts:
-        values = out[column]
-        text = values.astype(int).astype(str)
-        text[values < SMALL_CELL] = f"<{SMALL_CELL}"
-        if column == "events" and "n" in counts:
-            text[flagged & (values >= SMALL_CELL)] = "suppressed"
+        text = values[column].astype(str)
+        text[hidden[column]] = "suppressed"
+        text[values[column] < SMALL_CELL] = f"<{SMALL_CELL}"
         out[column] = text
     return out
