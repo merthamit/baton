@@ -184,6 +184,13 @@ cue is wrong? It is a research prototype for an ethics application, not a valida
   case and per questionnaire item: condition, cue, cue correctness, NEWS2, decision, expert answer, correct, followed
   the cue, confidence, decision time, SUS score, NASA-TLX raw score).
 
+## Research model (WP3)
+
+[`research/model/`](research/model/README.md) compares an emergency-department triage model with NEWS2 on
+MIMIC-IV-ED: one command from the PhysioNet folder to aggregate result tables (AUROC, calibration, subgroups). The
+credentialed data never enters this repository; the code is tested on a synthetic dataset in the same layout
+(`python -m batonmodel demo`).
+
 ## Tech stack
 
 ASP.NET Core (C#) with the Firely .NET SDK · React + TypeScript (Vite) ·

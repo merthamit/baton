@@ -33,3 +33,9 @@ artifacts/
 
 # Study mode session data (participant answers; never committed)
 study-data/
+
+# WP3 research model: credentialed data and result tables stay on the researcher's computer
+research/model/data/
+research/model/results/
+__pycache__/
+.pytest_cache/
