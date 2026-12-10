@@ -27,12 +27,19 @@ def auroc_ci(y, score, boots: int = 200, seed: int = 42) -> tuple[float, float, 
     return point, float(min(low, point)), float(max(high, point))
 
 
+def _unpenalised_logistic() -> LogisticRegression:
+    """scikit-learn 1.10 removed penalty=None and replaced C with alpha (= 1/C); pick what this version takes."""
+    if "alpha" in LogisticRegression().get_params():
+        return LogisticRegression(alpha=1e-12, max_iter=1000)
+    return LogisticRegression(C=1e12, max_iter=1000)
+
+
 def calibration(y, p) -> dict[str, float]:
     """Observed minus expected event rate, and the slope of a logistic recalibration on logit(p) (1 is ideal)."""
     y = np.asarray(y)
     p = np.clip(np.asarray(p, dtype=float), 1e-6, 1 - 1e-6)
     logit = np.log(p / (1 - p)).reshape(-1, 1)
-    slope = LogisticRegression(penalty=None, max_iter=1000).fit(logit, y).coef_[0, 0]
+    slope = _unpenalised_logistic().fit(logit, y).coef_[0, 0]
     return {"observed_minus_expected": float(y.mean() - p.mean()), "calibration_slope": float(slope), "brier": float(brier_score_loss(y, p))}
 
 
