@@ -15,16 +15,18 @@ interface LanguageState {
 
 const LanguageContext = createContext<LanguageState | null>(null);
 
-function readStored(): Lang {
+function readStored(fallback: Lang): Lang {
   try {
-    return localStorage.getItem(storageKey) === 'tr' ? 'tr' : 'en';
+    const stored = localStorage.getItem(storageKey);
+    return stored === 'tr' || stored === 'en' ? stored : fallback;
   } catch {
-    return 'en';
+    return fallback;
   }
 }
 
-export function LanguageProvider({ children }: { children: ReactNode }) {
-  const [lang, setLangState] = useState<Lang>(readStored);
+/** `defaultLang` applies only when the browser has no saved choice (the study runs in Turkish by default). */
+export function LanguageProvider({ children, defaultLang = 'en' }: { children: ReactNode; defaultLang?: Lang }) {
+  const [lang, setLangState] = useState<Lang>(() => readStored(defaultLang));
 
   useEffect(() => {
     document.documentElement.lang = lang;

@@ -30,3 +30,6 @@ Thumbs.db
 
 # Generated FHIR examples (written by tests, validated in CI)
 artifacts/
+
+# Study mode session data (participant answers; never committed)
+study-data/

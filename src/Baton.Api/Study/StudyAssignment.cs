@@ -1,0 +1,52 @@
+using System.Text;
+
+namespace Baton.Api.Study;
+
+/// <summary>One case in a participant's session: its place in the order and the condition it is shown in.</summary>
+public sealed record StudyTrial(int Index, string CaseId, StudyCondition Condition);
+
+/// <summary>
+/// Which case a participant sees in which condition, and in what order. Case i (file order) is in group i mod k; participant
+/// number n shows group g in condition (g + n) mod k, so over k participants every case meets every condition once
+/// (Latin-square rotation). The order is a shuffle seeded from the study id and the code: reproducible, never repeating a case.
+/// </summary>
+public static class StudyAssignment
+{
+    /// <summary>The digits of the code ("H07" → 7), or <paramref name="fallback"/> when it has none.</summary>
+    public static int ParticipantNumber(string code, int fallback)
+    {
+        var digits = new string((code ?? string.Empty).Where(char.IsAsciiDigit).ToArray());
+        return digits.Length > 0 && int.TryParse(digits.Length > 9 ? digits[^9..] : digits, out var n) ? n : fallback;
+    }
+
+    public static IReadOnlyList<StudyTrial> Assign(StudyDefinition study, IReadOnlyList<StudyCondition> conditions, string code, int participantNumber)
+    {
+        ArgumentNullException.ThrowIfNull(study);
+        ArgumentNullException.ThrowIfNull(conditions);
+        var k = conditions.Count;
+        var assigned = study.Cases
+            .Select((c, i) => (c.Id, Condition: conditions[((i % k) + participantNumber) % k]))
+            .ToList();
+
+        var random = new Random(Seed($"{study.StudyId}|{code.ToUpperInvariant()}"));
+        for (var i = assigned.Count - 1; i > 0; i--)
+        {
+            var j = random.Next(i + 1);
+            (assigned[i], assigned[j]) = (assigned[j], assigned[i]);
+        }
+
+        return assigned.Select((a, i) => new StudyTrial(i, a.Id, a.Condition)).ToList();
+    }
+
+    /// <summary>FNV-1a over UTF-8: the same seed on every machine and .NET version (string.GetHashCode is randomised).</summary>
+    private static int Seed(string text)
+    {
+        var hash = 2166136261u;
+        foreach (var b in Encoding.UTF8.GetBytes(text))
+        {
+            hash = unchecked((hash ^ b) * 16777619u);
+        }
+
+        return (int)(hash & 0x7FFFFFFF);
+    }
+}

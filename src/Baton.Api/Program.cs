@@ -52,6 +52,20 @@ builder.Services.AddSingleton<Baton.Api.Handover.IHandoverStore>(sp =>
         ? new Baton.Api.Handover.HapiHandoverStore(HapiVitalSignsSource.CreateClient(options.FhirBaseUrl))
         : new Baton.Api.Handover.InMemoryHandoverStore();
 });
+// Study mode (WP2): the case file is checked at startup; a bad file stops the API with the reason.
+builder.Services.AddSingleton(sp =>
+{
+    var options = sp.GetRequiredService<IOptions<BatonOptions>>().Value;
+    return Baton.Api.Study.StudyDefinition.Load(options.StudyFile ?? Path.Combine(AppContext.BaseDirectory, "Study", "sample-study.json"));
+});
+builder.Services.AddSingleton(sp =>
+{
+    var options = sp.GetRequiredService<IOptions<BatonOptions>>().Value;
+    var folder = Path.IsPathRooted(options.StudyDataPath)
+        ? options.StudyDataPath
+        : Path.Combine(sp.GetRequiredService<IHostEnvironment>().ContentRootPath, options.StudyDataPath);
+    return new Baton.Api.Study.StudyStore(folder, sp.GetRequiredService<Baton.Api.Study.StudyDefinition>(), sp.GetRequiredService<TimeProvider>());
+});
 builder.Services.AddSingleton(sp => new Baton.Api.Handover.HandoverService(
     sp.GetRequiredService<WardService>(),
     sp.GetRequiredService<IVitalSignsSource>(),
@@ -73,6 +87,7 @@ if (settings.TreatmentDelayHours < 0)
 }
 
 var source = app.Services.GetRequiredService<IVitalSignsSource>();
+app.Services.GetRequiredService<Baton.Api.Study.StudyStore>();
 app.Logger.LogInformation("Baton source: {Source} {Url}", settings.SourceName, settings.SourceName == BatonOptions.Hapi ? settings.FhirBaseUrl : "(generated in memory)");
 
 app.MapGet("/health", () => Results.Ok(new
@@ -314,6 +329,7 @@ app.MapPost("/api/handover/{patientId}", async (string patientId, HandoverConfir
 });
 
 Baton.Api.Shift.ShiftEndpoints.Map(app, source);
+Baton.Api.Study.StudyEndpoints.Map(app);
 
 GC.KeepAlive(source);
 app.Run();
@@ -442,6 +458,12 @@ public sealed class BatonOptions
     public double TreatmentDelayHours { get; set; }
 
     public DateTimeOffset ShiftStart { get; set; } = new(2026, 11, 23, 8, 0, 0, TimeSpan.FromHours(3));
+
+    /// <summary>Study mode: the case file. Empty uses the bundled synthetic sample (the real cases live outside the repo).</summary>
+    public string? StudyFile { get; set; }
+
+    /// <summary>Study mode: the folder for session files (one JSON-lines file per participant), relative to the content root.</summary>
+    public string StudyDataPath { get; set; } = "study-data";
 
     /// <summary>
     /// HAPI source: where the FHIR server calls back when subscribed resources change (live board). Empty: no

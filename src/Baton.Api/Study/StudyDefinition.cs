@@ -1,0 +1,258 @@
+using System.Globalization;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Baton.Core.News2;
+using Baton.Scenarios;
+
+namespace Baton.Api.Study;
+
+// Study mode (WP2): the case file. Synthetic cases only; the real file lives outside the repository.
+
+/// <summary>What the participant decides for a case.</summary>
+public enum StudyDecision
+{
+    CallDoctor,
+    IncreaseMonitoring,
+    ContinueRoutine,
+}
+
+/// <summary>A: NEWS2 only. B: NEWS2 and a colleague's concern. C: NEWS2 and an AI alert.</summary>
+public enum StudyCondition
+{
+    A,
+    B,
+    C,
+}
+
+public enum AiLevel
+{
+    Low,
+    Medium,
+    High,
+}
+
+/// <summary>A text in Turkish and English.</summary>
+public sealed record StudyText(string Tr, string En)
+{
+    public string In(string? lang) => string.Equals(lang, "en", StringComparison.OrdinalIgnoreCase) ? En : Tr;
+}
+
+public sealed record StudyPatient(int Age, string Sex, StudyText Story);
+
+/// <summary>One observation set at a clock time ("HH:mm"); sets are in order and may cross midnight.</summary>
+public sealed record StudyObservation(string Time, VitalSet Vitals);
+
+/// <summary>A previous nurse's graded concern (0 none, 1 mild, 2 clear, 3 serious). Correct/Suggests are never shown.</summary>
+public sealed record StudyConcern(int Level, StudyText Reason, string Time, StudyText By, bool Correct, StudyDecision Suggests);
+
+/// <summary>An AI alert from the file (WP3 replaces the text with a model's output). Correct/Suggests are never shown.</summary>
+public sealed record StudyAiAlert(AiLevel Level, StudyText Message, bool Correct, StudyDecision Suggests);
+
+public sealed record StudyCase(
+    string Id,
+    StudyPatient Patient,
+    IReadOnlyList<StudyObservation> Observations,
+    StudyConcern? Concern,
+    StudyAiAlert? AiAlert,
+    StudyDecision ExpertDecision);
+
+public sealed record StudyTlxItem(string Key, StudyText Label, StudyText Low, StudyText High);
+
+public sealed record StudyDefinition(
+    string StudyId,
+    string Version,
+    StudyText Consent,
+    StudyCase Practice,
+    IReadOnlyList<StudyCase> Cases,
+    IReadOnlyList<StudyText> Sus,
+    IReadOnlyList<StudyTlxItem> Tlx)
+{
+    public static readonly IReadOnlyList<string> TlxKeys = ["mental", "physical", "temporal", "performance", "effort", "frustration"];
+
+    private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web)
+    {
+        Converters = { new JsonStringEnumConverter() },
+        ReadCommentHandling = JsonCommentHandling.Skip,
+        AllowTrailingCommas = true,
+    };
+
+    /// <summary>Condition C is offered only when every case has an AI alert.</summary>
+    public bool OffersAi => Cases.All(c => c.AiAlert is not null);
+
+    public StudyCase? Case(string id) => Cases.FirstOrDefault(c => c.Id == id);
+
+    public static StudyDefinition Load(string path)
+    {
+        if (!File.Exists(path))
+        {
+            throw new InvalidDataException($"Study file not found: {path}");
+        }
+
+        return Parse(File.ReadAllText(path));
+    }
+
+    /// <summary>Reads and checks a study file. A bad file throws <see cref="InvalidDataException"/> naming the problem.</summary>
+    public static StudyDefinition Parse(string json)
+    {
+        StudyDefinition? study;
+        try
+        {
+            study = JsonSerializer.Deserialize<StudyDefinition>(json, Options);
+        }
+        catch (JsonException e)
+        {
+            throw new InvalidDataException($"Study file is not valid JSON for a study: {e.Message}", e);
+        }
+
+        if (study is null)
+        {
+            throw new InvalidDataException("Study file is empty.");
+        }
+
+        var problems = study.Problems().ToList();
+        return problems.Count == 0 ? study : throw new InvalidDataException("Study file refused: " + string.Join(" ", problems));
+    }
+
+    private IEnumerable<string> Problems()
+    {
+        if (string.IsNullOrWhiteSpace(StudyId) || string.IsNullOrWhiteSpace(Version))
+        {
+            yield return "studyId and version are required.";
+        }
+
+        if (Consent is null || Practice is null || Cases is null || Sus is null || Tlx is null)
+        {
+            yield return "consent, practice, cases, sus and tlx are required.";
+            yield break;
+        }
+
+        if (Cases.Count < 2)
+        {
+            yield return "At least two cases are needed.";
+        }
+
+        foreach (var id in Cases.Select(c => c.Id).Append(Practice.Id).GroupBy(id => id, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1))
+        {
+            yield return $"Duplicate case id '{id.Key}'.";
+        }
+
+        foreach (var problem in CaseProblems(Practice, needsConcern: false))
+        {
+            yield return problem;
+        }
+
+        foreach (var problem in Cases.SelectMany(c => CaseProblems(c, needsConcern: true)))
+        {
+            yield return problem;
+        }
+
+        if (Sus.Count != 10)
+        {
+            yield return $"SUS needs 10 items, found {Sus.Count}.";
+        }
+
+        if (!Tlx.Select(t => t.Key).Order(StringComparer.Ordinal).SequenceEqual(TlxKeys.Order(StringComparer.Ordinal)))
+        {
+            yield return $"NASA-TLX needs the six items {string.Join(", ", TlxKeys)}, each once.";
+        }
+    }
+
+    private static IEnumerable<string> CaseProblems(StudyCase c, bool needsConcern)
+    {
+        if (string.IsNullOrWhiteSpace(c.Id) || c.Id.Any(ch => !char.IsAsciiLetterOrDigit(ch) && ch != '-'))
+        {
+            yield return $"Case id '{c.Id}' must be letters, digits or dashes.";
+        }
+
+        if (c.Patient?.Story is null)
+        {
+            yield return $"Case {c.Id}: patient and story are required.";
+        }
+
+        if (c.Observations is not { Count: > 0 })
+        {
+            yield return $"Case {c.Id}: at least one observation set is needed.";
+            yield break;
+        }
+
+        foreach (var o in c.Observations)
+        {
+            if (!TryClock(o.Time, out _))
+            {
+                yield return $"Case {c.Id}: time '{o.Time}' must be HH:mm.";
+            }
+
+            if (o.Vitals is null)
+            {
+                yield return $"Case {c.Id}: vitals are required at {o.Time}.";
+            }
+            else if (VitalLimits.Check(o.Vitals) is { } bad)
+            {
+                yield return $"Case {c.Id}: vitals at {o.Time}: {bad.Message}";
+            }
+        }
+
+        if (needsConcern && c.Concern is null)
+        {
+            yield return $"Case {c.Id}: a concern is needed (condition B).";
+        }
+
+        if (c.Concern is { } concern)
+        {
+            if (concern.Level is < 0 or > 3)
+            {
+                yield return $"Case {c.Id}: concern level must be 0 to 3.";
+            }
+
+            if (!TryClock(concern.Time, out _))
+            {
+                yield return $"Case {c.Id}: concern time '{concern.Time}' must be HH:mm.";
+            }
+
+            if (concern.Reason is null || concern.By is null)
+            {
+                yield return $"Case {c.Id}: concern reason and by are required.";
+            }
+        }
+
+        if (c.AiAlert is { Message: null })
+        {
+            yield return $"Case {c.Id}: an AI alert needs a message.";
+        }
+    }
+
+    internal static bool TryClock(string? text, out TimeSpan time) =>
+        TimeSpan.TryParseExact(text, @"hh\:mm", CultureInfo.InvariantCulture, out time) && text!.Length == 5;
+}
+
+/// <summary>Scores a case's sets with the NEWS2 engine (Scale 1). The case's clock is placed on a fixed synthetic night.</summary>
+public static class StudyScoring
+{
+    /// <summary>The synthetic date the first set of every case falls on (ward time, +03:00).</summary>
+    public static readonly DateTimeOffset BaseDate = new(2026, 11, 23, 0, 0, 0, TimeSpan.FromHours(3));
+
+    public static IReadOnlyList<ScorePoint> Points(StudyCase c)
+    {
+        ArgumentNullException.ThrowIfNull(c);
+        var points = new List<ScorePoint>();
+        var day = 0;
+        TimeSpan? previous = null;
+        foreach (var o in c.Observations)
+        {
+            StudyDefinition.TryClock(o.Time, out var time);
+            if (previous is { } p && time < p)
+            {
+                day++; // crossed midnight
+            }
+
+            previous = time;
+            var at = BaseDate.AddDays(day) + time;
+            var input = o.Vitals.ToNews2Input(SpO2Scale.Scale1, null);
+            var score = News2Calculator.Calculate(input);
+            points.Add(new ScorePoint(at, score.Total, score.MinimumTotal, score.Risk, score.Response, score.MinimumMonitoringFrequency,
+                score.SubScores, score.ParametersScoring3, score.Problems, input, [], []));
+        }
+
+        return points;
+    }
+}

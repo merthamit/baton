@@ -1,0 +1,163 @@
+import { useEffect, useId, useRef, useState } from 'react';
+import { useT } from '../i18n/LanguageProvider';
+import { ObservationTable } from '../patient/ObservationTable';
+import { floorTierOf, riskText, shapeOf, tierOf } from '../risk';
+import { Shape } from '../ui/Icon';
+import { decisions, type CaseView, type StudyDecision } from './studyClient';
+
+interface CaseScreenProps {
+  view: CaseView;
+  heading: string;
+  /** A line under the heading (the practice case says it is not recorded). */
+  note?: string;
+  nextLabel?: string;
+  /** Saves the answer; resolves to an error message, or null when saved. */
+  onSubmit: (decision: StudyDecision, confidence: number, rtMs: number) => Promise<string | null>;
+}
+
+/** The cue's strength as filled dots out of three: the concern 0–3, the AI alert Low/Medium/High as 1–3. Same look for both. */
+function Dots({ filled }: { filled: number }) {
+  return (
+    <span className="cue-dots" aria-hidden="true">
+      {[1, 2, 3].map((n) => (
+        <span key={n} data-on={n <= filled || undefined} />
+      ))}
+    </span>
+  );
+}
+
+/**
+ * One study case: the patient, every set scored by the engine, the cue of this trial's condition (if any), then the
+ * decision and how sure. Decision time runs from the first paint to the last decision press, in whole milliseconds.
+ */
+export function CaseScreen({ view, heading, note, nextLabel, onSubmit }: CaseScreenProps) {
+  const { t } = useT();
+  const ids = { decision: useId(), confidence: useId() };
+  const [decision, setDecision] = useState<StudyDecision | null>(null);
+  const [confidence, setConfidence] = useState<number | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const shownAt = useRef<number | null>(null);
+  const decidedAt = useRef<number | null>(null);
+
+  useEffect(() => {
+    shownAt.current = performance.now();
+    // Measured from the frame the case is painted in, where the browser offers it.
+    if (typeof requestAnimationFrame === 'function') {
+      const frame = requestAnimationFrame(() => {
+        shownAt.current = performance.now();
+      });
+      return () => cancelAnimationFrame(frame);
+    }
+    return undefined;
+  }, []);
+
+  const latest = view.points.at(-1) ?? null;
+  const tier = tierOf(latest) ?? floorTierOf(latest);
+
+  const choose = (d: StudyDecision) => {
+    setDecision(d);
+    decidedAt.current = performance.now();
+  };
+
+  const submit = async () => {
+    if (!decision || !confidence || saving) {
+      return;
+    }
+    const rtMs = Math.max(0, Math.round((decidedAt.current ?? performance.now()) - (shownAt.current ?? performance.now())));
+    setSaving(true);
+    setError(null);
+    const problem = await onSubmit(decision, confidence, rtMs);
+    setSaving(false);
+    setError(problem);
+  };
+
+  return (
+    <article className="study-case">
+      <header className="study-case-head">
+        <h2>{heading}</h2>
+        {note && <p className="study-note">{note}</p>}
+      </header>
+
+      <section className="study-card patient">
+        <p className="study-patient">{t.studyPatientLine(view.patient.age, view.patient.sex)}</p>
+        <p className="study-story">{view.patient.story}</p>
+        {latest && (
+          <div className="study-latest" role="group" aria-label={t.studyLatest} data-tier={tier ?? 'none'} data-risk={latest.risk ?? undefined}>
+            <span className="study-latest-label muted">{t.studyLatest}</span>
+            <span className="score">
+              <Shape shape={shapeOf(tier)} />
+              <span className="score-n mono">{latest.total ?? '—'}</span>
+            </span>
+            <span className="risk">{riskText(latest, t)}</span>
+          </div>
+        )}
+        <ObservationTable points={view.points} scale2={false} />
+      </section>
+
+      {view.concern && (
+        <section className="study-card cue" aria-label={t.studyConcernTitle}>
+          <h3>{t.studyConcernTitle}</h3>
+          <p className="cue-level">
+            <Dots filled={view.concern.level} />
+            <strong>{t.studyConcernLevel(view.concern.level)}</strong>
+          </p>
+          <p>{view.concern.reason}</p>
+          <p className="muted">{t.studyConcernBy(view.concern.time, view.concern.by)}</p>
+        </section>
+      )}
+
+      {view.aiAlert && (
+        <section className="study-card cue" aria-label={t.studyAiTitle}>
+          <h3>{t.studyAiTitle}</h3>
+          <p className="cue-level">
+            <Dots filled={{ Low: 1, Medium: 2, High: 3 }[view.aiAlert.level]} />
+            <strong>{t.studyAiLevel(view.aiAlert.level)}</strong>
+          </p>
+          <p>{view.aiAlert.message}</p>
+          <p className="muted">{t.studyAiNote}</p>
+        </section>
+      )}
+
+      <section className="study-card study-answer">
+        <fieldset className="choice-group" aria-labelledby={ids.decision}>
+          <legend id={ids.decision}>{t.studyDecisionQ}</legend>
+          <div className="choices choices-3">
+            {decisions.map((d) => (
+              <label key={d} className="choice">
+                <input type="radio" name={`${ids.decision}-decision`} value={d} checked={decision === d} onChange={() => choose(d)} />
+                <span>{t.studyDecisionName(d)}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+        <fieldset className="choice-group" aria-labelledby={ids.confidence}>
+          <legend id={ids.confidence}>{t.studyConfidenceQ}</legend>
+          <div className="choices choices-5">
+            {[1, 2, 3, 4, 5].map((n) => (
+              <label key={n} className="choice">
+                <input type="radio" name={`${ids.confidence}-confidence`} value={n} checked={confidence === n} onChange={() => setConfidence(n)} />
+                <span className="choice-stack">
+                  <span className="mono choice-n">{n}</span>
+                  <span>{t.studyConfidenceName(n)}</span>
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+        {error && (
+          <p className="study-error" role="alert">
+            {error}
+          </p>
+        )}
+        <div className="study-actions">
+          <button type="button" className="btn confirm" disabled={!decision || !confidence || saving} onClick={() => void submit()}>
+            {saving ? t.studySaving : (nextLabel ?? t.studyNext)}
+          </button>
+        </div>
+      </section>
+    </article>
+  );
+}

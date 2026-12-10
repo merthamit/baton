@@ -1,0 +1,395 @@
+using System.Text.Json.Nodes;
+using Baton.Api.Study;
+
+namespace Baton.Api.Tests;
+
+internal static class StudySamples
+{
+    public static string SamplePath => Path.Combine(AppContext.BaseDirectory, "Study", "sample-study.json");
+
+    public static string SampleJson => File.ReadAllText(SamplePath);
+
+    public static StudyDefinition Sample => StudyDefinition.Parse(SampleJson);
+
+    /// <summary>The sample with a change applied to its JSON, for validation tests.</summary>
+    public static string Edited(Action<JsonObject> edit)
+    {
+        var node = JsonNode.Parse(SampleJson)!.AsObject();
+        edit(node);
+        return node.ToJsonString();
+    }
+
+    /// <summary>A study of <paramref name="count"/> copies of the first sample case (ids C01…).</summary>
+    public static StudyDefinition WithCases(int count)
+    {
+        var sample = Sample;
+        var cases = Enumerable.Range(1, count).Select(i => sample.Cases[0] with { Id = $"C{i:00}" }).ToList();
+        return sample with { Cases = cases };
+    }
+
+    public static string TempFolder()
+    {
+        var folder = Path.Combine(Path.GetTempPath(), "baton-study-tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        return folder;
+    }
+}
+
+public class StudyFileTests
+{
+    [Fact]
+    public void Sample_file_loads_with_its_cases_practice_and_questionnaires()
+    {
+        var study = StudyDefinition.Load(StudySamples.SamplePath);
+
+        Assert.Equal("baton-sample", study.StudyId);
+        Assert.Equal(3, study.Cases.Count);
+        Assert.Equal("P1", study.Practice.Id);
+        Assert.Equal(10, study.Sus.Count);
+        Assert.Equal(["mental", "physical", "temporal", "performance", "effort", "frustration"], study.Tlx.Select(t => t.Key));
+        Assert.True(study.OffersAi);
+        Assert.Equal(StudyDecision.CallDoctor, study.Cases[0].ExpertDecision);
+        Assert.Equal(3, study.Cases[0].Concern!.Level);
+        Assert.Equal(AiLevel.High, study.Cases[0].AiAlert!.Level);
+    }
+
+    [Fact]
+    public void A_case_is_scored_by_the_engine_from_its_vitals()
+    {
+        var points = StudyScoring.Points(StudySamples.Sample.Cases[0]);
+
+        Assert.Equal(3, points.Count);
+        Assert.Equal(7, points[^1].Total); // RR 24 +2, SpO2 94 +1, SBP 96 +2, HR 118 +2
+        Assert.True(points[^1].At > points[0].At); // 02:00 is the next day after 20:00
+        Assert.Equal(TimeSpan.FromHours(6), points[^1].At - points[0].At);
+    }
+
+    [Theory]
+    [InlineData("duplicate case id")]
+    [InlineData("SUS")]
+    [InlineData("NASA-TLX")]
+    [InlineData("concern level")]
+    [InlineData("time")]
+    [InlineData("vitals")]
+    [InlineData("concern")]
+    public void A_bad_file_is_refused_with_the_reason(string reason)
+    {
+        var json = StudySamples.Edited(root =>
+        {
+            var first = root["cases"]![0]!.AsObject();
+            switch (reason)
+            {
+                case "duplicate case id":
+                    root["cases"]![1]!["id"] = "S01";
+                    break;
+                case "SUS":
+                    root["sus"]!.AsArray().RemoveAt(0);
+                    break;
+                case "NASA-TLX":
+                    root["tlx"]![1]!["key"] = "mental";
+                    break;
+                case "concern level":
+                    first["concern"]!["level"] = 4;
+                    break;
+                case "time":
+                    first["observations"]![0]!["time"] = "25:00";
+                    break;
+                case "vitals":
+                    first["observations"]![0]!["vitals"]!["spO2"] = 9;
+                    break;
+                case "concern":
+                    first["concern"] = null;
+                    break;
+            }
+        });
+
+        var error = Assert.Throws<InvalidDataException>(() => StudyDefinition.Parse(json));
+        Assert.Contains(reason, error.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void Without_an_AI_alert_on_every_case_condition_C_is_not_offered()
+    {
+        var json = StudySamples.Edited(root => root["cases"]![2]!["aiAlert"] = null);
+
+        Assert.False(StudyDefinition.Parse(json).OffersAi);
+    }
+}
+
+public class StudyAssignmentTests
+{
+    [Theory]
+    [InlineData("H01", 0, 1)]
+    [InlineData("h-17", 0, 17)]
+    [InlineData("ABC", 5, 5)]
+    public void The_participant_number_is_the_digits_of_the_code_or_the_fallback(string code, int fallback, int expected) =>
+        Assert.Equal(expected, StudyAssignment.ParticipantNumber(code, fallback));
+
+    [Fact]
+    public void Every_case_is_shown_once_and_conditions_are_split_evenly()
+    {
+        var study = StudySamples.WithCases(12);
+
+        var trials = StudyAssignment.Assign(study, [StudyCondition.A, StudyCondition.B], "H01", 1);
+
+        Assert.Equal(12, trials.Count);
+        Assert.Equal(12, trials.Select(t => t.CaseId).Distinct().Count());
+        Assert.Equal(Enumerable.Range(0, 12), trials.Select(t => t.Index));
+        Assert.Equal(6, trials.Count(t => t.Condition == StudyCondition.A));
+        Assert.Equal(6, trials.Count(t => t.Condition == StudyCondition.B));
+    }
+
+    [Theory]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void Over_k_participants_each_case_meets_each_condition_exactly_once(int k)
+    {
+        var study = StudySamples.WithCases(12);
+        var conditions = new[] { StudyCondition.A, StudyCondition.B, StudyCondition.C }.Take(k).ToList();
+
+        var seen = Enumerable.Range(1, k)
+            .SelectMany(n => StudyAssignment.Assign(study, conditions, $"H{n:00}", n))
+            .GroupBy(t => t.CaseId);
+
+        foreach (var group in seen)
+        {
+            Assert.Equal(conditions.OrderBy(c => c), group.Select(t => t.Condition).OrderBy(c => c));
+        }
+    }
+
+    [Fact]
+    public void The_order_is_shuffled_and_the_same_for_the_same_code()
+    {
+        var study = StudySamples.WithCases(12);
+        var conditions = new[] { StudyCondition.A, StudyCondition.B };
+
+        var first = StudyAssignment.Assign(study, conditions, "H01", 1).Select(t => t.CaseId).ToList();
+        var again = StudyAssignment.Assign(study, conditions, "H01", 1).Select(t => t.CaseId).ToList();
+        var other = StudyAssignment.Assign(study, conditions, "H02", 1).Select(t => t.CaseId).ToList();
+
+        Assert.Equal(first, again);
+        Assert.NotEqual(study.Cases.Select(c => c.Id), first);
+        Assert.NotEqual(first, other);
+    }
+}
+
+public class StudyStoreTests
+{
+    private sealed class FakeTime : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; } = new(2027, 3, 1, 9, 0, 0, TimeSpan.Zero);
+
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
+
+    private static readonly StudyCondition[] AB = [StudyCondition.A, StudyCondition.B];
+
+    private static (StudyStore Store, StudySession Session) Consented(string folder, FakeTime? time = null)
+    {
+        var store = new StudyStore(folder, StudySamples.Sample, time ?? new FakeTime());
+        var session = store.Start("H01", AB).Session!;
+        Assert.Null(store.Consent(session.Id, agreed: true));
+        return (store, session);
+    }
+
+    [Fact]
+    public void A_started_session_has_its_trials_and_waits_for_consent()
+    {
+        var store = new StudyStore(StudySamples.TempFolder(), StudySamples.Sample, new FakeTime());
+
+        var session = store.Start("H01", AB).Session!;
+
+        Assert.Equal("H01", session.Code);
+        Assert.Equal(3, session.Trials.Count);
+        Assert.Equal(StudyStatus.InProgress, session.Status);
+        Assert.Equal("not-consented", store.Answer(session.Id, 0, StudyDecision.CallDoctor, 4, 1200)!.Code);
+    }
+
+    [Fact]
+    public void A_code_already_in_use_is_refused_whatever_its_case()
+    {
+        var store = new StudyStore(StudySamples.TempFolder(), StudySamples.Sample, new FakeTime());
+        store.Start("H01", AB);
+
+        Assert.Equal("code-taken", store.Start("h01", AB).Refusal!.Code);
+        Assert.Equal("bad-code", store.Start("H 01", AB).Refusal!.Code);
+        Assert.Equal("bad-conditions", store.Start("H02", [StudyCondition.B]).Refusal!.Code);
+    }
+
+    [Fact]
+    public void Answers_are_taken_in_order_once_each()
+    {
+        var (store, session) = Consented(StudySamples.TempFolder());
+
+        Assert.Equal("out-of-order", store.Answer(session.Id, 1, StudyDecision.CallDoctor, 3, 900)!.Code);
+        Assert.Null(store.Answer(session.Id, 0, StudyDecision.CallDoctor, 4, 1500));
+        Assert.Equal("already-answered", store.Answer(session.Id, 0, StudyDecision.ContinueRoutine, 2, 700)!.Code);
+        Assert.Equal("bad-confidence", store.Answer(session.Id, 1, StudyDecision.CallDoctor, 6, 700)!.Code);
+        Assert.Equal("bad-time", store.Answer(session.Id, 1, StudyDecision.CallDoctor, 3, -1)!.Code);
+        Assert.Single(store.Get(session.Id)!.Answers);
+    }
+
+    [Fact]
+    public void Questionnaires_come_after_every_case_and_finish_the_session()
+    {
+        var (store, session) = Consented(StudySamples.TempFolder());
+        int[] sus = [4, 2, 4, 2, 4, 2, 4, 2, 4, 2];
+        var tlx = new Dictionary<string, int> { ["mental"] = 60, ["physical"] = 10, ["temporal"] = 40, ["performance"] = 30, ["effort"] = 50, ["frustration"] = 20 };
+
+        Assert.Equal("cases-left", store.Questionnaires(session.Id, sus, tlx)!.Code);
+        for (var i = 0; i < 3; i++)
+        {
+            Assert.Null(store.Answer(session.Id, i, StudyDecision.IncreaseMonitoring, 3, 1000 + i));
+        }
+
+        Assert.Equal("bad-sus", store.Questionnaires(session.Id, [4, 2], tlx)!.Code);
+        Assert.Equal("bad-tlx", store.Questionnaires(session.Id, sus, new Dictionary<string, int> { ["mental"] = 50 })!.Code);
+        Assert.Null(store.Questionnaires(session.Id, sus, tlx));
+        Assert.Equal(StudyStatus.Completed, store.Get(session.Id)!.Status);
+        Assert.Equal("finished", store.Questionnaires(session.Id, sus, tlx)!.Code);
+    }
+
+    [Fact]
+    public void Declining_consent_withdraws_and_no_answer_is_taken()
+    {
+        var store = new StudyStore(StudySamples.TempFolder(), StudySamples.Sample, new FakeTime());
+        var session = store.Start("H01", AB).Session!;
+
+        Assert.Null(store.Consent(session.Id, agreed: false));
+
+        Assert.Equal(StudyStatus.Withdrawn, store.Get(session.Id)!.Status);
+        Assert.Equal("withdrawn", store.Answer(session.Id, 0, StudyDecision.CallDoctor, 3, 100)!.Code);
+    }
+
+    [Fact]
+    public void A_new_store_on_the_same_folder_reads_every_session_back()
+    {
+        var folder = StudySamples.TempFolder();
+        var time = new FakeTime();
+        var (store, session) = Consented(folder, time);
+        time.Now = time.Now.AddSeconds(30);
+        store.Answer(session.Id, 0, StudyDecision.CallDoctor, 5, 2345);
+
+        var reopened = new StudyStore(folder, StudySamples.Sample, new FakeTime());
+
+        var back = reopened.Get(session.Id)!;
+        Assert.Equal("H01", back.Code);
+        Assert.Equal(session.Trials, back.Trials);
+        Assert.NotNull(back.ConsentAt);
+        var answer = back.Answers[0];
+        Assert.Equal(StudyDecision.CallDoctor, answer.Decision);
+        Assert.Equal(5, answer.Confidence);
+        Assert.Equal(2345, answer.RtMs);
+        Assert.Equal(time.Now, answer.AnsweredAt);
+        Assert.Equal("code-taken", reopened.Start("H01", AB).Refusal!.Code);
+    }
+
+    [Fact]
+    public void Deleting_a_session_removes_its_file()
+    {
+        var folder = StudySamples.TempFolder();
+        var (store, session) = Consented(folder);
+
+        Assert.True(store.Delete(session.Id));
+
+        Assert.Null(store.Get(session.Id));
+        Assert.Empty(Directory.GetFiles(folder));
+        Assert.False(store.Delete(session.Id));
+        Assert.NotNull(store.Start("H01", AB).Session); // the code is free again
+    }
+}
+
+public class StudyCsvTests
+{
+    private static readonly DateTimeOffset At = new(2027, 3, 1, 9, 0, 0, TimeSpan.Zero);
+
+    private static StudySession Finished()
+    {
+        var study = StudySamples.Sample;
+        var trials = new List<StudyTrial> { new(0, "S02", StudyCondition.B), new(1, "S01", StudyCondition.A), new(2, "S03", StudyCondition.C) };
+        return new StudySession("abc", "H01", [StudyCondition.A, StudyCondition.B, StudyCondition.C], trials, At)
+        {
+            ConsentAt = At,
+            Answers =
+            {
+                [0] = new StudyAnswer(StudyDecision.CallDoctor, 4, 1500, At.AddMinutes(1)),
+                [1] = new StudyAnswer(StudyDecision.CallDoctor, 5, 900, At.AddMinutes(2)),
+                [2] = new StudyAnswer(StudyDecision.IncreaseMonitoring, 2, 3000, At.AddMinutes(3)),
+            },
+            Sus = [5, 1, 5, 1, 5, 1, 5, 1, 5, 1],
+            Tlx = new Dictionary<string, int> { ["mental"] = 60, ["physical"] = 0, ["temporal"] = 30, ["performance"] = 20, ["effort"] = 50, ["frustration"] = 20 },
+            FinishedAt = At.AddMinutes(5),
+        };
+    }
+
+    private static List<Dictionary<string, string>> Rows(string csv)
+    {
+        var lines = csv.TrimStart('﻿').Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
+        var header = lines[0].Split(',');
+        return lines.Skip(1).Select(l => header.Zip(l.Split(',')).ToDictionary(p => p.First, p => p.Second)).ToList();
+    }
+
+    [Fact]
+    public void The_header_names_every_column_in_order()
+    {
+        var csv = StudyCsv.Write(StudySamples.Sample, [], "1.0.0");
+
+        Assert.StartsWith("﻿", csv, StringComparison.Ordinal);
+        Assert.Equal(
+            "study_id,study_version,app_version,participant,condition_set,status,row_type,trial_index,case_id,condition,cue,cue_level,cue_correct,cue_suggests,news2_total,decision,expert_decision,is_correct,followed_cue,confidence,rt_ms,answered_at_utc,item,value",
+            csv.TrimStart('﻿').TrimEnd());
+    }
+
+    [Fact]
+    public void A_trial_row_says_what_was_shown_what_was_decided_and_whether_it_was_right()
+    {
+        var rows = Rows(StudyCsv.Write(StudySamples.Sample, [Finished()], "1.0.0"));
+        var concern = rows.Single(r => r["row_type"] == "trial" && r["trial_index"] == "0");
+        var none = rows.Single(r => r["row_type"] == "trial" && r["trial_index"] == "1");
+        var ai = rows.Single(r => r["row_type"] == "trial" && r["trial_index"] == "2");
+
+        Assert.Equal(("baton-sample", "sample-1", "1.0.0", "H01", "ABC", "completed"), (concern["study_id"], concern["study_version"], concern["app_version"], concern["participant"], concern["condition_set"], concern["status"]));
+        Assert.Equal(("S02", "B", "concern", "2", "0", "CallDoctor"), (concern["case_id"], concern["condition"], concern["cue"], concern["cue_level"], concern["cue_correct"], concern["cue_suggests"]));
+        Assert.Equal(("2", "CallDoctor", "ContinueRoutine", "0", "1"), (concern["news2_total"], concern["decision"], concern["expert_decision"], concern["is_correct"], concern["followed_cue"]));
+        Assert.Equal(("4", "1500", "2027-03-01T09:01:00Z"), (concern["confidence"], concern["rt_ms"], concern["answered_at_utc"]));
+
+        Assert.Equal(("none", "", "", "", "7", "1"), (none["cue"], none["cue_level"], none["cue_correct"], none["cue_suggests"], none["news2_total"], none["is_correct"]));
+        Assert.Equal("", none["followed_cue"]);
+        Assert.Equal(("ai", "Low", "0", "0", "1"), (ai["cue"], ai["cue_level"], ai["cue_correct"], ai["followed_cue"], ai["is_correct"]));
+    }
+
+    [Fact]
+    public void Questionnaire_rows_carry_each_item_and_the_scores()
+    {
+        var rows = Rows(StudyCsv.Write(StudySamples.Sample, [Finished()], "1.0.0"));
+        string Value(string item) => rows.Single(r => r["item"] == item)["value"];
+
+        Assert.Equal(10, rows.Count(r => r["row_type"] == "sus" && r["item"].StartsWith("sus_", StringComparison.Ordinal) && r["item"] != "sus_score"));
+        Assert.Equal("5", Value("sus_1"));
+        Assert.Equal("100", Value("sus_score"));
+        Assert.Equal("60", Value("tlx_mental"));
+        Assert.Equal("30", Value("tlx_raw")); // (60+0+30+20+50+20)/6
+    }
+
+    [Fact]
+    public void An_unfinished_session_lists_only_answered_trials()
+    {
+        var session = Finished();
+        session.Answers.Remove(2);
+        session.Sus = null;
+        session.Tlx = null;
+        session.FinishedAt = null;
+
+        var rows = Rows(StudyCsv.Write(StudySamples.Sample, [session], "1.0.0"));
+
+        Assert.Equal(2, rows.Count);
+        Assert.All(rows, r => Assert.Equal("in_progress", r["status"]));
+    }
+
+    [Theory]
+    [InlineData("a,b", "\"a,b\"")]
+    [InlineData("say \"hi\"", "\"say \"\"hi\"\"\"")]
+    [InlineData("İğ", "İğ")]
+    [InlineData("=1+1", "'=1+1")]
+    public void Fields_are_quoted_when_needed(string value, string expected) => Assert.Equal(expected, StudyCsv.Field(value));
+}

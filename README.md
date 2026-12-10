@@ -160,6 +160,30 @@ dotnet run --project src/Baton.Scenarios.Cli -- observe --bed 03 --at 2026-11-23
 The escalation chain is read from FHIR for both data sources. When the API reads from the FHIR server, other events
 (Baton's alerts, notes) are not stored there yet, and the patient screen says so.
 
+## Study mode (research prototype)
+
+`/study` runs a small within-subject experiment on synthetic cases: does seeing a previous nurse's graded concern (B)
+or an AI alert (C), next to NEWS2 alone (A), change how often a nurse picks the right action, and what happens when the
+cue is wrong? It is a research prototype for an ethics application, not a validated instrument.
+
+- **Researcher screen** (`/study`): enter a participant code (H01, never a name) and the conditions (A + B, or
+  A + B + C when every case has an AI alert), see the sessions so far, delete one (withdrawal), download the CSV.
+- **Participant flow** (`/study?session=…`): consent → a practice case (not recorded) → every case once → SUS and raw
+  NASA-TLX → thank you. Each case shows the patient, every set scored by the NEWS2 engine and only the cue of its
+  condition; the participant never sees the condition letter, the expert answer or whether the cue was right. Answers
+  are taken in order and cannot be changed. Decision time is measured on the screen in milliseconds.
+- **Assignment:** case *i* is in group *i* mod *k*; participant *n* sees group *g* in condition (*g* + *n*) mod *k*, so
+  over *k* participants every case meets every condition once. The order is a shuffle seeded from the study id and the
+  code (reproducible).
+- **Case file** (`Baton:StudyFile`, JSON): consent text, a practice case, cases (patient, observation sets, a graded
+  concern 0–3 and an AI alert, each with whether it is correct and which action it points to, and the expert answer),
+  10 SUS and 6 NASA-TLX items, in Turkish and English. The bundled `src/Baton.Api/Study/sample-study.json` has three
+  invented demo cases; a real study keeps its file outside the repository. The file is checked at start-up.
+- **Data:** one JSON-lines file per session in `Baton:StudyDataPath` (default `study-data/`, git-ignored), written as
+  each answer is given, so a restart loses nothing. `GET /api/study/export.csv` gives one long-format CSV (a row per
+  case and per questionnaire item: condition, cue, cue correctness, NEWS2, decision, expert answer, correct, followed
+  the cue, confidence, decision time, SUS score, NASA-TLX raw score).
+
 ## Tech stack
 
 ASP.NET Core (C#) with the Firely .NET SDK · React + TypeScript (Vite) ·

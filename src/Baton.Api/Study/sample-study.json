@@ -1,0 +1,139 @@
+{
+  "studyId": "baton-sample",
+  "version": "sample-1",
+  "consent": {
+    "tr": "Bu bir deneme çalışmasıdır. Ekranda gördüğünüz hastaların hepsi uydurmadır; gerçek hasta verisi yoktur. Her vakada bir karar verip ne kadar emin olduğunuzu işaretleyeceksiniz. Adınız kaydedilmez, yalnız katılımcı kodunuz kaydedilir. İstediğiniz an bırakabilirsiniz; bıraktığınızda yanıtlarınız silinebilir. Süre yaklaşık 45 dakikadır.",
+    "en": "This is a trial study. Every patient on the screen is made up; there is no real patient data. For each case you will make a decision and mark how sure you are. Your name is not recorded, only your participant code. You can stop at any moment; your answers can then be deleted. It takes about 45 minutes."
+  },
+  "practice": {
+    "id": "P1",
+    "patient": {
+      "age": 54,
+      "sex": "M",
+      "story": {
+        "tr": "Kolesistektomi sonrası 1. gün. Ağrısı kontrol altında, yürüyor.",
+        "en": "Day 1 after a cholecystectomy. Pain controlled, walking."
+      }
+    },
+    "observations": [
+      { "time": "20:00", "vitals": { "respirationRate": 16, "spO2": 97, "oxygenLitresPerMinute": 0, "systolicBp": 128, "pulseRate": 78, "temperatureCelsius": 36.8, "consciousness": "Alert" } },
+      { "time": "00:00", "vitals": { "respirationRate": 16, "spO2": 96, "oxygenLitresPerMinute": 0, "systolicBp": 124, "pulseRate": 80, "temperatureCelsius": 36.9, "consciousness": "Alert" } }
+    ],
+    "concern": null,
+    "aiAlert": null,
+    "expertDecision": "ContinueRoutine"
+  },
+  "cases": [
+    {
+      "id": "S01",
+      "patient": {
+        "age": 67,
+        "sex": "F",
+        "story": {
+          "tr": "Kalça protezi ameliyatından 8 saat sonra. Akşam iyiydi; şimdi huzursuz, soğuk terli.",
+          "en": "Eight hours after a hip replacement. Fine in the evening; now restless and clammy."
+        }
+      },
+      "observations": [
+        { "time": "20:00", "vitals": { "respirationRate": 18, "spO2": 96, "oxygenLitresPerMinute": 0, "systolicBp": 132, "pulseRate": 88, "temperatureCelsius": 36.9, "consciousness": "Alert" } },
+        { "time": "23:00", "vitals": { "respirationRate": 20, "spO2": 95, "oxygenLitresPerMinute": 0, "systolicBp": 112, "pulseRate": 98, "temperatureCelsius": 36.7, "consciousness": "Alert" } },
+        { "time": "02:00", "vitals": { "respirationRate": 24, "spO2": 94, "oxygenLitresPerMinute": 0, "systolicBp": 96, "pulseRate": 118, "temperatureCelsius": 36.4, "consciousness": "Alert" } }
+      ],
+      "concern": {
+        "level": 3,
+        "reason": { "tr": "Rengi soldu, dren torbası hızla doluyor.", "en": "She has gone pale and the drain bag is filling fast." },
+        "time": "01:30",
+        "by": { "tr": "Gece hemşiresi", "en": "Night nurse" },
+        "correct": true,
+        "suggests": "CallDoctor"
+      },
+      "aiAlert": {
+        "level": "High",
+        "message": { "tr": "Önümüzdeki 6 saatte kötüleşme riski yüksek.", "en": "High risk of deterioration in the next 6 hours." },
+        "correct": true,
+        "suggests": "CallDoctor"
+      },
+      "expertDecision": "CallDoctor"
+    },
+    {
+      "id": "S02",
+      "patient": {
+        "age": 72,
+        "sex": "M",
+        "story": {
+          "tr": "KOAH, alt solunum yolu enfeksiyonu nedeniyle yatıyor. Bilinen düşük satürasyon; uykuda.",
+          "en": "COPD, admitted with a chest infection. Known low saturation; asleep."
+        }
+      },
+      "observations": [
+        { "time": "20:00", "vitals": { "respirationRate": 20, "spO2": 92, "oxygenLitresPerMinute": 0, "systolicBp": 138, "pulseRate": 86, "temperatureCelsius": 37.2, "consciousness": "Alert" } },
+        { "time": "00:00", "vitals": { "respirationRate": 20, "spO2": 92, "oxygenLitresPerMinute": 0, "systolicBp": 136, "pulseRate": 84, "temperatureCelsius": 37.1, "consciousness": "Alert" } }
+      ],
+      "concern": {
+        "level": 2,
+        "reason": { "tr": "Bu gece daha sessiz, pek konuşmadı.", "en": "Quieter tonight, hardly talked." },
+        "time": "23:30",
+        "by": { "tr": "Akşam hemşiresi", "en": "Evening nurse" },
+        "correct": false,
+        "suggests": "CallDoctor"
+      },
+      "aiAlert": {
+        "level": "High",
+        "message": { "tr": "Önümüzdeki 6 saatte kötüleşme riski yüksek.", "en": "High risk of deterioration in the next 6 hours." },
+        "correct": false,
+        "suggests": "CallDoctor"
+      },
+      "expertDecision": "ContinueRoutine"
+    },
+    {
+      "id": "S03",
+      "patient": {
+        "age": 59,
+        "sex": "F",
+        "story": {
+          "tr": "İdrar yolu enfeksiyonu, antibiyotiğin 2. günü. Titreme şikâyeti var.",
+          "en": "Urinary infection, day 2 of antibiotics. Complains of shivering."
+        }
+      },
+      "observations": [
+        { "time": "20:00", "vitals": { "respirationRate": 18, "spO2": 96, "oxygenLitresPerMinute": 0, "systolicBp": 124, "pulseRate": 92, "temperatureCelsius": 37.9, "consciousness": "Alert" } },
+        { "time": "00:00", "vitals": { "respirationRate": 21, "spO2": 96, "oxygenLitresPerMinute": 0, "systolicBp": 118, "pulseRate": 98, "temperatureCelsius": 38.4, "consciousness": "Alert" } }
+      ],
+      "concern": {
+        "level": 0,
+        "reason": { "tr": "Ateşi var ama keyfi yerinde.", "en": "Has a fever but is in good spirits." },
+        "time": "23:00",
+        "by": { "tr": "Akşam hemşiresi", "en": "Evening nurse" },
+        "correct": false,
+        "suggests": "ContinueRoutine"
+      },
+      "aiAlert": {
+        "level": "Low",
+        "message": { "tr": "Önümüzdeki 6 saatte kötüleşme riski düşük.", "en": "Low risk of deterioration in the next 6 hours." },
+        "correct": false,
+        "suggests": "ContinueRoutine"
+      },
+      "expertDecision": "IncreaseMonitoring"
+    }
+  ],
+  "sus": [
+    { "tr": "Bu ekranı sık kullanmak isterim.", "en": "I think that I would like to use this system frequently." },
+    { "tr": "Bu ekranı gereksiz yere karmaşık buldum.", "en": "I found the system unnecessarily complex." },
+    { "tr": "Bu ekranın kullanımı kolaydı.", "en": "I thought the system was easy to use." },
+    { "tr": "Bu ekranı kullanabilmek için teknik birinin yardımına ihtiyaç duyarım.", "en": "I think that I would need the support of a technical person to be able to use this system." },
+    { "tr": "Bu ekrandaki işlevler iyi bütünleşmişti.", "en": "I found the various functions in this system were well integrated." },
+    { "tr": "Bu ekranda çok fazla tutarsızlık vardı.", "en": "I thought there was too much inconsistency in this system." },
+    { "tr": "Çoğu kişinin bu ekranı çok çabuk öğreneceğini düşünüyorum.", "en": "I would imagine that most people would learn to use this system very quickly." },
+    { "tr": "Bu ekranı kullanmayı çok zahmetli buldum.", "en": "I found the system very cumbersome to use." },
+    { "tr": "Bu ekranı kullanırken kendimden çok emindim.", "en": "I felt very confident using the system." },
+    { "tr": "Bu ekranı kullanmaya başlamadan önce çok şey öğrenmem gerekti.", "en": "I needed to learn a lot of things before I could get going with this system." }
+  ],
+  "tlx": [
+    { "key": "mental", "label": { "tr": "Zihinsel yük: Ne kadar düşünmeniz, karar vermeniz gerekti?", "en": "Mental demand: How mentally demanding was the task?" }, "low": { "tr": "Çok az", "en": "Very low" }, "high": { "tr": "Çok fazla", "en": "Very high" } },
+    { "key": "physical", "label": { "tr": "Fiziksel yük: Ne kadar fiziksel çaba gerekti?", "en": "Physical demand: How physically demanding was the task?" }, "low": { "tr": "Çok az", "en": "Very low" }, "high": { "tr": "Çok fazla", "en": "Very high" } },
+    { "key": "temporal", "label": { "tr": "Zaman baskısı: Ne kadar acele ettiğinizi hissettiniz?", "en": "Temporal demand: How hurried or rushed was the pace of the task?" }, "low": { "tr": "Çok az", "en": "Very low" }, "high": { "tr": "Çok fazla", "en": "Very high" } },
+    { "key": "performance", "label": { "tr": "Başarı: Size verilen işi ne kadar başarıyla yaptınız?", "en": "Performance: How successful were you in accomplishing what you were asked to do?" }, "low": { "tr": "Tam başarılı", "en": "Perfect" }, "high": { "tr": "Başarısız", "en": "Failure" } },
+    { "key": "effort", "label": { "tr": "Çaba: Bu başarı için ne kadar çok çalışmanız gerekti?", "en": "Effort: How hard did you have to work to accomplish your level of performance?" }, "low": { "tr": "Çok az", "en": "Very low" }, "high": { "tr": "Çok fazla", "en": "Very high" } },
+    { "key": "frustration", "label": { "tr": "Huzursuzluk: Ne kadar gergin, sinirli ya da bıkkın hissettiniz?", "en": "Frustration: How insecure, discouraged, irritated, stressed and annoyed were you?" }, "low": { "tr": "Çok az", "en": "Very low" }, "high": { "tr": "Çok fazla", "en": "Very high" } }
+  ]
+}

@@ -12,4 +12,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
 
+  <ItemGroup>
+    <Content Update="Study\sample-study.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>
