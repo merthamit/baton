@@ -3,10 +3,15 @@ import { useT } from '../i18n/LanguageProvider';
 import { ObservationTable } from '../patient/ObservationTable';
 import { floorTierOf, riskText, shapeOf, tierOf } from '../risk';
 import { Shape } from '../ui/Icon';
-import { decisions, type CaseView, type StudyDecision } from './studyClient';
+import { Explained } from './Explained';
+import { decisions, type CaseView, type GlossaryEntry, type StudyDecision } from './studyClient';
+
+const noTerms: GlossaryEntry[] = [];
 
 interface CaseScreenProps {
   view: CaseView;
+  /** Terms that can be pressed for an explanation. */
+  glossary?: GlossaryEntry[];
   heading: string;
   /** A line under the heading (the practice case says it is not recorded). */
   note?: string;
@@ -30,7 +35,7 @@ function Dots({ filled }: { filled: number }) {
  * One study case: the patient, every set scored by the engine, the cue of this trial's condition (if any), then the
  * decision and how sure. Decision time runs from the first paint to the last decision press, in whole milliseconds.
  */
-export function CaseScreen({ view, heading, note, nextLabel, onSubmit }: CaseScreenProps) {
+export function CaseScreen({ view, glossary = noTerms, heading, note, nextLabel, onSubmit }: CaseScreenProps) {
   const { t } = useT();
   const ids = { decision: useId(), confidence: useId() };
   const [decision, setDecision] = useState<StudyDecision | null>(null);
@@ -81,7 +86,22 @@ export function CaseScreen({ view, heading, note, nextLabel, onSubmit }: CaseScr
 
       <section className="study-card patient">
         <p className="study-patient">{t.studyPatientLine(view.patient.age, view.patient.sex)}</p>
-        <p className="study-story">{view.patient.story}</p>
+        <p className="study-story">
+          <Explained text={view.patient.story} glossary={glossary} />
+        </p>
+        {view.patient.details.length > 0 && (
+          <dl className="study-details">
+            {view.patient.details.map((d) => (
+              <div key={d.label}>
+                <dt>{d.label}</dt>
+                <dd>
+                  <Explained text={d.text} glossary={glossary} />
+                </dd>
+              </div>
+            ))}
+          </dl>
+        )}
+        {glossary.length > 0 && <p className="study-hint muted">{t.studyTermHint}</p>}
         {latest && (
           <div className="study-latest" role="group" aria-label={t.studyLatest} data-tier={tier ?? 'none'} data-risk={latest.risk ?? undefined}>
             <span className="study-latest-label muted">{t.studyLatest}</span>

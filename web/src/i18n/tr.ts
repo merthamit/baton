@@ -327,6 +327,7 @@ export const tr: Messages = {
   studyPracticeNote: 'Bu vaka alıştırma içindir, kaydedilmez.',
   studyProgress: (n: number, total: number) => `Vaka ${n} / ${total}`,
   studyPatientLine: (age: number, sex: string) => `${age} yaş · ${sex === 'F' ? 'kadın' : sex === 'M' ? 'erkek' : sex}`,
+  studyTermHint: 'Altı noktalı bir terime basınca ne demek olduğu açılır.',
   studyLatest: 'Son NEWS2',
   studyConcernTitle: 'Önceki hemşirenin endişesi',
   studyConcernLevel: (level: number) => ['Endişe yok', 'Hafif endişe', 'Belirgin endişe', 'Ciddi endişe'][level] ?? String(level),

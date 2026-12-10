@@ -327,6 +327,7 @@ export const en = {
   studyPracticeNote: 'This one is for practice: it is not recorded.',
   studyProgress: (n: number, total: number) => `Case ${n} of ${total}`,
   studyPatientLine: (age: number, sex: string) => `${age} years · ${sex === 'F' ? 'woman' : sex === 'M' ? 'man' : sex}`,
+  studyTermHint: 'Press an underlined term to see what it means.',
   studyLatest: 'Latest NEWS2',
   studyConcernTitle: 'Previous nurse’s concern',
   studyConcernLevel: (level: number) => ['No concern', 'Mild concern', 'Clear concern', 'Serious concern'][level] ?? String(level),

@@ -1,21 +1,36 @@
 {
   "studyId": "baton-sample",
-  "version": "sample-1",
-  "consent": {
-    "tr": "Bu bir deneme çalışmasıdır. Ekranda gördüğünüz hastaların hepsi uydurmadır; gerçek hasta verisi yoktur. Her vakada bir karar verip ne kadar emin olduğunuzu işaretleyeceksiniz. Adınız kaydedilmez, yalnız katılımcı kodunuz kaydedilir. İstediğiniz an bırakabilirsiniz; bıraktığınızda yanıtlarınız silinebilir. Süre yaklaşık 45 dakikadır.",
-    "en": "This is a trial study. Every patient on the screen is made up; there is no real patient data. For each case you will make a decision and mark how sure you are. Your name is not recorded, only your participant code. You can stop at any moment; your answers can then be deleted. It takes about 45 minutes."
-  },
+  "version": "sample-2",
+  "consent": { "tr": "Bu bir deneme çalışmasıdır. Ekranda gördüğünüz hastaların hepsi uydurmadır; gerçek hasta verisi yoktur. Her vakada bir karar verip ne kadar emin olduğunuzu işaretleyeceksiniz. Adınız kaydedilmez, yalnız katılımcı kodunuz kaydedilir. İstediğiniz an bırakabilirsiniz; bıraktığınızda yanıtlarınız silinebilir. Süre yaklaşık 45 dakikadır.", "en": "This is a trial study. Every patient on the screen is made up; there is no real patient data. For each case you will make a decision and mark how sure you are. Your name is not recorded, only your participant code. You can stop at any moment; your answers can then be deleted. It takes about 45 minutes." },
   "practice": {
     "id": "P1",
     "patient": {
       "age": 54,
       "sex": "M",
-      "story": {
-        "tr": "Kolesistektomi sonrası 1. gün. Ağrısı kontrol altında, yürüyor.",
-        "en": "Day 1 after a cholecystectomy. Pain controlled, walking."
-      }
+      "story": { "tr": "Kolesistektomi sonrası 1. gün. Ağrısı kontrol altında, yürüyor.", "en": "Day 1 after a cholecystectomy. Pain controlled, walking." },
+      "details": [
+        {
+          "label": { "tr": "Yatış nedeni", "en": "Reason for stay" },
+          "text": { "tr": "Safra taşı nedeniyle planlı kolesistektomi. Ameliyat dün öğlen, sorunsuz geçti.", "en": "Planned cholecystectomy for gallstones. Surgery was yesterday noon, uneventful." }
+        },
+        {
+          "label": { "tr": "Geçmiş", "en": "History" },
+          "text": { "tr": "Hipertansiyon. Bilinen alerjisi yok.", "en": "Hypertension. No known allergies." }
+        },
+        {
+          "label": { "tr": "İlaçlar", "en": "Medicines" },
+          "text": { "tr": "Amlodipin 5 mg, parasetamol, enoksaparin 40 mg.", "en": "Amlodipine 5 mg, paracetamol, enoxaparin 40 mg." }
+        },
+        {
+          "label": { "tr": "Bugün", "en": "Today" },
+          "text": { "tr": "Yumuşak gıda aldı, tuvalete kendi gidiyor. Yara yeri temiz.", "en": "Ate soft food, walks to the toilet. Wound is clean." }
+        }
+      ]
     },
     "observations": [
+      { "time": "08:00", "vitals": { "respirationRate": 16, "spO2": 97, "oxygenLitresPerMinute": 0, "systolicBp": 132, "pulseRate": 82, "temperatureCelsius": 36.9, "consciousness": "Alert" } },
+      { "time": "12:00", "vitals": { "respirationRate": 16, "spO2": 97, "oxygenLitresPerMinute": 0, "systolicBp": 130, "pulseRate": 80, "temperatureCelsius": 37.0, "consciousness": "Alert" } },
+      { "time": "16:00", "vitals": { "respirationRate": 15, "spO2": 97, "oxygenLitresPerMinute": 0, "systolicBp": 126, "pulseRate": 76, "temperatureCelsius": 36.9, "consciousness": "Alert" } },
       { "time": "20:00", "vitals": { "respirationRate": 16, "spO2": 97, "oxygenLitresPerMinute": 0, "systolicBp": 128, "pulseRate": 78, "temperatureCelsius": 36.8, "consciousness": "Alert" } },
       { "time": "00:00", "vitals": { "respirationRate": 16, "spO2": 96, "oxygenLitresPerMinute": 0, "systolicBp": 124, "pulseRate": 80, "temperatureCelsius": 36.9, "consciousness": "Alert" } }
     ],
@@ -29,14 +44,32 @@
       "patient": {
         "age": 67,
         "sex": "F",
-        "story": {
-          "tr": "Kalça protezi ameliyatından 8 saat sonra. Akşam iyiydi; şimdi huzursuz, soğuk terli.",
-          "en": "Eight hours after a hip replacement. Fine in the evening; now restless and clammy."
-        }
+        "story": { "tr": "Kalça protezi ameliyatından 8 saat sonra. Akşam iyiydi; şimdi huzursuz, soğuk terli.", "en": "Eight hours after a hip replacement. Fine in the evening; now restless and clammy." },
+        "details": [
+          {
+            "label": { "tr": "Yatış nedeni", "en": "Reason for stay" },
+            "text": { "tr": "Kalça kireçlenmesi nedeniyle planlı kalça protezi. Ameliyat 18:00'de bitti; ameliyattaki kan kaybı yaklaşık 400 mL.", "en": "Planned hip replacement for osteoarthritis. Surgery ended at 18:00; blood loss in theatre about 400 mL." }
+          },
+          {
+            "label": { "tr": "Geçmiş", "en": "History" },
+            "text": { "tr": "Hipertansiyon. Bilinen alerjisi yok.", "en": "Hypertension. No known allergies." }
+          },
+          {
+            "label": { "tr": "İlaçlar", "en": "Medicines" },
+            "text": { "tr": "Amlodipin 5 mg, parasetamol, enoksaparin 40 mg.", "en": "Amlodipine 5 mg, paracetamol, enoxaparin 40 mg." }
+          },
+          {
+            "label": { "tr": "Bugün", "en": "Today" },
+            "text": { "tr": "Ameliyat yerinde dren, idrar sondası takılı. 20:00'de ağrısı 10 üzerinden 3, su içti.", "en": "Surgical drain and urinary catheter in place. At 20:00 pain was 3 out of 10; she drank water." }
+          }
+        ]
       },
       "observations": [
+        { "time": "18:00", "vitals": { "respirationRate": 16, "spO2": 97, "oxygenLitresPerMinute": 0, "systolicBp": 128, "pulseRate": 84, "temperatureCelsius": 36.2, "consciousness": "Alert" } },
+        { "time": "19:00", "vitals": { "respirationRate": 16, "spO2": 97, "oxygenLitresPerMinute": 0, "systolicBp": 130, "pulseRate": 82, "temperatureCelsius": 36.5, "consciousness": "Alert" } },
         { "time": "20:00", "vitals": { "respirationRate": 18, "spO2": 96, "oxygenLitresPerMinute": 0, "systolicBp": 132, "pulseRate": 88, "temperatureCelsius": 36.9, "consciousness": "Alert" } },
-        { "time": "23:00", "vitals": { "respirationRate": 20, "spO2": 95, "oxygenLitresPerMinute": 0, "systolicBp": 112, "pulseRate": 98, "temperatureCelsius": 36.7, "consciousness": "Alert" } },
+        { "time": "22:00", "vitals": { "respirationRate": 18, "spO2": 96, "oxygenLitresPerMinute": 0, "systolicBp": 122, "pulseRate": 92, "temperatureCelsius": 36.8, "consciousness": "Alert" } },
+        { "time": "00:00", "vitals": { "respirationRate": 20, "spO2": 95, "oxygenLitresPerMinute": 0, "systolicBp": 108, "pulseRate": 102, "temperatureCelsius": 36.6, "consciousness": "Alert" } },
         { "time": "02:00", "vitals": { "respirationRate": 24, "spO2": 94, "oxygenLitresPerMinute": 0, "systolicBp": 96, "pulseRate": 118, "temperatureCelsius": 36.4, "consciousness": "Alert" } }
       ],
       "concern": {
@@ -60,12 +93,31 @@
       "patient": {
         "age": 72,
         "sex": "M",
-        "story": {
-          "tr": "KOAH, alt solunum yolu enfeksiyonu nedeniyle yatıyor. Bilinen düşük satürasyon; uykuda.",
-          "en": "COPD, admitted with a chest infection. Known low saturation; asleep."
-        }
+        "story": { "tr": "KOAH, alt solunum yolu enfeksiyonu nedeniyle yatıyor. Bilinen düşük satürasyon; uykuda.", "en": "COPD, admitted with a chest infection. Known low saturation; asleep." },
+        "details": [
+          {
+            "label": { "tr": "Yatış nedeni", "en": "Reason for stay" },
+            "text": { "tr": "KOAH alevlenmesi ve alt solunum yolu enfeksiyonu. Yatışının 3. günü.", "en": "COPD exacerbation with a chest infection. Day 3 of the stay." }
+          },
+          {
+            "label": { "tr": "Geçmiş", "en": "History" },
+            "text": { "tr": "15 yıldır KOAH. Evde her zamanki SpO₂ değeri %90–92. Sigarayı 5 yıl önce bıraktı.", "en": "COPD for 15 years. Usual SpO₂ at home 90–92%. Stopped smoking 5 years ago." }
+          },
+          {
+            "label": { "tr": "İlaçlar", "en": "Medicines" },
+            "text": { "tr": "Tiotropium inhaler, salbutamol (gerektiğinde), amoksisilin-klavulanat, prednizolon.", "en": "Tiotropium inhaler, salbutamol (when needed), amoxicillin-clavulanate, prednisolone." }
+          },
+          {
+            "label": { "tr": "Bugün", "en": "Today" },
+            "text": { "tr": "Akşam yemeğini yedi, tuvalete yürüdü. Balgamı düne göre azaldı. 22:30'da uyudu.", "en": "Ate dinner, walked to the toilet. Less sputum than yesterday. Fell asleep at 22:30." }
+          }
+        ]
       },
       "observations": [
+        { "time": "04:00", "vitals": { "respirationRate": 20, "spO2": 92, "oxygenLitresPerMinute": 0, "systolicBp": 134, "pulseRate": 82, "temperatureCelsius": 37.1, "consciousness": "Alert" } },
+        { "time": "08:00", "vitals": { "respirationRate": 19, "spO2": 92, "oxygenLitresPerMinute": 0, "systolicBp": 140, "pulseRate": 88, "temperatureCelsius": 37.3, "consciousness": "Alert" } },
+        { "time": "12:00", "vitals": { "respirationRate": 20, "spO2": 93, "oxygenLitresPerMinute": 0, "systolicBp": 138, "pulseRate": 86, "temperatureCelsius": 37.2, "consciousness": "Alert" } },
+        { "time": "16:00", "vitals": { "respirationRate": 19, "spO2": 92, "oxygenLitresPerMinute": 0, "systolicBp": 142, "pulseRate": 88, "temperatureCelsius": 37.2, "consciousness": "Alert" } },
         { "time": "20:00", "vitals": { "respirationRate": 20, "spO2": 92, "oxygenLitresPerMinute": 0, "systolicBp": 138, "pulseRate": 86, "temperatureCelsius": 37.2, "consciousness": "Alert" } },
         { "time": "00:00", "vitals": { "respirationRate": 20, "spO2": 92, "oxygenLitresPerMinute": 0, "systolicBp": 136, "pulseRate": 84, "temperatureCelsius": 37.1, "consciousness": "Alert" } }
       ],
@@ -90,12 +142,31 @@
       "patient": {
         "age": 59,
         "sex": "F",
-        "story": {
-          "tr": "İdrar yolu enfeksiyonu, antibiyotiğin 2. günü. Titreme şikâyeti var.",
-          "en": "Urinary infection, day 2 of antibiotics. Complains of shivering."
-        }
+        "story": { "tr": "İdrar yolu enfeksiyonu, antibiyotiğin 2. günü. Titreme şikâyeti var.", "en": "Urinary infection, day 2 of antibiotics. Complains of shivering." },
+        "details": [
+          {
+            "label": { "tr": "Yatış nedeni", "en": "Reason for stay" },
+            "text": { "tr": "Ateş ve idrarda yanma ile yattı; idrar yolu enfeksiyonu tanısı kondu.", "en": "Admitted with fever and burning on passing urine; diagnosed with a urinary infection." }
+          },
+          {
+            "label": { "tr": "Geçmiş", "en": "History" },
+            "text": { "tr": "Tip 2 diyabet. Bilinen alerjisi yok.", "en": "Type 2 diabetes. No known allergies." }
+          },
+          {
+            "label": { "tr": "İlaçlar", "en": "Medicines" },
+            "text": { "tr": "Seftriakson 1 g günde bir (2. gün), metformin, parasetamol (gerektiğinde).", "en": "Ceftriaxone 1 g once daily (day 2), metformin, paracetamol (when needed)." }
+          },
+          {
+            "label": { "tr": "Bugün", "en": "Today" },
+            "text": { "tr": "İdrar kültürü sonucu bekleniyor. Gün içinde 1,5 litre su içti, akşam yemeğinin yarısını yedi. Son parasetamol 14:00'te.", "en": "Urine culture result awaited. Drank 1.5 litres during the day, ate half of dinner. Last paracetamol at 14:00." }
+          }
+        ]
       },
       "observations": [
+        { "time": "04:00", "vitals": { "respirationRate": 20, "spO2": 96, "oxygenLitresPerMinute": 0, "systolicBp": 120, "pulseRate": 102, "temperatureCelsius": 38.6, "consciousness": "Alert" } },
+        { "time": "08:00", "vitals": { "respirationRate": 18, "spO2": 97, "oxygenLitresPerMinute": 0, "systolicBp": 122, "pulseRate": 96, "temperatureCelsius": 38.2, "consciousness": "Alert" } },
+        { "time": "12:00", "vitals": { "respirationRate": 18, "spO2": 97, "oxygenLitresPerMinute": 0, "systolicBp": 126, "pulseRate": 90, "temperatureCelsius": 37.6, "consciousness": "Alert" } },
+        { "time": "16:00", "vitals": { "respirationRate": 16, "spO2": 97, "oxygenLitresPerMinute": 0, "systolicBp": 128, "pulseRate": 86, "temperatureCelsius": 37.3, "consciousness": "Alert" } },
         { "time": "20:00", "vitals": { "respirationRate": 18, "spO2": 96, "oxygenLitresPerMinute": 0, "systolicBp": 124, "pulseRate": 92, "temperatureCelsius": 37.9, "consciousness": "Alert" } },
         { "time": "00:00", "vitals": { "respirationRate": 21, "spO2": 96, "oxygenLitresPerMinute": 0, "systolicBp": 118, "pulseRate": 98, "temperatureCelsius": 38.4, "consciousness": "Alert" } }
       ],
@@ -116,6 +187,96 @@
       "expertDecision": "IncreaseMonitoring"
     }
   ],
+  "glossary": [
+    {
+      "term": { "tr": "İdrar yolu enfeksiyonu", "en": "Urinary infection" },
+      "text": { "tr": "Mikropların mesane, idrar kanalı veya böbrekte iltihap yapması. İdrarda yanma, sık idrara çıkma ve ateş görülebilir.", "en": "Germs causing inflammation in the bladder, urethra or kidneys. Burning on passing urine, frequent urination and fever can occur." }
+    },
+    {
+      "term": { "tr": "Alt solunum yolu enfeksiyonu", "en": "Chest infection" },
+      "text": { "tr": "Bronşların veya akciğer dokusunun enfeksiyonu. Öksürük, balgam, ateş ve nefes darlığı görülebilir.", "en": "An infection of the bronchi or lung tissue. Cough, sputum, fever and breathlessness can occur." }
+    },
+    {
+      "term": { "tr": "KOAH alevlenmesi", "en": "COPD exacerbation" },
+      "text": { "tr": "KOAH belirtilerinin (nefes darlığı, öksürük, balgam) her zamankinden fazla artması.", "en": "COPD symptoms (breathlessness, cough, sputum) becoming worse than usual." }
+    },
+    {
+      "term": { "tr": "KOAH", "en": "COPD" },
+      "text": { "tr": "Kronik obstrüktif akciğer hastalığı: hava yollarının kalıcı olarak daraldığı uzun süreli akciğer hastalığı.", "en": "Chronic obstructive pulmonary disease: a long-term lung disease with lasting narrowing of the airways." }
+    },
+    {
+      "term": { "tr": "Kolesistektomi", "en": "Cholecystectomy" },
+      "text": { "tr": "Safra kesesinin ameliyatla alınması.", "en": "Surgical removal of the gallbladder." }
+    },
+    {
+      "term": { "tr": "Kalça protezi", "en": "Hip replacement" },
+      "text": { "tr": "Yıpranmış kalça ekleminin yapay eklemle değiştirildiği ameliyat.", "en": "Surgery that replaces a worn hip joint with an artificial one." }
+    },
+    {
+      "term": { "tr": "Kalça kireçlenmesi", "en": "Osteoarthritis" },
+      "text": { "tr": "Osteoartrit: eklem kıkırdağının aşınması. Ağrı ve hareket kısıtlılığı yapar.", "en": "Wear of the joint cartilage. It causes pain and stiffness." }
+    },
+    {
+      "term": { "tr": "Hipertansiyon", "en": "Hypertension" },
+      "text": { "tr": "Yüksek tansiyon: kan basıncının sürekli yüksek olması.", "en": "High blood pressure: blood pressure that stays raised." }
+    },
+    {
+      "term": { "tr": "Tip 2 diyabet", "en": "Type 2 diabetes" },
+      "text": { "tr": "Vücudun insülini yeterince kullanamadığı, kan şekerinin yükseldiği şeker hastalığı.", "en": "A disease in which the body does not use insulin well and blood sugar rises." }
+    },
+    {
+      "term": { "tr": "Dren", "en": "Surgical drain" },
+      "text": { "tr": "Ameliyat yerinde biriken kan ve sıvıyı dışarıdaki torbaya taşıyan ince boru.", "en": "A thin tube that carries blood and fluid from the surgical site to a bag outside." }
+    },
+    {
+      "term": { "tr": "İdrar sondası", "en": "Urinary catheter" },
+      "text": { "tr": "Mesaneye yerleştirilen, idrarı torbaya boşaltan ince boru.", "en": "A thin tube in the bladder that empties urine into a bag." }
+    },
+    {
+      "term": { "tr": "İdrar kültürü", "en": "Urine culture" },
+      "text": { "tr": "İdrarda hangi mikrobun ürediğini ve hangi antibiyotiğin etkili olduğunu gösteren test.", "en": "A test showing which germ grows in the urine and which antibiotic works on it." }
+    },
+    {
+      "term": { "tr": "SpO₂", "en": "SpO₂" },
+      "text": { "tr": "Parmaktan ölçülen oksijen doygunluğu: kandaki hemoglobinin yüzde kaçının oksijen taşıdığı.", "en": "Oxygen saturation measured at the finger: the share of haemoglobin carrying oxygen." }
+    },
+    {
+      "term": { "tr": "Amlodipin", "en": "Amlodipine" },
+      "text": { "tr": "Tansiyon düşürücü ilaç (kalsiyum kanal blokeri).", "en": "A medicine that lowers blood pressure (calcium channel blocker)." }
+    },
+    {
+      "term": { "tr": "Enoksaparin", "en": "Enoxaparin" },
+      "text": { "tr": "Pıhtı oluşmasını önleyen, cilt altına yapılan kan sulandırıcı iğne.", "en": "A blood-thinning injection under the skin that prevents clots." }
+    },
+    {
+      "term": { "tr": "Parasetamol", "en": "Paracetamol" },
+      "text": { "tr": "Ağrı kesici ve ateş düşürücü.", "en": "A medicine for pain and fever." }
+    },
+    {
+      "term": { "tr": "Tiotropium", "en": "Tiotropium" },
+      "text": { "tr": "Hava yollarını uzun süre açık tutan, solunarak alınan ilaç.", "en": "An inhaled medicine that keeps the airways open for a long time." }
+    },
+    {
+      "term": { "tr": "Salbutamol", "en": "Salbutamol" },
+      "text": { "tr": "Hava yollarını hızlı açan, solunarak alınan ilaç. Nabzı hızlandırabilir.", "en": "An inhaled medicine that opens the airways quickly. It can raise the pulse." }
+    },
+    {
+      "term": { "tr": "Amoksisilin-klavulanat", "en": "Amoxicillin-clavulanate" },
+      "text": { "tr": "Penisilin grubundan bir antibiyotik.", "en": "An antibiotic of the penicillin group." }
+    },
+    {
+      "term": { "tr": "Prednizolon", "en": "Prednisolone" },
+      "text": { "tr": "İltihabı azaltan kortizon grubu ilaç.", "en": "A steroid medicine that reduces inflammation." }
+    },
+    {
+      "term": { "tr": "Seftriakson", "en": "Ceftriaxone" },
+      "text": { "tr": "Damardan veya kastan verilen bir antibiyotik.", "en": "An antibiotic given into a vein or muscle." }
+    },
+    {
+      "term": { "tr": "Metformin", "en": "Metformin" },
+      "text": { "tr": "Tip 2 diyabette kan şekerini düşüren hap.", "en": "A tablet that lowers blood sugar in type 2 diabetes." }
+    }
+  ],
   "sus": [
     { "tr": "Bu ekranı sık kullanmak isterim.", "en": "I think that I would like to use this system frequently." },
     { "tr": "Bu ekranı gereksiz yere karmaşık buldum.", "en": "I found the system unnecessarily complex." },
@@ -129,11 +290,41 @@
     { "tr": "Bu ekranı kullanmaya başlamadan önce çok şey öğrenmem gerekti.", "en": "I needed to learn a lot of things before I could get going with this system." }
   ],
   "tlx": [
-    { "key": "mental", "label": { "tr": "Zihinsel yük: Ne kadar düşünmeniz, karar vermeniz gerekti?", "en": "Mental demand: How mentally demanding was the task?" }, "low": { "tr": "Çok az", "en": "Very low" }, "high": { "tr": "Çok fazla", "en": "Very high" } },
-    { "key": "physical", "label": { "tr": "Fiziksel yük: Ne kadar fiziksel çaba gerekti?", "en": "Physical demand: How physically demanding was the task?" }, "low": { "tr": "Çok az", "en": "Very low" }, "high": { "tr": "Çok fazla", "en": "Very high" } },
-    { "key": "temporal", "label": { "tr": "Zaman baskısı: Ne kadar acele ettiğinizi hissettiniz?", "en": "Temporal demand: How hurried or rushed was the pace of the task?" }, "low": { "tr": "Çok az", "en": "Very low" }, "high": { "tr": "Çok fazla", "en": "Very high" } },
-    { "key": "performance", "label": { "tr": "Başarı: Size verilen işi ne kadar başarıyla yaptınız?", "en": "Performance: How successful were you in accomplishing what you were asked to do?" }, "low": { "tr": "Tam başarılı", "en": "Perfect" }, "high": { "tr": "Başarısız", "en": "Failure" } },
-    { "key": "effort", "label": { "tr": "Çaba: Bu başarı için ne kadar çok çalışmanız gerekti?", "en": "Effort: How hard did you have to work to accomplish your level of performance?" }, "low": { "tr": "Çok az", "en": "Very low" }, "high": { "tr": "Çok fazla", "en": "Very high" } },
-    { "key": "frustration", "label": { "tr": "Huzursuzluk: Ne kadar gergin, sinirli ya da bıkkın hissettiniz?", "en": "Frustration: How insecure, discouraged, irritated, stressed and annoyed were you?" }, "low": { "tr": "Çok az", "en": "Very low" }, "high": { "tr": "Çok fazla", "en": "Very high" } }
+    {
+      "key": "mental",
+      "label": { "tr": "Zihinsel yük: Ne kadar düşünmeniz, karar vermeniz gerekti?", "en": "Mental demand: How mentally demanding was the task?" },
+      "low": { "tr": "Çok az", "en": "Very low" },
+      "high": { "tr": "Çok fazla", "en": "Very high" }
+    },
+    {
+      "key": "physical",
+      "label": { "tr": "Fiziksel yük: Ne kadar fiziksel çaba gerekti?", "en": "Physical demand: How physically demanding was the task?" },
+      "low": { "tr": "Çok az", "en": "Very low" },
+      "high": { "tr": "Çok fazla", "en": "Very high" }
+    },
+    {
+      "key": "temporal",
+      "label": { "tr": "Zaman baskısı: Ne kadar acele ettiğinizi hissettiniz?", "en": "Temporal demand: How hurried or rushed was the pace of the task?" },
+      "low": { "tr": "Çok az", "en": "Very low" },
+      "high": { "tr": "Çok fazla", "en": "Very high" }
+    },
+    {
+      "key": "performance",
+      "label": { "tr": "Başarı: Size verilen işi ne kadar başarıyla yaptınız?", "en": "Performance: How successful were you in accomplishing what you were asked to do?" },
+      "low": { "tr": "Tam başarılı", "en": "Perfect" },
+      "high": { "tr": "Başarısız", "en": "Failure" }
+    },
+    {
+      "key": "effort",
+      "label": { "tr": "Çaba: Bu başarı için ne kadar çok çalışmanız gerekti?", "en": "Effort: How hard did you have to work to accomplish your level of performance?" },
+      "low": { "tr": "Çok az", "en": "Very low" },
+      "high": { "tr": "Çok fazla", "en": "Very high" }
+    },
+    {
+      "key": "frustration",
+      "label": { "tr": "Huzursuzluk: Ne kadar gergin, sinirli ya da bıkkın hissettiniz?", "en": "Frustration: How insecure, discouraged, irritated, stressed and annoyed were you?" },
+      "low": { "tr": "Çok az", "en": "Very low" },
+      "high": { "tr": "Çok fazla", "en": "Very high" }
+    }
   ]
 }

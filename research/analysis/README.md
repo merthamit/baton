@@ -12,7 +12,7 @@ install.packages(c("lme4", "testthat"))
 cd research/analysis
 Rscript run.R analyse --data study-export.csv --out results
 Rscript run.R demo                                   # synthetic export → results/demo/
-Rscript run.R power --n 16,20,30,40 --nsim 200 --conditions AB
+Rscript run.R power --n 16,20,30,40 --nsim 200 --conditions AB --cases 12
 Rscript tests/run.R
 ```
 

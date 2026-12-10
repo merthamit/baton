@@ -58,10 +58,10 @@ public class StudyFileTests
     {
         var points = StudyScoring.Points(StudySamples.Sample.Cases[0]);
 
-        Assert.Equal(3, points.Count);
+        Assert.Equal(6, points.Count);
         Assert.Equal(7, points[^1].Total); // RR 24 +2, SpO2 94 +1, SBP 96 +2, HR 118 +2
-        Assert.True(points[^1].At > points[0].At); // 02:00 is the next day after 20:00
-        Assert.Equal(TimeSpan.FromHours(6), points[^1].At - points[0].At);
+        Assert.True(points[^1].At > points[0].At); // 02:00 is the next day after 18:00
+        Assert.Equal(TimeSpan.FromHours(8), points[^1].At - points[0].At);
     }
 
     [Theory]
@@ -72,6 +72,8 @@ public class StudyFileTests
     [InlineData("time")]
     [InlineData("vitals")]
     [InlineData("concern")]
+    [InlineData("detail")]
+    [InlineData("glossary")]
     public void A_bad_file_is_refused_with_the_reason(string reason)
     {
         var json = StudySamples.Edited(root =>
@@ -100,11 +102,31 @@ public class StudyFileTests
                 case "concern":
                     first["concern"] = null;
                     break;
+                case "detail":
+                    first["patient"]!["details"]![0]!["text"] = null;
+                    break;
+                case "glossary":
+                    root["glossary"]![0]!["text"]!["en"] = " ";
+                    break;
             }
         });
 
         var error = Assert.Throws<InvalidDataException>(() => StudyDefinition.Parse(json));
         Assert.Contains(reason, error.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void Details_and_glossary_are_optional()
+    {
+        var json = StudySamples.Edited(root =>
+        {
+            root.Remove("glossary");
+            root["cases"]![0]!["patient"]!.AsObject().Remove("details");
+        });
+
+        var study = StudyDefinition.Parse(json);
+        Assert.Null(study.Glossary);
+        Assert.Empty(StudyEndpoints.View(study.Cases[0], StudyCondition.A, "tr").Patient.Details);
     }
 
     [Fact]
@@ -348,7 +370,7 @@ public class StudyCsvTests
         var none = rows.Single(r => r["row_type"] == "trial" && r["trial_index"] == "1");
         var ai = rows.Single(r => r["row_type"] == "trial" && r["trial_index"] == "2");
 
-        Assert.Equal(("baton-sample", "sample-1", "1.0.0", "H01", "ABC", "completed"), (concern["study_id"], concern["study_version"], concern["app_version"], concern["participant"], concern["condition_set"], concern["status"]));
+        Assert.Equal(("baton-sample", "sample-2", "1.0.0", "H01", "ABC", "completed"), (concern["study_id"], concern["study_version"], concern["app_version"], concern["participant"], concern["condition_set"], concern["status"]));
         Assert.Equal(("S02", "B", "concern", "2", "0", "CallDoctor"), (concern["case_id"], concern["condition"], concern["cue"], concern["cue_level"], concern["cue_correct"], concern["cue_suggests"]));
         Assert.Equal(("2", "CallDoctor", "ContinueRoutine", "0", "1"), (concern["news2_total"], concern["decision"], concern["expert_decision"], concern["is_correct"], concern["followed_cue"]));
         Assert.Equal(("4", "1500", "2027-03-01T09:01:00Z"), (concern["confidence"], concern["rt_ms"], concern["answered_at_utc"]));

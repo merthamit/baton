@@ -32,7 +32,7 @@ function route(routes: Record<string, Handler>) {
 
 const plain: CaseView = {
   id: 'S01',
-  patient: { age: 67, sex: 'F', story: 'Eight hours after a hip replacement.' },
+  patient: { age: 67, sex: 'F', story: 'Eight hours after a hip replacement.', details: [{ label: 'Medicines', text: 'Amlodipine 5 mg' }] },
   points: [point({ at: '2026-11-23T20:00:00+03:00', total: 1, risk: 'Low' }), point({ at: '2026-11-24T02:00:00+03:00', total: 7, risk: 'High' })],
   concern: null,
   aiAlert: null,
@@ -48,6 +48,7 @@ const session = (overrides: Partial<StudySessionView> = {}): StudySessionView =>
   total: 2,
   consent: 'All patients are made up.',
   practice: { ...plain, id: 'P1' },
+  glossary: [],
   trials: [
     { index: 0, case: withConcern },
     { index: 1, case: plain },
@@ -113,6 +114,51 @@ describe('case screen', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not save.');
     expect(screen.getByRole('radio', { name: 'Measure more often' })).toBeChecked();
+  });
+});
+
+describe('explained terms', () => {
+  const view: CaseView = {
+    ...plain,
+    patient: {
+      age: 59,
+      sex: 'F',
+      story: 'İdrar yolu enfeksiyonu, antibiyotiğin 2. günü.',
+      details: [{ label: 'Geçmiş', text: 'KOAH alevlenmesi; idrar yolu enfeksiyonunun tedavisi sürüyor.' }],
+    },
+  };
+  const glossary = [
+    { term: 'KOAH', text: 'Uzun süreli akciğer hastalığı.' },
+    { term: 'KOAH alevlenmesi', text: 'Belirtilerin artması.' },
+    { term: 'İdrar yolu enfeksiyonu', text: 'Mesane veya böbrek iltihabı.' },
+  ];
+
+  it('opens the explanation on a press and closes it on the next', async () => {
+    renderIn(<CaseScreen view={view} glossary={glossary} heading="Vaka 1" onSubmit={async () => null} />, 'tr');
+    const term = screen.getByRole('button', { name: 'İdrar yolu enfeksiyonu' });
+
+    expect(term).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.click(term);
+    expect(screen.getByText('Mesane veya böbrek iltihabı.')).toBeInTheDocument();
+    expect(term).toHaveAttribute('aria-expanded', 'true');
+    await userEvent.click(term);
+    expect(screen.queryByText('Mesane veya böbrek iltihabı.')).not.toBeInTheDocument();
+  });
+
+  it('finds the longest term, and a term with a Turkish suffix in lower case', async () => {
+    renderIn(<CaseScreen view={view} glossary={glossary} heading="Vaka 1" onSubmit={async () => null} />, 'tr');
+
+    expect(screen.getByRole('button', { name: 'idrar yolu enfeksiyonunun' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'KOAH' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'KOAH alevlenmesi' }));
+    expect(screen.getByText('Belirtilerin artması.')).toBeInTheDocument();
+  });
+
+  it('closes on Escape', async () => {
+    renderIn(<CaseScreen view={view} glossary={glossary} heading="Vaka 1" onSubmit={async () => null} />, 'tr');
+    await userEvent.click(screen.getByRole('button', { name: 'KOAH alevlenmesi' }));
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByText('Belirtilerin artması.')).not.toBeInTheDocument();
   });
 });
 

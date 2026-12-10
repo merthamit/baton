@@ -1,6 +1,6 @@
 # Rscript run.R analyse --data <export.csv> [--out results] [--include-incomplete]
 # Rscript run.R demo [--out results/demo]
-# Rscript run.R power [--n 16,20,30,40] [--nsim 200] [--conditions AB] [--out results/power.csv]
+# Rscript run.R power [--n 16,20,30,40] [--nsim 200] [--conditions AB] [--cases 12] [--out results/power.csv]
 args <- commandArgs(trailingOnly = TRUE)
 here <- dirname(normalizePath(sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value = TRUE))))
 for (file in list.files(file.path(here, "R"), pattern = "[.]R$", full.names = TRUE)) source(file)
@@ -24,11 +24,11 @@ if (command == "analyse") {
 } else if (command == "power") {
   n <- as.integer(strsplit(option("n", "16,20,30,40"), ",")[[1]])
   conditions <- strsplit(option("conditions", "AB"), "")[[1]]
-  result <- power_sim(n, as.integer(option("nsim", "200")), conditions)
+  result <- power_sim(n, as.integer(option("nsim", "200")), conditions, cases = as.integer(option("cases", "12")))
   out <- option("out", file.path("results", "power.csv"))
   dir.create(dirname(out), recursive = TRUE, showWarnings = FALSE)
   utils::write.csv(result, out, row.names = FALSE)
   print(result[, c("participants", "simulations", "power_correct_cue", "power_wrong_cue", "fits_with_notes")])
 } else {
-  cat("Usage: Rscript run.R analyse --data <export.csv> | demo | power [--n 16,20] [--nsim 200] [--conditions AB]\n")
+  cat("Usage: Rscript run.R analyse --data <export.csv> | demo | power [--n 16,20] [--nsim 200] [--conditions AB] [--cases 12]\n")
 }

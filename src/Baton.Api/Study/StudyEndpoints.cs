@@ -15,7 +15,11 @@ public sealed record ConcernView(int Level, string Reason, string Time, string B
 
 public sealed record AiAlertView(AiLevel Level, string Message);
 
-public sealed record StudyPatientView(int Age, string Sex, string Story);
+public sealed record DetailView(string Label, string Text);
+
+public sealed record TermView(string Term, string Text);
+
+public sealed record StudyPatientView(int Age, string Sex, string Story, IReadOnlyList<DetailView> Details);
 
 /// <summary>
 /// One case on the participant's screen: the patient, every set scored by the engine, and the cue of the trial's condition
@@ -37,7 +41,8 @@ public sealed record StudySessionView(
     CaseView Practice,
     IReadOnlyList<TrialView> Trials,
     IReadOnlyList<string> Sus,
-    IReadOnlyList<TlxView> Tlx);
+    IReadOnlyList<TlxView> Tlx,
+    IReadOnlyList<TermView> Glossary);
 
 public sealed record StudySessionSummary(string Id, string Participant, string ConditionSet, DateTimeOffset StartedAt, int Answered, int Total, StudyStatus Status);
 
@@ -64,7 +69,8 @@ public static class StudyEndpoints
 
     public static CaseView View(StudyCase c, StudyCondition condition, string? lang) => new(
         c.Id,
-        new StudyPatientView(c.Patient.Age, c.Patient.Sex, c.Patient.Story.In(lang)),
+        new StudyPatientView(c.Patient.Age, c.Patient.Sex, c.Patient.Story.In(lang),
+            (c.Patient.Details ?? []).Select(d => new DetailView(d.Label.In(lang), d.Text.In(lang))).ToList()),
         StudyScoring.Points(c),
         condition == StudyCondition.B && c.Concern is { } k ? new ConcernView(k.Level, k.Reason.In(lang), k.Time, k.By.In(lang)) : null,
         condition == StudyCondition.C && c.AiAlert is { } a ? new AiAlertView(a.Level, a.Message.In(lang)) : null);
@@ -106,7 +112,8 @@ public static class StudyEndpoints
                 View(study.Practice, StudyCondition.A, language),
                 s.Trials.Where(t => study.Case(t.CaseId) is not null).Select(t => new TrialView(t.Index, View(study.Case(t.CaseId)!, t.Condition, language))).ToList(),
                 study.Sus.Select(q => q.In(language)).ToList(),
-                study.Tlx.Select(q => new TlxView(q.Key, q.Label.In(language), q.Low.In(language), q.High.In(language))).ToList()));
+                study.Tlx.Select(q => new TlxView(q.Key, q.Label.In(language), q.Low.In(language), q.High.In(language))).ToList(),
+                (study.Glossary ?? []).Select(g => new TermView(g.Term.In(language), g.Text.In(language))).ToList()));
         });
 
         app.MapPost("/api/study/sessions/{id}/consent", (string id, StudyConsentRequest body, StudyStore store) => Done(store.Consent(id, body.Agreed)));

@@ -175,10 +175,11 @@ cue is wrong? It is a research prototype for an ethics application, not a valida
 - **Assignment:** case *i* is in group *i* mod *k*; participant *n* sees group *g* in condition (*g* + *n*) mod *k*, so
   over *k* participants every case meets every condition once. The order is a shuffle seeded from the study id and the
   code (reproducible).
-- **Case file** (`Baton:StudyFile`, JSON): consent text, a practice case, cases (patient, observation sets, a graded
+- **Case file** (`Baton:StudyFile`, JSON): consent text, a practice case, cases (patient, chart notes, observation sets, a graded
   concern 0–3 and an AI alert, each with whether it is correct and which action it points to, and the expert answer),
   10 SUS and 6 NASA-TLX items, in Turkish and English. The bundled `src/Baton.Api/Study/sample-study.json` has three
-  invented demo cases; a real study keeps its file outside the repository. The file is checked at start-up.
+  invented demo cases; a real study keeps its file outside the repository. The file is checked at start-up. An optional
+  `glossary` makes medical terms pressable: a short, neutral explanation opens under the text, the same in every condition.
 - **Data:** one JSON-lines file per session in `Baton:StudyDataPath` (default `study-data/`, git-ignored), written as
   each answer is given, so a restart loses nothing. `GET /api/study/export.csv` gives one long-format CSV (a row per
   case and per questionnaire item: condition, cue, cue correctness, NEWS2, decision, expert answer, correct, followed

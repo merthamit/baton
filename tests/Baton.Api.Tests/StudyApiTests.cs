@@ -77,6 +77,37 @@ public class StudyApiTests(WebApplicationFactory<Program> factory) : IClassFixtu
         Assert.Equal("P1", doc.RootElement.GetProperty("practice").GetProperty("id").GetString());
     }
 
+    [Theory]
+    [InlineData("tr", "İlaçlar")]
+    [InlineData("en", "Medicines")]
+    public async Task Every_case_comes_with_its_chart_notes_and_a_night_of_observations(string lang, string label)
+    {
+        var client = Client();
+        var id = await Start(client);
+        var view = await Json(await client.GetAsync($"/api/study/sessions/{id}?lang={lang}"));
+
+        var cases = view.GetProperty("trials").EnumerateArray().Select(t => t.GetProperty("case")).Append(view.GetProperty("practice")).ToList();
+        Assert.All(cases, c =>
+        {
+            var details = c.GetProperty("patient").GetProperty("details").EnumerateArray().ToList();
+            Assert.Contains(details, d => d.GetProperty("label").GetString() == label);
+            Assert.All(details, d => Assert.False(string.IsNullOrWhiteSpace(d.GetProperty("text").GetString())));
+            Assert.True(c.GetProperty("points").GetArrayLength() >= 5);
+        });
+    }
+
+    [Theory]
+    [InlineData("tr", "İdrar yolu enfeksiyonu")]
+    [InlineData("en", "Urinary infection")]
+    public async Task The_session_carries_the_glossary_in_the_asked_language(string lang, string term)
+    {
+        var client = Client();
+        var view = await Json(await client.GetAsync($"/api/study/sessions/{await Start(client)}?lang={lang}"));
+
+        var entry = Assert.Single(view.GetProperty("glossary").EnumerateArray(), g => g.GetProperty("term").GetString() == term);
+        Assert.False(string.IsNullOrWhiteSpace(entry.GetProperty("text").GetString()));
+    }
+
     [Fact]
     public async Task A_case_shows_the_engine_score_of_every_set()
     {
@@ -87,7 +118,7 @@ public class StudyApiTests(WebApplicationFactory<Program> factory) : IClassFixtu
         var hip = view.GetProperty("trials").EnumerateArray().Select(t => t.GetProperty("case")).Single(c => c.GetProperty("id").GetString() == "S01");
         var points = hip.GetProperty("points").EnumerateArray().ToList();
 
-        Assert.Equal(3, points.Count);
+        Assert.Equal(6, points.Count);
         Assert.Equal(7, points[^1].GetProperty("total").GetInt32());
         Assert.Equal("High", points[^1].GetProperty("risk").GetString());
         Assert.Equal(67, hip.GetProperty("patient").GetProperty("age").GetInt32());

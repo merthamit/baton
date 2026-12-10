@@ -57,6 +57,72 @@
   max-width: 70ch;
 }
 
+.study-details {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  max-width: 78ch;
+}
+
+.study-details > div {
+  display: grid;
+  grid-template-columns: 8.5em 1fr;
+  gap: 12px;
+}
+
+.study-details dt {
+  color: var(--muted);
+}
+
+.study-details dd {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.study-card .study-hint {
+  font-size: 0.88rem;
+}
+
+/* A term that explains itself when pressed: reads as text, dotted underline marks it. */
+.term {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  text-decoration: underline dotted;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+.term:hover,
+.term[aria-expanded='true'] {
+  text-decoration-style: solid;
+}
+
+.term-note {
+  display: block;
+  margin-top: 6px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+}
+
+.term-note[hidden] {
+  display: none;
+}
+
+@media (max-width: 560px) {
+  .study-details > div {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+}
+
 .study-consent {
   line-height: 1.6;
   max-width: 70ch;

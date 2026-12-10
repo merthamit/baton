@@ -37,7 +37,13 @@ public sealed record StudyText(string Tr, string En)
     public string In(string? lang) => string.Equals(lang, "en", StringComparison.OrdinalIgnoreCase) ? En : Tr;
 }
 
-public sealed record StudyPatient(int Age, string Sex, StudyText Story);
+/// <summary>One line of the patient's chart: reason for stay, history, medicines, today.</summary>
+public sealed record StudyDetail(StudyText Label, StudyText Text);
+
+/// <summary>A term the participant can press and its neutral explanation (never a hint at the answer).</summary>
+public sealed record StudyTerm(StudyText Term, StudyText Text);
+
+public sealed record StudyPatient(int Age, string Sex, StudyText Story, IReadOnlyList<StudyDetail>? Details = null);
 
 /// <summary>One observation set at a clock time ("HH:mm"); sets are in order and may cross midnight.</summary>
 public sealed record StudyObservation(string Time, VitalSet Vitals);
@@ -65,7 +71,8 @@ public sealed record StudyDefinition(
     StudyCase Practice,
     IReadOnlyList<StudyCase> Cases,
     IReadOnlyList<StudyText> Sus,
-    IReadOnlyList<StudyTlxItem> Tlx)
+    IReadOnlyList<StudyTlxItem> Tlx,
+    IReadOnlyList<StudyTerm>? Glossary = null)
 {
     public static readonly IReadOnlyList<string> TlxKeys = ["mental", "physical", "temporal", "performance", "effort", "frustration"];
 
@@ -146,6 +153,11 @@ public sealed record StudyDefinition(
             yield return problem;
         }
 
+        if (Glossary?.Any(g => !Filled(g.Term) || !Filled(g.Text)) == true)
+        {
+            yield return "Every glossary entry needs a term and a text in both languages.";
+        }
+
         if (Sus.Count != 10)
         {
             yield return $"SUS needs 10 items, found {Sus.Count}.";
@@ -157,6 +169,8 @@ public sealed record StudyDefinition(
         }
     }
 
+    private static bool Filled(StudyText? text) => !string.IsNullOrWhiteSpace(text?.Tr) && !string.IsNullOrWhiteSpace(text.En);
+
     private static IEnumerable<string> CaseProblems(StudyCase c, bool needsConcern)
     {
         if (string.IsNullOrWhiteSpace(c.Id) || c.Id.Any(ch => !char.IsAsciiLetterOrDigit(ch) && ch != '-'))
@@ -167,6 +181,11 @@ public sealed record StudyDefinition(
         if (c.Patient?.Story is null)
         {
             yield return $"Case {c.Id}: patient and story are required.";
+        }
+
+        if (c.Patient?.Details?.Any(d => !Filled(d.Label) || !Filled(d.Text)) == true)
+        {
+            yield return $"Case {c.Id}: every detail needs a label and a text in both languages.";
         }
 
         if (c.Observations is not { Count: > 0 })

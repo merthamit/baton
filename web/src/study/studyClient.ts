@@ -28,9 +28,15 @@ export interface StudyOverview {
   sessions: StudySessionSummary[];
 }
 
+/** A term the participant can press, with its neutral explanation. */
+export interface GlossaryEntry {
+  term: string;
+  text: string;
+}
+
 export interface CaseView {
   id: string;
-  patient: { age: number; sex: string; story: string };
+  patient: { age: number; sex: string; story: string; details: { label: string; text: string }[] };
   points: ScorePoint[];
   concern: { level: number; reason: string; time: string; by: string } | null;
   aiAlert: { level: AiLevel; message: string } | null;
@@ -47,6 +53,7 @@ export interface StudySessionView {
   trials: { index: number; case: CaseView }[];
   sus: string[];
   tlx: { key: string; label: string; low: string; high: string }[];
+  glossary: GlossaryEntry[];
 }
 
 export interface StudyAnswerBody {

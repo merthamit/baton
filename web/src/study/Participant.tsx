@@ -107,6 +107,7 @@ export function Participant({ sessionId }: { sessionId: string }) {
       <CaseScreen
         key="practice"
         view={view.practice}
+        glossary={view.glossary}
         heading={t.studyPracticeTitle}
         note={t.studyPracticeNote}
         nextLabel={t.studyPracticeDone}
@@ -124,6 +125,7 @@ export function Participant({ sessionId }: { sessionId: string }) {
       <CaseScreen
         key={trial.index}
         view={trial.case}
+        glossary={view.glossary}
         heading={t.studyProgress(trial.index + 1, view.total)}
         onSubmit={async (decision, confidence, rtMs) => {
           try {
