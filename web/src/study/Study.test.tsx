@@ -357,7 +357,10 @@ describe('closing page', () => {
 
     await press(/AI alert/);
     await press(/NEWS2 only/);
-    expect(within(group).getByRole('button', { name: /colleague’s concern/ })).toHaveTextContent('3'); // the last one fills itself
+    expect(within(group).getByRole('button', { name: /colleague’s concern/ })).toHaveAttribute('aria-pressed', 'false');
+    await press(/colleague’s concern/); // pressing all three in order must not start over
+    expect(within(group).getByRole('button', { name: /AI alert/ })).toHaveTextContent('1');
+    expect(within(group).getByRole('button', { name: /colleague’s concern/ })).toHaveTextContent('3');
     await press(/NEWS2 only/); // a press on a full ranking starts over
     expect(within(group).getByRole('button', { name: /NEWS2 only/ })).toHaveTextContent('1');
     expect(within(group).getByRole('button', { name: /AI alert/ })).toHaveAttribute('aria-pressed', 'false');

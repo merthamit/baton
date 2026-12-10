@@ -12,7 +12,7 @@ interface RankingProps {
   onChange: (value: StudyScreen[]) => void;
 }
 
-/** Ranks the screens best first by pressing them in order. The last one fills itself; a press on a full ranking starts over. */
+/** Ranks the screens best first by pressing them in order. With two screens the other one fills itself; a press on a full ranking starts over. */
 function Ranking({ question, screens, value, onChange }: RankingProps) {
   const { t } = useT();
   const id = useId();
@@ -24,7 +24,7 @@ function Ranking({ question, screens, value, onChange }: RankingProps) {
     }
     const ranked = [...before, screen];
     const left = screens.filter((s) => !ranked.includes(s));
-    onChange(left.length === 1 ? [...ranked, ...left] : ranked);
+    onChange(screens.length === 2 ? [...ranked, ...left] : ranked);
   };
   return (
     <div className="choice-group" role="group" aria-labelledby={id}>

@@ -179,10 +179,10 @@ cue is wrong? It is a research prototype for an ethics application, not a valida
   and its time are kept too.
 - **Assignment:** case *i* is in group *i* mod *k*; participant *n* sees group *g* in condition (*g* + *n*) mod *k*, so
   over *k* participants every case meets every condition once. The order is a shuffle seeded from the study id and the
-  code (reproducible).
+  code (reproducible); the same screen comes at most three times in a row.
 - **Break:** with `"breakHalfway": true` in the case file the participant rests after half of the cases. The first and
   second half of the file then stay on their own side of the break (balance each half), and which half comes first
-  alternates, so recruit in multiples of four for A + B. The next case appears, and its time starts, only when the
+  alternates, so recruit in multiples of four for A + B, and of six for A + B + C. The next case appears, and its time starts, only when the
   participant goes on; they can also return on another day through the same link.
 - **Case file** (`Baton:StudyFile`, JSON): consent text, three practice cases (NEWS2 only, a concern, an AI alert; two
   without AI alerts), cases (patient, chart notes, observation sets, a graded

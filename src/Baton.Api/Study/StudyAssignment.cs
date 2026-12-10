@@ -12,6 +12,11 @@ public sealed record StudyTrial(int Index, string CaseId, StudyCondition Conditi
 /// </summary>
 public static class StudyAssignment
 {
+    private const int MaxRun = 3;
+
+    /// <summary>A bound for very long case files, where an order without a long run may be too rare to find.</summary>
+    private const int MaxDraws = 1000;
+
     /// <summary>The digits of the code ("H07" → 7), or <paramref name="fallback"/> when it has none.</summary>
     public static int ParticipantNumber(string code, int fallback)
     {
@@ -29,19 +34,39 @@ public static class StudyAssignment
             .ToList();
 
         var random = new Random(Seed($"{study.StudyId}|{code.ToUpperInvariant()}"));
-        if (study.BreakAfter is not { } half)
-        {
-            Shuffle(assigned, random);
-            return Numbered(assigned);
-        }
+        var half = study.BreakAfter ?? 0;
 
         // Each half of the file stays on its own side of the break, shuffled within itself, so both sides keep the file's
         // balance. Which half comes first changes every k participants, so it crosses with the rotation of the conditions.
+        // Without a break the first part is empty. An order with a long run of one screen is drawn again.
         var first = assigned.Take(half).ToList();
         var second = assigned.Skip(half).ToList();
-        Shuffle(first, random);
-        Shuffle(second, random);
-        return Numbered(participantNumber / k % 2 == 0 ? first.Concat(second) : second.Concat(first));
+        for (var draw = 1; ; draw++)
+        {
+            Shuffle(first, random);
+            Shuffle(second, random);
+            var order = (participantNumber / k % 2 == 0 ? first.Concat(second) : second.Concat(first)).ToList();
+            if (draw == MaxDraws || !HasLongRun(order))
+            {
+                return Numbered(order);
+            }
+        }
+    }
+
+    /// <summary>The same screen more than three times in a row would look as if the notes had stopped coming.</summary>
+    private static bool HasLongRun(List<(string Id, StudyCondition Condition)> order)
+    {
+        var run = 0;
+        for (var i = 0; i < order.Count; i++)
+        {
+            run = i > 0 && order[i].Condition == order[i - 1].Condition ? run + 1 : 1;
+            if (run > MaxRun)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static void Shuffle<T>(List<T> items, Random random)

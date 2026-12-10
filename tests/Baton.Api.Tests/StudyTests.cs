@@ -250,6 +250,25 @@ public class StudyBreakTests
         Assert.Equal(4, seen.Distinct().Count());
     }
 
+    [Theory]
+    [InlineData(2, true)]
+    [InlineData(3, true)]
+    [InlineData(2, false)]
+    [InlineData(3, false)]
+    public void The_same_screen_never_comes_more_than_three_times_in_a_row(int kinds, bool rest)
+    {
+        var study = StudySamples.WithCases(24) with { BreakHalfway = rest };
+        StudyCondition[] conditions = [.. new[] { StudyCondition.A, StudyCondition.B, StudyCondition.C }.Take(kinds)];
+
+        for (var n = 1; n <= 60; n++)
+        {
+            var shown = StudyAssignment.Assign(study, conditions, $"H{n:00}", n).Select(t => t.Condition).ToList();
+
+            Assert.DoesNotContain(Enumerable.Range(0, 21), i => shown.Skip(i).Take(4).Distinct().Count() == 1);
+            Assert.All(conditions, c => Assert.Equal(24 / kinds, shown.Count(x => x == c)));
+        }
+    }
+
     [Fact]
     public void Only_an_even_number_of_cases_can_have_a_break_halfway()
     {
