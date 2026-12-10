@@ -191,6 +191,12 @@ MIMIC-IV-ED: one command from the PhysioNet folder to aggregate result tables (A
 credentialed data never enters this repository; the code is tested on a synthetic dataset in the same layout
 (`python -m batonmodel demo`).
 
+## Study analysis
+
+[`research/analysis/`](research/analysis/README.md) turns the study mode's CSV export into the result tables with the
+preregistered mixed-effects logistic regression (R, `lme4`), and simulates the power of a study before anyone is
+asked to take part (`Rscript run.R power`).
+
 ## Tech stack
 
 ASP.NET Core (C#) with the Firely .NET SDK · React + TypeScript (Vite) ·

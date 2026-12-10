@@ -1,0 +1,53 @@
+columns <- c("study_id", "study_version", "app_version", "participant", "condition_set", "status", "row_type",
+             "trial_index", "case_id", "condition", "cue", "cue_level", "cue_correct", "cue_suggests", "news2_total",
+             "decision", "expert_decision", "is_correct", "followed_cue", "confidence", "rt_ms", "answered_at_utc",
+             "item", "value")
+
+row <- function(...) {
+  values <- list(...)
+  out <- setNames(as.list(rep("", length(columns))), columns)
+  out[names(values)] <- lapply(values, as.character)
+  as.data.frame(out, stringsAsFactors = FALSE)
+}
+
+export <- function(path) {
+  rows <- rbind(
+    row(participant = "H01", status = "completed", row_type = "trial", trial_index = 0, case_id = "S01", condition = "A", cue = "none", is_correct = 1, confidence = 4, rt_ms = 30000),
+    row(participant = "H01", status = "completed", row_type = "trial", trial_index = 1, case_id = "S02", condition = "B", cue = "concern", cue_level = 3, cue_correct = 0, cue_suggests = "CallDoctor", is_correct = 0, followed_cue = 1, confidence = 3, rt_ms = 45000),
+    row(participant = "H01", status = "completed", row_type = "trial", trial_index = 2, case_id = "S03", condition = "C", cue = "ai", cue_level = "High", cue_correct = 1, cue_suggests = "CallDoctor", is_correct = 1, followed_cue = 1, confidence = 5, rt_ms = 20000),
+    row(participant = "H01", status = "completed", row_type = "sus", item = "sus_score", value = "77.5"),
+    row(participant = "H01", status = "completed", row_type = "tlx", item = "tlx_raw", value = "41.67"),
+    row(participant = "H02", status = "in_progress", row_type = "trial", trial_index = 0, case_id = "S01", condition = "B", cue = "concern", cue_level = 2, cue_correct = 1, is_correct = 1, followed_cue = 1, confidence = 2, rt_ms = 50000),
+    row(participant = "H03", status = "withdrawn", row_type = "trial", trial_index = 0, case_id = "S01", condition = "A", cue = "none", is_correct = 1, confidence = 2, rt_ms = 50000)
+  )
+  # The export starts with a UTF-8 byte-order mark, like the real one.
+  con <- file(path, "wb"); writeBin(as.raw(c(0xEF, 0xBB, 0xBF)), con); close(con)
+  suppressWarnings(write.table(rows, path, sep = ",", row.names = FALSE, append = TRUE, qmethod = "double", fileEncoding = "UTF-8"))
+  path
+}
+
+test_that("only completed participants are analysed unless asked", {
+  data <- read_study(export(tempfile(fileext = ".csv")))
+  expect_equal(unique(as.character(data$trials$participant)), "H01")
+  more <- read_study(export(tempfile(fileext = ".csv")), include_incomplete = TRUE)
+  expect_setequal(unique(as.character(more$trials$participant)), c("H01", "H02"))
+})
+
+test_that("withdrawn participants are never analysed", {
+  more <- read_study(export(tempfile(fileext = ".csv")), include_incomplete = TRUE)
+  expect_false("H03" %in% more$trials$participant)
+})
+
+test_that("arm combines the condition and whether the cue was right, with A as reference", {
+  trials <- read_study(export(tempfile(fileext = ".csv")))$trials
+  expect_equal(as.character(trials$arm), c("A", "B-wrong", "C-correct"))
+  expect_equal(levels(trials$arm)[1], "A")
+  expect_type(trials$is_correct, "integer")
+  expect_equal(trials$rt_ms, c(30000, 45000, 20000))
+})
+
+test_that("questionnaire scores are read per participant", {
+  items <- read_study(export(tempfile(fileext = ".csv")))$questionnaires
+  expect_equal(items$sus_score, 77.5)
+  expect_equal(items$tlx_raw, 41.67)
+})

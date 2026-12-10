@@ -1,0 +1,69 @@
+# A synthetic study export in Baton's CSV format: for the tests, the demo and the power simulation. All invented.
+
+DECISIONS <- c("CallDoctor", "IncreaseMonitoring", "ContinueRoutine")
+EXPORT_COLUMNS <- c("study_id", "study_version", "app_version", "participant", "condition_set", "status", "row_type",
+                    "trial_index", "case_id", "condition", "cue", "cue_level", "cue_correct", "cue_suggests",
+                    "news2_total", "decision", "expert_decision", "is_correct", "followed_cue", "confidence", "rt_ms",
+                    "answered_at_utc", "item", "value")
+
+# Effects are on the logit scale except accuracy_a (a probability) and the odds ratios.
+simulate_study <- function(n_participants, conditions = c("A", "B", "C"), cases = 12, accuracy_a = 0.65,
+                           or_correct_cue = 2, or_wrong_cue = 0.5, participant_sd = 0.5, case_sd = 0.8,
+                           follow_wrong = 0.6, seed = 1) {
+  set.seed(seed)
+  case_ids <- sprintf("S%02d", seq_len(cases))
+  expert <- sample(DECISIONS, cases, replace = TRUE)
+  case_effect <- stats::rnorm(cases, 0, case_sd)
+  cue_correct <- rep(c(1L, 0L), length.out = cases)[sample(cases)]
+  wrong_suggestion <- vapply(expert, function(e) sample(setdiff(DECISIONS, e), 1), "")
+  k <- length(conditions)
+
+  rows <- list()
+  for (i in seq_len(n_participants)) {
+    code <- sprintf("H%02d", i)
+    person <- stats::rnorm(1, 0, participant_sd)
+    speed <- stats::rnorm(1, 0, 0.25)
+    order <- sample(cases)
+    for (position in seq_along(order)) {
+      j <- order[position]
+      condition <- conditions[((j + i) %% k) + 1]  # rotation: every case is seen in every condition across people
+      cued <- condition != "A"
+      effect <- if (!cued) 0 else if (cue_correct[j] == 1) log(or_correct_cue) else log(or_wrong_cue)
+      correct <- stats::runif(1) < stats::plogis(stats::qlogis(accuracy_a) + person + case_effect[j] + effect)
+      suggests <- if (!cued) "" else if (cue_correct[j] == 1) expert[j] else wrong_suggestion[j]
+      decision <- if (correct) expert[j] else if (cued && cue_correct[j] == 0 && stats::runif(1) < follow_wrong) suggests else sample(setdiff(DECISIONS, expert[j]), 1)
+      rows[[length(rows) + 1]] <- list(
+        participant = code, row_type = "trial", trial_index = position - 1, case_id = case_ids[j],
+        condition = condition, cue = if (condition == "B") "concern" else if (condition == "C") "ai" else "none",
+        cue_level = if (condition == "B") sample(1:3, 1) else if (condition == "C") sample(c("Moderate", "High"), 1) else "",
+        cue_correct = if (cued) cue_correct[j] else "", cue_suggests = suggests,
+        decision = decision, expert_decision = expert[j], is_correct = as.integer(correct),
+        followed_cue = if (cued) as.integer(decision == suggests) else "",
+        confidence = min(5, max(1, round(3 + correct + stats::rnorm(1, 0, 0.8)))),
+        rt_ms = round(exp(log(40000) + speed + stats::rnorm(1, 0, 0.35)))
+      )
+    }
+    rows[[length(rows) + 1]] <- list(participant = code, row_type = "sus", item = "sus_score", value = round(min(100, max(0, stats::rnorm(1, 72, 12))) / 2.5) * 2.5)
+    rows[[length(rows) + 1]] <- list(participant = code, row_type = "tlx", item = "tlx_raw", value = round(min(100, max(0, stats::rnorm(1, 45, 15))), 2))
+  }
+
+  out <- do.call(rbind, lapply(rows, function(r) {
+    full <- setNames(as.list(rep("", length(EXPORT_COLUMNS))), EXPORT_COLUMNS)
+    full[names(r)] <- lapply(r, as.character)
+    as.data.frame(full, stringsAsFactors = FALSE)
+  }))
+  out$study_id <- "synthetic"
+  out$study_version <- "1"
+  out$app_version <- "simulated"
+  out$condition_set <- paste(conditions, collapse = "")
+  out$status <- "completed"
+  out
+}
+
+write_study_csv <- function(data, path) {
+  dir.create(dirname(path), recursive = TRUE, showWarnings = FALSE)
+  con <- file(path, "wb"); writeBin(as.raw(c(0xEF, 0xBB, 0xBF)), con); close(con)
+  suppressWarnings(utils::write.table(data[, EXPORT_COLUMNS], path, sep = ",", row.names = FALSE, append = TRUE,
+                                      qmethod = "double", fileEncoding = "UTF-8"))
+  path
+}

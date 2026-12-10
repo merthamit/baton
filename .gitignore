@@ -39,3 +39,4 @@ research/model/data/
 research/model/results/
 __pycache__/
 .pytest_cache/
+research/analysis/results/
