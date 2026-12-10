@@ -16,6 +16,11 @@ public static class EscalationFhir
 {
     public const string System = "urn:baton:escalation";
     public const string TierSystem = "urn:baton:escalation-tier";
+
+    /// <summary>The nurse concern's grade on its Flag: 0 none (inactive flag), 1 mild, 2 clear, 3 serious (WP1).</summary>
+    public const string ConcernLevelSystem = "urn:baton:concern-level";
+
+    private static readonly string[] ConcernLevelNames = ["None", "Mild", "Clear", "Serious"];
     public const string TagSystem = "urn:baton:tag";
     public const string ArrivalSimulatedNote = "Arrival simulated by Baton (no recorded arrival)";
 
@@ -84,13 +89,14 @@ public static class EscalationFhir
             {
                 Id = ConcernId(patientId, concern.At),
                 Meta = Synthetic(),
-                Status = Flag.FlagStatus.Active,
+                Status = concern.IsOpen ? Flag.FlagStatus.Active : Flag.FlagStatus.Inactive,
                 Category = [new CodeableConcept("http://terminology.hl7.org/CodeSystem/flag-category", "clinical")],
                 Code = new CodeableConcept(System, "nurse-concern", "Nurse concern", concern.Note),
                 Subject = subject,
                 Period = new Period { Start = Time(concern.At) },
                 Author = new ResourceReference(concern.By),
             };
+            flag.Code.Coding.Add(new Coding(ConcernLevelSystem, concern.Level.ToString(global::System.Globalization.CultureInfo.InvariantCulture), ConcernLevelNames[concern.Level]));
             Translate(flag.Code.TextElement, concern.Note, turkish);
             resources.Add(flag);
             provenance.Add(Provenance(flag, concern.At, concern.By));
@@ -144,7 +150,7 @@ public static class EscalationFhir
             switch (resource)
             {
                 case Flag flag when Has(flag.Code, "nurse-concern") && Parse(flag.Period?.Start) is { } at:
-                    records.Add(new ConcernRaised(at, flag.Author?.Reference ?? "", FhirTranslation.Get(flag.Code!.TextElement, language) ?? flag.Code.Text ?? ""));
+                    records.Add(new ConcernRaised(at, flag.Author?.Reference ?? "", FhirTranslation.Get(flag.Code!.TextElement, language) ?? flag.Code.Text ?? "", LevelOf(flag.Code)));
                     break;
 
                 case Communication c when c.Category.Any(cat => Has(cat, "patient-or-family-concern")) && Parse(c.Sent) is { } sent:
@@ -314,4 +320,12 @@ public static class EscalationFhir
 
     private static DateTimeOffset? Parse(string? value) =>
         DateTimeOffset.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.None, out var at) ? at : null;
+
+    /// <summary>The concern grade from the Flag's code, or 2 (clear) for a flag written before grades existed.</summary>
+    private static int LevelOf(CodeableConcept code) =>
+        code.Coding.FirstOrDefault(c => c.System == ConcernLevelSystem)?.Code is { } text
+            && int.TryParse(text, global::System.Globalization.NumberStyles.None, global::System.Globalization.CultureInfo.InvariantCulture, out var level)
+            && level is >= ConcernRaised.None and <= ConcernRaised.Serious
+            ? level
+            : ConcernRaised.Clear;
 }

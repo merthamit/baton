@@ -116,7 +116,7 @@ public class SbarBuilderTests
         Assert.Equal("71, Urinary tract infection.", background[0].Text);
         Assert.Contains(background[0].Sources, s => s.Reference == $"Patient/{Pid}");
         Assert.Contains(background[0].Sources, s => s.Reference == $"Condition/condition-{Pid}");
-        Assert.Equal("Nurse concern at 20:15: Restless, not eating.", background[1].Text);
+        Assert.Equal("Nurse concern at 20:15 (clear): Restless, not eating.", background[1].Text);
         Assert.Equal($"Flag/concern-{Pid}-202611232015", background[1].Sources.Single().Reference);
         Assert.Equal("Patient/family concern at 21:00: She is not herself.", background[2].Text);
         Assert.Equal($"Communication/voice-{Pid}-202611232100", background[2].Sources.Single().Reference);
@@ -530,7 +530,7 @@ public class SbarBuilderTests
         var records = new EscalationRecord[] { new ConcernRaised(T(23, 20, 15), Nurse, "Restless") };
         var sbar = SbarBuilder.Build(Input([Point(T(24, 7), 1, RiskLevel.Low)], records), null);
 
-        Assert.Contains("Concern from 20:15 still open.", Texts(sbar, SbarPart.Recommendation));
+        Assert.Contains("Concern from 20:15 (clear) still open.", Texts(sbar, SbarPart.Recommendation));
     }
 
     [Fact]

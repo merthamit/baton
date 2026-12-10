@@ -254,7 +254,7 @@ export function App() {
       return null;
     }
     try {
-      const saved = await addTryAction(trySession.id, { kind, at, text: result.text || undefined, tier: result.tier });
+      const saved = await addTryAction(trySession.id, { kind, at, text: result.text || undefined, tier: result.tier, level: result.level });
       setTrySession((s) => (s ? { ...s, lastActionAt: saved.lastActionAt } : s));
       setRevision((n) => n + 1);
       return null;

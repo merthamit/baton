@@ -247,7 +247,7 @@ public static class SbarBuilder
             switch (record)
             {
                 case ConcernRaised concern:
-                    sentences.Add(Say(t.NurseConcern(c.Time(concern.At), concern.Note), [c.Of(concern)]));
+                    sentences.Add(Say(t.NurseConcern(c.Time(concern.At), concern.Level, concern.Note), [c.Of(concern)]));
                     break;
                 case PatientOrFamilyConcern voice:
                     sentences.Add(Say(t.FamilyConcern(c.Time(voice.At), voice.Text), [c.Of(voice)]));
@@ -293,7 +293,7 @@ public static class SbarBuilder
         {
             // The due time comes from the last set and, when a concern tightened it (3C), from that concern too.
             var dueSources = c.Of(c.Latest).ToList();
-            if (c.Records.OfType<ConcernRaised>().LastOrDefault(r => r.At >= c.WindowStart) is { } concern)
+            if (c.Records.OfType<ConcernRaised>().LastOrDefault(r => r.At >= c.WindowStart) is { IsOpen: true } concern)
             {
                 dueSources.Add(c.Of(concern));
             }
@@ -308,12 +308,14 @@ public static class SbarBuilder
             sentences.Add(Say(t.OpenCall(open.Tier, c.Time(open.CalledAt)), [c.Of(open)]));
         }
 
+        // Only the latest nurse concern counts (WP1): a later one replaces it and a grade 0 closes it.
+        var lastConcern = c.Records.OfType<ConcernRaised>().LastOrDefault();
         foreach (var record in c.Records.Where(r => r.At >= c.WindowStart))
         {
             switch (record)
             {
-                case ConcernRaised concern:
-                    sentences.Add(Say(t.OpenConcern(c.Time(concern.At)), [c.Of(concern)]));
+                case ConcernRaised concern when ReferenceEquals(concern, lastConcern) && concern.IsOpen:
+                    sentences.Add(Say(t.OpenConcern(c.Time(concern.At), concern.Level), [c.Of(concern)]));
                     break;
                 case PatientOrFamilyConcern voice:
                     sentences.Add(Say(t.OpenFamilyConcern(c.Time(voice.At)), [c.Of(voice)]));

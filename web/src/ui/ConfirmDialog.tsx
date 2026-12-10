@@ -5,6 +5,8 @@ import { useT } from '../i18n/LanguageProvider';
 export interface DialogResult {
   text: string;
   tier: EscalationTier | undefined;
+  /** A concern's grade (0–3) when the dialog asks for one. */
+  level?: number;
 }
 
 interface ConfirmDialogProps {
@@ -13,6 +15,10 @@ interface ConfirmDialogProps {
   withNote?: boolean;
   withTier?: boolean;
   defaultTier?: EscalationTier;
+  /** A concern: ask for its grade (1 mild, 2 clear, 3 serious), one tap, required. */
+  withLevel?: boolean;
+  /** Also offer 0 "not worried now", which closes the open concern. */
+  canClear?: boolean;
   /** What confirming means, shown by the button's colour: confirm (green), escalate (orange, a call), danger (red,
    *  ends something). A dialog with a tier is a call, so it escalates unless told otherwise. */
   tone?: 'confirm' | 'escalate' | 'danger';
@@ -23,12 +29,13 @@ interface ConfirmDialogProps {
 const tiers: EscalationTier[] = ['OnCallDoctor', 'SeniorDoctor', 'CriticalCare'];
 
 /** A small confirmation dialog: the patient's name in the title, an optional note and tier, Confirm or Cancel (Esc). */
-export function ConfirmDialog({ title, withNote, withTier, defaultTier = 'OnCallDoctor', tone, onConfirm, onCancel }: ConfirmDialogProps) {
+export function ConfirmDialog({ title, withNote, withTier, defaultTier = 'OnCallDoctor', withLevel, canClear, tone, onConfirm, onCancel }: ConfirmDialogProps) {
   const { t } = useT();
   const titleId = useId();
   const noteId = useId();
   const [text, setText] = useState('');
   const [tier, setTier] = useState<EscalationTier>(defaultTier);
+  const [level, setLevel] = useState<number | null>(null);
   const first = useRef<HTMLTextAreaElement & HTMLButtonElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const cancel = useRef(onCancel);
@@ -78,7 +85,10 @@ export function ConfirmDialog({ title, withNote, withTier, defaultTier = 'OnCall
           method="dialog"
           onSubmit={(e) => {
             e.preventDefault();
-            onConfirm({ text: text.trim(), tier: withTier ? tier : undefined });
+            if (withLevel && level === null) {
+              return;
+            }
+            onConfirm(withLevel ? { text: text.trim(), tier: withTier ? tier : undefined, level: level! } : { text: text.trim(), tier: withTier ? tier : undefined });
           }}
         >
           <h2 id={titleId}>{title}</h2>
@@ -93,6 +103,24 @@ export function ConfirmDialog({ title, withNote, withTier, defaultTier = 'OnCall
               ))}
             </fieldset>
           )}
+          {withLevel && (
+            <fieldset className="concern-levels">
+              <legend>{t.concernLevelLabel}</legend>
+              {(canClear ? [1, 2, 3, 0] : [1, 2, 3]).map((value) => (
+                <label key={value} data-level={value}>
+                  <input type="radio" name="concern-level" value={value} checked={level === value} onChange={() => setLevel(value)} />
+                  <span className="concern-dots" aria-hidden="true">
+                    {[1, 2, 3].map((n) => (
+                      <span key={n} data-on={n <= value || undefined} />
+                    ))}
+                  </span>
+                  <span>
+                    <b>{t.concernLevelName(value)}</b> <span className="muted">{t.concernLevelHint(value)}</span>
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+          )}
           {withNote && (
             <label htmlFor={noteId} className="note-field">
               {t.noteLabel}
@@ -103,7 +131,7 @@ export function ConfirmDialog({ title, withNote, withTier, defaultTier = 'OnCall
             <button type="button" className="btn" onClick={onCancel}>
               {t.cancel}
             </button>
-            <button type="submit" className={`btn ${tone ?? (withTier ? 'escalate' : 'confirm')}`} ref={withNote ? undefined : first}>
+            <button type="submit" className={`btn ${tone ?? (withTier ? 'escalate' : 'confirm')}`} ref={withNote ? undefined : first} disabled={withLevel && level === null}>
               {t.confirm}
             </button>
           </div>

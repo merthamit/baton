@@ -24,6 +24,8 @@ interface Pending {
   withNote: boolean;
   withTier: boolean;
   tier?: EscalationTier;
+  /** A nurse concern asks for its grade (WP1). */
+  withLevel?: boolean;
 }
 
 /** The nurse at the bedside in a shift: enter a set, record why one was not taken, raise a concern, call. */
@@ -55,7 +57,7 @@ export function BedsidePanel({ shiftId, patientId, bedLabel, name, state, onChan
   const confirm = (result: DialogResult) => {
     const p = pending!;
     setPending(null);
-    void run(() => shiftAction(shiftId, patientId, p.kind, result.text || undefined, result.tier ?? p.tier));
+    void run(() => shiftAction(shiftId, patientId, p.kind, result.text || undefined, result.tier ?? p.tier, result.level));
   };
 
   return (
@@ -68,7 +70,7 @@ export function BedsidePanel({ shiftId, patientId, bedLabel, name, state, onChan
         <button type="button" className="btn" disabled={busy} aria-expanded={notDone} aria-controls={formId} onClick={() => setNotDone((v) => !v)}>
           {t.actNotDone}
         </button>
-        <button type="button" className="btn concern" disabled={busy} onClick={() => setPending({ kind: 'Concern', label: t.actConcern, withNote: true, withTier: false })}>
+        <button type="button" className="btn concern" disabled={busy} onClick={() => setPending({ kind: 'Concern', label: t.actConcern, withNote: true, withTier: false, withLevel: true })}>
           {t.actConcern}
         </button>
         <button type="button" className="btn concern" disabled={busy} onClick={() => setPending({ kind: 'PatientOrFamilyConcern', label: t.actFamily, withNote: true, withTier: false })}>
@@ -136,6 +138,8 @@ export function BedsidePanel({ shiftId, patientId, bedLabel, name, state, onChan
           withNote={pending.withNote}
           withTier={pending.withTier}
           defaultTier={pending.tier}
+          withLevel={pending.withLevel}
+          canClear={!!state.concernRaisedAt}
           onConfirm={confirm}
           onCancel={() => setPending(null)}
         />

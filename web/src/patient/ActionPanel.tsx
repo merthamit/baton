@@ -21,6 +21,8 @@ interface Pending {
   withNote: boolean;
   withTier: boolean;
   tier?: EscalationTier;
+  /** A nurse concern asks for its grade (WP1). */
+  withLevel?: boolean;
 }
 
 /**
@@ -62,7 +64,7 @@ export function ActionPanel({ patientName, bedLabel, at, lastActionAt, state, on
       <h3>{t.tryActions}</h3>
       {!clockOk && !busy && <p className="reason">{t.reasonClock(clock(lastActionAt))}</p>}
       <div className="action-buttons">
-        <button type="button" className="btn concern" disabled={!clockOk} onClick={() => open({ kind: 'Concern', label: t.actConcern, withNote: true, withTier: false })}>
+        <button type="button" className="btn concern" disabled={!clockOk} onClick={() => open({ kind: 'Concern', label: t.actConcern, withNote: true, withTier: false, withLevel: true })}>
           {t.actConcern}
         </button>
         <button type="button" className="btn concern" disabled={!clockOk} onClick={() => open({ kind: 'PatientOrFamilyConcern', label: t.actFamily, withNote: true, withTier: false })}>
@@ -103,6 +105,8 @@ export function ActionPanel({ patientName, bedLabel, at, lastActionAt, state, on
           withNote={pending.withNote}
           withTier={pending.withTier}
           defaultTier={pending.tier}
+          withLevel={pending.withLevel}
+          canClear={!!state.concernRaisedAt}
           onConfirm={(r) => void confirm(r)}
           onCancel={() => setPending(null)}
         />

@@ -92,7 +92,19 @@ internal sealed class SbarText
         ({ } a, { } d, true) => $"{a} yaş, {d}",
     };
 
-    public string NurseConcern(string time, string note) => tr ? $"Hemşire endişesi, {time}: {note}" : $"Nurse concern at {time}: {note}";
+    /// <summary>The concern grade as a word (WP1): 0 none, 1 mild, 2 clear, 3 serious.</summary>
+    public string ConcernGrade(int level) => level switch
+    {
+        1 => tr ? "hafif" : "mild",
+        2 => tr ? "belirgin" : "clear",
+        3 => tr ? "ciddi" : "serious",
+        _ => tr ? "yok" : "none",
+    };
+
+    public string NurseConcern(string time, int level, string note) =>
+        level == 0
+            ? (tr ? $"Artık endişe yok, {time}: {note}" : $"No longer worried at {time}: {note}")
+            : (tr ? $"Hemşire endişesi ({ConcernGrade(level)}), {time}: {note}" : $"Nurse concern at {time} ({ConcernGrade(level)}): {note}");
 
     public string FamilyConcern(string time, string text) => tr ? $"Hasta/yakın endişesi, {time}: {text}" : $"Patient/family concern at {time}: {text}";
 
@@ -164,7 +176,7 @@ internal sealed class SbarText
 
     public string OpenCall(EscalationTier tier, string time) => tr ? $"{Tier(tier)} çağrıldı, {time}; henüz gelmedi" : $"{Tier(tier)} called at {time}, not yet arrived";
 
-    public string OpenConcern(string time) => tr ? $"{time} endişesi açık" : $"Concern from {time} still open";
+    public string OpenConcern(string time, int level) => tr ? $"{time} endişesi ({ConcernGrade(level)}) açık" : $"Concern from {time} ({ConcernGrade(level)}) still open";
 
     public string OpenFamilyConcern(string time) => tr ? $"{time} hasta/yakın endişesi açık" : $"Patient/family concern from {time} still open";
 

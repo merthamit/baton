@@ -31,8 +31,35 @@ public enum EscalationStep
 /// <param name="By">Who did it, as a FHIR reference (for example <c>Practitioner/synthetic-nurse</c>).</param>
 public abstract record EscalationRecord(DateTimeOffset At, string By);
 
-/// <summary>A nurse's "I am worried about this patient" flag.</summary>
-public sealed record ConcernRaised(DateTimeOffset At, string By, string Note) : EscalationRecord(At, By);
+/// <summary>
+/// A nurse's "I am worried about this patient" flag with its grade: 0 not worried now (closes an open concern), 1 mild,
+/// 2 clear, 3 serious. Without a grade it is 2 (the original flag). The grade never changes NEWS2.
+/// </summary>
+public sealed record ConcernRaised(DateTimeOffset At, string By, string Note, int Level = ConcernRaised.Clear) : EscalationRecord(At, By)
+{
+    public const int None = 0;
+    public const int Clear = 2;
+    public const int Serious = 3;
+
+    public int Level { get; init; } = Level is >= None and <= Serious
+        ? Level
+        : throw new ArgumentOutOfRangeException(nameof(Level), Level, "A concern grade is 0 to 3.");
+
+    /// <summary>A grade 1–3 keeps the concern open; 0 closes it.</summary>
+    public bool IsOpen => Level > None;
+}
+
+/// <summary>Which concerns still tighten the observation schedule: graded 1–3 and after the last 0.</summary>
+public static class ConcernSchedule
+{
+    public static IReadOnlyList<DateTimeOffset> OpenConcernTimes(IEnumerable<EscalationRecord> records)
+    {
+        ArgumentNullException.ThrowIfNull(records);
+        var concerns = records.OfType<ConcernRaised>().OrderBy(c => c.At).ToList();
+        var lastClosed = concerns.FindLastIndex(c => !c.IsOpen);
+        return concerns.Skip(lastClosed + 1).Select(c => c.At).ToList();
+    }
+}
 
 /// <summary>A patient or a family member says they are worried.</summary>
 public sealed record PatientOrFamilyConcern(DateTimeOffset At, string By, string Text) : EscalationRecord(At, By);
@@ -109,7 +136,8 @@ public sealed record EscalationState(
     CallState? OpenCall,
     int? MinutesWaited,
     bool TargetPassed,
-    EscalationTier? SuggestedNextTier)
+    EscalationTier? SuggestedNextTier,
+    int? ConcernLevel = null)
 {
     public static EscalationState None { get; } = new(EscalationStep.None, null, null, null, [], null, null, false, null);
 }

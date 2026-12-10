@@ -12,7 +12,8 @@ public enum TryActionKind
 }
 
 /// <summary>Something the user did in Try mode, at a moment of the shift.</summary>
-public sealed record TryAction(TryActionKind Kind, DateTimeOffset At, string? Text = null, EscalationTier? Tier = null);
+/// <param name="Level">A concern's grade (0–3, WP1); without one a concern is 2.</param>
+public sealed record TryAction(TryActionKind Kind, DateTimeOffset At, string? Text = null, EscalationTier? Tier = null, int? Level = null);
 
 /// <summary>The Try patient's re-simulated shift and escalation records.</summary>
 public sealed record TryResult(WardBed Bed, IReadOnlyList<EscalationRecord> Records);
@@ -59,7 +60,7 @@ public static class TryCourse
             switch (action.Kind)
             {
                 case TryActionKind.Concern:
-                    records.Add(new ConcernRaised(action.At, You, action.Text ?? ""));
+                    records.Add(new ConcernRaised(action.At, You, action.Text ?? "", action.Level ?? ConcernRaised.Clear));
                     break;
                 case TryActionKind.PatientOrFamilyConcern:
                     records.Add(new PatientOrFamilyConcern(action.At, Family, action.Text ?? ""));

@@ -50,11 +50,11 @@ public sealed record BedSummary(
 public sealed record NotDoneView(DateTimeOffset At, NotDoneReason Reason, string? Note, bool Urgent);
 
 /// <summary>One escalation record for the patient's timeline: <c>Kind</c> is the record type (ConcernRaised, Called, …).</summary>
-public sealed record EscalationRecordView(DateTimeOffset At, string Kind, string By, EscalationTier? Tier, string? Text, bool? Simulated)
+public sealed record EscalationRecordView(DateTimeOffset At, string Kind, string By, EscalationTier? Tier, string? Text, bool? Simulated, int? Level = null)
 {
     public static EscalationRecordView From(EscalationRecord record) => record switch
     {
-        ConcernRaised c => new(c.At, nameof(ConcernRaised), c.By, null, c.Note, null),
+        ConcernRaised c => new(c.At, nameof(ConcernRaised), c.By, null, c.Note, null, c.Level),
         PatientOrFamilyConcern p => new(p.At, nameof(PatientOrFamilyConcern), p.By, null, p.Text, null),
         Called c => new(c.At, nameof(Called), c.By, c.Tier, null, null),
         Acknowledged a => new(a.At, nameof(Acknowledged), a.By, null, null, null),
@@ -206,12 +206,12 @@ public sealed class WardService(IVitalSignsSource source, EscalationOptions? esc
             ? new NotDoneView(last.At, last.Reason, last.Note, last.Reason == NotDoneReason.CouldNotBeObtained)
             : null;
 
-    /// <summary>Next observation due (<see cref="MonitoringSchedule"/>, every concern counts) and minutes overdue.</summary>
+    /// <summary>Next observation due (<see cref="MonitoringSchedule"/>; open concerns after the last grade 0 count) and minutes overdue.</summary>
     private static (DateTimeOffset? NextDue, int? Overdue) Due(ScorePoint? latest, IReadOnlyList<EscalationRecord> records, DateTimeOffset at)
     {
         DateTimeOffset? nextDue = latest is null
             ? null
-            : MonitoringSchedule.NextDue(latest.At, latest.Response, records.OfType<ConcernRaised>().Select(c => c.At).ToList());
+            : MonitoringSchedule.NextDue(latest.At, latest.Response, ConcernSchedule.OpenConcernTimes(records));
         int? overdue = nextDue is { } due ? (int)Math.Max(0, Math.Floor((at - due).TotalMinutes)) : null;
         return (nextDue, overdue);
     }

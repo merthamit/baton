@@ -141,7 +141,7 @@ export function BedCard({ bed, selected, onSelect }: BedCardProps) {
         <span className="chips">
           {escalation.concernRaisedAt && (
             <Chip icon="flag" tone="warn">
-              {t.concern(clock(escalation.concernRaisedAt))}
+              {escalation.concernLevel != null ? t.concernGraded(clock(escalation.concernRaisedAt), escalation.concernLevel) : t.concern(clock(escalation.concernRaisedAt))}
             </Chip>
           )}
           {escalation.patientConcernAt && (

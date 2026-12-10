@@ -65,16 +65,19 @@ public static class EscalationChain
             : passed && open!.Tier != EscalationTier.CriticalCare ? open.Tier + 1
             : null;
 
+        // The latest concern decides; a grade 0 closes the flag (WP1).
+        var openConcern = concern is { IsOpen: true } ? concern : null;
         return new EscalationState(
             step,
-            concern?.At,
-            concern?.Note,
+            openConcern?.At,
+            openConcern?.Note,
             patientConcern?.At,
             calls,
             open,
             waited,
             passed,
-            suggestion);
+            suggestion,
+            concern?.Level);
     }
 
     private static CallState BuildCall(Called call, List<EscalationRecord> past, List<ScoreMark> marks, EscalationOptions options)

@@ -51,6 +51,11 @@ export const tr: Messages = {
   lastObs: (time: string) => `Son ölçüm ${time}`,
 
   concern: (time: string) => `Endişe ${time}`,
+  concernGraded: (time: string, level: number) => `Endişe ${time} · ${['yok', 'hafif', 'belirgin', 'ciddi'][level] ?? level}`,
+  concernLevelLabel: 'Ne kadar endişelisiniz?',
+  concernLevelName: (level: number): string => ['Artık endişe yok', 'Hafif', 'Belirgin', 'Ciddi'][level] ?? String(level),
+  concernLevelHint: (level: number): string => ['açık endişeyi kapatır', 'bir şeyler yolunda değil', 'endişeliyim', 'çok endişeliyim'][level] ?? '',
+  recConcernGraded: (level: number): string => (level === 0 ? 'Artık endişe yok' : `Endişe bayrağı · ${['yok', 'hafif', 'belirgin', 'ciddi'][level] ?? level}`),
   scale2: 'SpO₂ Skala 2',
   modeLabel: 'Mod',
   modeWatch: 'İzle',

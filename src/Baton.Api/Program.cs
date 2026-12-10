@@ -199,7 +199,12 @@ app.MapPost("/api/try/{id}/actions", (string id, TryActionRequest body, TrySessi
         return TryOverlay.Expired();
     }
 
-    var action = new Baton.Scenarios.TryAction(body.Kind, body.At.ToOffset(settings.ShiftStart.Offset), body.Text, body.Tier);
+    if (body.Level is < Baton.Core.Escalation.ConcernRaised.None or > Baton.Core.Escalation.ConcernRaised.Serious)
+    {
+        return Results.Problem("A concern grade is 0 to 3.", statusCode: StatusCodes.Status400BadRequest, title: "Action not allowed", type: "urn:baton:try:bad-level");
+    }
+
+    var action = new Baton.Scenarios.TryAction(body.Kind, body.At.ToOffset(settings.ShiftStart.Offset), body.Text, body.Tier, body.Level);
     if (tries.Add(session, action) is { } broken)
     {
         return Results.Problem(broken.Message, statusCode: StatusCodes.Status400BadRequest, title: "Action not allowed", type: $"urn:baton:try:{broken.Code}");
@@ -340,7 +345,7 @@ public sealed record HandoverConfirmRequest(DateTimeOffset At, string? Lang);
 
 public sealed record TryStartRequest(string PatientId, DateTimeOffset At);
 
-public sealed record TryActionRequest(Baton.Scenarios.TryActionKind Kind, DateTimeOffset At, string? Text, Baton.Core.Escalation.EscalationTier? Tier);
+public sealed record TryActionRequest(Baton.Scenarios.TryActionKind Kind, DateTimeOffset At, string? Text, Baton.Core.Escalation.EscalationTier? Tier, int? Level = null);
 
 /// <summary>Turns a request's <c>try</c> session into the ward overlay, or into the problem to answer with.</summary>
 public static class TryOverlay

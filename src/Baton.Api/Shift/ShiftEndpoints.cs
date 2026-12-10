@@ -13,7 +13,7 @@ public sealed record ShiftObservationRequest(string PatientId, VitalSet Vitals, 
 
 public sealed record ShiftNotDoneRequest(string PatientId, NotDoneReason Reason, string? Note);
 
-public sealed record ShiftActionRequest(string PatientId, ShiftActionKind Kind, string? Text, EscalationTier? Tier);
+public sealed record ShiftActionRequest(string PatientId, ShiftActionKind Kind, string? Text, EscalationTier? Tier, int? Level = null);
 
 /// <summary>A set to score without storing. With a patient, their SpO2 scale and Scale 2 decision apply (at the shift's now).</summary>
 public sealed record ScorePreviewRequest(VitalSet Vitals, SpO2Scale? Scale, string? PatientId = null, string? Shift = null);
@@ -194,7 +194,7 @@ public static class ShiftEndpoints
             }
 
             var past = await new ShiftOverlaySource(source, shift).PastAsync(body.PatientId, ct);
-            if (shifts.Act(shift, body.PatientId, body.Kind, body.Text, body.Tier, past) is { } refusal)
+            if (shifts.Act(shift, body.PatientId, body.Kind, body.Text, body.Tier, past, body.Level) is { } refusal)
             {
                 return Refused(refusal);
             }

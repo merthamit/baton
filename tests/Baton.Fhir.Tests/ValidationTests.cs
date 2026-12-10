@@ -8,6 +8,8 @@ namespace Baton.Fhir.Tests;
 // The research report's four scenarios, read from FHIR, scored, written back as NEWS2 Observations and
 // validated against the base FHIR R4 Observation definition. Each result is also saved under
 // artifacts/fhir-examples so CI can run the official HL7 validator on it.
+// The shared Firely validator is not safe to load from parallel test classes.
+[Collection("Firely validator")]
 public class ValidationTests
 {
     public static TheoryData<string, int> Scenarios => new()

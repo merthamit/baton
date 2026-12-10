@@ -51,6 +51,11 @@ export const en = {
   lastObs: (time: string) => `Last obs ${time}`,
 
   concern: (time: string) => `Concern ${time}`,
+  concernGraded: (time: string, level: number) => `Concern ${time} · ${['none', 'mild', 'clear', 'serious'][level] ?? level}`,
+  concernLevelLabel: 'How worried are you?',
+  concernLevelName: (level: number): string => ['Not worried now', 'Mild', 'Clear', 'Serious'][level] ?? String(level),
+  concernLevelHint: (level: number): string => ['closes the open concern', 'something is not right', 'I am worried', 'I am very worried'][level] ?? '',
+  recConcernGraded: (level: number): string => (level === 0 ? 'No longer worried' : `Concern flag · ${['none', 'mild', 'clear', 'serious'][level] ?? level}`),
   scale2: 'SpO₂ Scale 2',
   modeLabel: 'Mode',
   modeWatch: 'Watch',

@@ -8,6 +8,8 @@ namespace Baton.Fhir.Tests;
 
 // The escalation chain in FHIR R4: concern → Flag, patient/family concern → Communication, each call → Task,
 // and a Provenance for every resource. Records must survive the round trip whatever order the resources come in.
+// The shared Firely validator is not safe to load from parallel test classes.
+[Collection("Firely validator")]
 public class EscalationFhirTests
 {
     private const string PatientId = "synthetic-02";

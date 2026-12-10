@@ -84,6 +84,8 @@ export interface TryActionBody {
   at: string;
   text?: string;
   tier?: EscalationTier;
+  /** A concern's grade (0–3, WP1). */
+  level?: number;
 }
 
 export function startTry(patientId: string, at: string): Promise<TryStart> {

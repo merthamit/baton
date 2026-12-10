@@ -18,7 +18,7 @@ function role(by: string, t: Messages): string {
 function title(record: EscalationRecordView, t: Messages): string {
   switch (record.kind) {
     case 'ConcernRaised':
-      return t.recConcernRaised;
+      return record.level != null ? t.recConcernGraded(record.level) : t.recConcernRaised;
     case 'PatientOrFamilyConcern':
       return t.recPatientOrFamilyConcern;
     case 'Called':

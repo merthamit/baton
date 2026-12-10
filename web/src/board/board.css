@@ -694,6 +694,41 @@ dialog.confirm label {
   align-items: center;
 }
 
+/* Concern grade (WP1): one tap; dots show the grade, the word says it. Orange outline, like the concern button. */
+dialog.confirm .concern-levels label {
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+dialog.confirm .concern-levels label:has(input:checked) {
+  border: 2px solid var(--warn-line);
+  background: var(--warn-bg);
+}
+
+dialog.confirm .concern-levels label[data-level='0'] {
+  border-style: dashed;
+}
+
+.concern-dots {
+  display: inline-flex;
+  gap: 3px;
+  flex: none;
+}
+
+.concern-dots span {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 2px solid var(--warn-line);
+}
+
+.concern-dots span[data-on] {
+  background: var(--warn-line);
+}
+
 dialog.confirm .note-field {
   display: grid;
   gap: 4px;

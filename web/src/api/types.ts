@@ -110,6 +110,8 @@ export interface EscalationState {
   minutesWaited: number | null;
   targetPassed: boolean;
   suggestedNextTier: EscalationTier | null;
+  /** The latest nurse concern's grade (WP1): 0 not worried now, 1 mild, 2 clear, 3 serious; null without any concern. */
+  concernLevel?: number | null;
 }
 
 export type EscalationRecordKind =
@@ -129,6 +131,8 @@ export interface EscalationRecordView {
   tier: EscalationTier | null;
   text: string | null;
   simulated: boolean | null;
+  /** A concern record's grade (0–3). */
+  level?: number | null;
 }
 
 export interface BedSummary {

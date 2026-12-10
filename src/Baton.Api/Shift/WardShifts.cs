@@ -253,7 +253,7 @@ public sealed class WardShifts(TimeProvider time, BatonOptionsSnapshot settings)
 
     /// <summary>Records a nurse or clinician step on the patient's latest call, or returns the rule it breaks.</summary>
     /// <remarks><paramref name="past"/>: the patient's scenario records; those before the start count (an open call there can be answered).</remarks>
-    public ShiftRefusal? Act(WardShift shift, string patientId, ShiftActionKind kind, string? text, EscalationTier? tier, IReadOnlyList<EscalationRecord>? past = null)
+    public ShiftRefusal? Act(WardShift shift, string patientId, ShiftActionKind kind, string? text, EscalationTier? tier, IReadOnlyList<EscalationRecord>? past = null, int? level = null)
     {
         ArgumentNullException.ThrowIfNull(shift);
         if (!Enum.IsDefined(kind) || (tier is { } t && !Enum.IsDefined(t)))
@@ -280,7 +280,12 @@ public sealed class WardShifts(TimeProvider time, BatonOptionsSnapshot settings)
             switch (kind)
             {
                 case ShiftActionKind.Concern:
-                    shift.Add(patientId, new ConcernRaised(now, TryCourse.You, note));
+                    if (level is < ConcernRaised.None or > ConcernRaised.Serious)
+                    {
+                        return new ShiftRefusal("bad-level", "A concern grade is 0 to 3.");
+                    }
+
+                    shift.Add(patientId, new ConcernRaised(now, TryCourse.You, note, level ?? ConcernRaised.Clear));
                     return null;
                 case ShiftActionKind.PatientOrFamilyConcern:
                     shift.Add(patientId, new PatientOrFamilyConcern(now, TryCourse.Family, note));

@@ -83,9 +83,19 @@ describe('ActionPanel', () => {
     renderIn(<ActionPanel {...base} state={noChain} onAction={onAction} />);
 
     await userEvent.click(screen.getByRole('button', { name: 'I am concerned' }));
+    await userEvent.click(screen.getByRole('radio', { name: /Clear/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Confirm' }));
 
     expect(await screen.findByText('Record the assessment before the plan.')).toBeInTheDocument();
+    expect(onAction).toHaveBeenCalledWith('Concern', { text: '', tier: undefined, level: 2 });
+  });
+
+  it('offers "not worried now" only while a concern is open', async () => {
+    renderIn(<ActionPanel {...base} state={chain()} onAction={vi.fn().mockResolvedValue(null)} />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'I am concerned' }));
+
+    expect(screen.getByRole('radio', { name: /Not worried now/ })).toBeInTheDocument();
   });
 
   it('returns focus to the button that opened the dialog', async () => {

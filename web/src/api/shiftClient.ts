@@ -43,8 +43,8 @@ export function saveNotDone(id: string, patientId: string, reason: NotDoneReason
   return send<ShiftState>(`${base(id)}/not-done`, { method: 'POST', body: JSON.stringify({ patientId, reason, note }) });
 }
 
-export function shiftAction(id: string, patientId: string, kind: ShiftActionKind, text?: string, tier?: EscalationTier): Promise<ShiftState> {
-  return send<ShiftState>(`${base(id)}/actions`, { method: 'POST', body: JSON.stringify({ patientId, kind, text, tier }) });
+export function shiftAction(id: string, patientId: string, kind: ShiftActionKind, text?: string, tier?: EscalationTier, level?: number): Promise<ShiftState> {
+  return send<ShiftState>(`${base(id)}/actions`, { method: 'POST', body: JSON.stringify({ patientId, kind, text, tier, level }) });
 }
 
 export function fetchCalls(id: string, lang?: string, signal?: AbortSignal): Promise<{ now: string; calls: DoctorCall[] }> {
