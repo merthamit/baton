@@ -168,14 +168,20 @@ cue is wrong? It is a research prototype for an ethics application, not a valida
 
 - **Researcher screen** (`/study`): enter a participant code (H01, never a name) and the conditions (A + B, or
   A + B + C when every case has an AI alert), see the sessions so far, delete one (withdrawal), download the CSV.
-- **Participant flow** (`/study?session=…`): consent → a practice case (not recorded) → every case once → SUS and raw
-  NASA-TLX → thank you. Each case shows the patient, every set scored by the NEWS2 engine and only the cue of its
+- **Participant flow** (`/study?session=…`): consent → five questions about the participant (role, experience as a range,
+  NEWS2 and AI use, trust in AI alerts; never the ward or exact age) → instructions → one practice case per kind of
+  screen (not recorded) → every case once → SUS and raw NASA-TLX → a comparison of the screens (ranks, how often each
+  cue seemed right, how it was used) → thank you. On every case: the decision, worry about the patient (0–10), and
+  confidence. The instructions say that a concern and an AI alert can both be wrong, not how often; the cards carry no
+  warning of their own, so the two are compared fairly. Each case shows the patient, every set scored by the NEWS2 engine and only the cue of its
   condition; the participant never sees the condition letter, the expert answer or whether the cue was right. Answers
-  are taken in order and cannot be changed. Decision time is measured on the screen in milliseconds.
+  are taken in order and cannot be changed. Decision time is measured on the screen in milliseconds; the first decision pressed
+  and its time are kept too.
 - **Assignment:** case *i* is in group *i* mod *k*; participant *n* sees group *g* in condition (*g* + *n*) mod *k*, so
   over *k* participants every case meets every condition once. The order is a shuffle seeded from the study id and the
   code (reproducible).
-- **Case file** (`Baton:StudyFile`, JSON): consent text, a practice case, cases (patient, chart notes, observation sets, a graded
+- **Case file** (`Baton:StudyFile`, JSON): consent text, three practice cases (NEWS2 only, a concern, an AI alert; two
+  without AI alerts), cases (patient, chart notes, observation sets, a graded
   concern 0–3 and an AI alert, each with whether it is correct and which action it points to, and the expert answer),
   10 SUS and 6 NASA-TLX items, in Turkish and English. The bundled `src/Baton.Api/Study/sample-study.json` has three
   invented demo cases; a real study keeps its file outside the repository. The file is checked at start-up. An optional
@@ -183,7 +189,8 @@ cue is wrong? It is a research prototype for an ethics application, not a valida
 - **Data:** one JSON-lines file per session in `Baton:StudyDataPath` (default `study-data/`, git-ignored), written as
   each answer is given, so a restart loses nothing. `GET /api/study/export.csv` gives one long-format CSV (a row per
   case and per questionnaire item: condition, cue, cue correctness, NEWS2, decision, expert answer, correct, followed
-  the cue, confidence, decision time, SUS score, NASA-TLX raw score).
+  the cue, worry, confidence, decision time, first decision and its time, SUS score, NASA-TLX raw score, and the
+  participant's background and screen comparison).
 
 ## Research model (WP3)
 

@@ -7,7 +7,9 @@ import { CaseScreen } from './CaseScreen';
 import { Participant } from './Participant';
 import { Researcher } from './Researcher';
 import { Questionnaires } from './Questionnaires';
-import type { CaseView, StudyOverview, StudySessionView } from './studyClient';
+import { ProfileForm } from './ProfileForm';
+import { Closing } from './Closing';
+import type { CaseAnswer, CaseView, StudyOverview, StudySessionView } from './studyClient';
 
 function respond(status: number, body?: unknown): Response {
   return body === undefined ? new Response(null, { status }) : new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -44,10 +46,15 @@ const session = (overrides: Partial<StudySessionView> = {}): StudySessionView =>
   sessionId: 's1',
   status: 'InProgress',
   consented: false,
+  profiled: false,
+  questionnairesDone: false,
   answered: 0,
   total: 2,
   consent: 'All patients are made up.',
-  practice: { ...plain, id: 'P1' },
+  practice: [
+    { ...plain, id: 'P1' },
+    { ...withConcern, id: 'P2' },
+  ],
   glossary: [],
   trials: [
     { index: 0, case: withConcern },
@@ -78,37 +85,60 @@ describe('case screen', () => {
     expect(within(cue).getByText('01:30 · Night nurse')).toBeInTheDocument();
   });
 
-  it('labels the AI alert as decision support that can be wrong', () => {
+  it('shows the AI alert with no warning of its own, so it is compared fairly with the concern', () => {
     renderIn(<CaseScreen view={withAi} heading="Case 1 of 12" onSubmit={async () => null} />);
 
     const cue = screen.getByRole('region', { name: 'AI alert' });
     expect(within(cue).getByText('High risk')).toBeInTheDocument();
-    expect(within(cue).getByText('Decision support. It can be wrong.')).toBeInTheDocument();
+    expect(within(cue).queryByText(/wrong/)).not.toBeInTheDocument();
   });
 
-  it('needs a decision and a confidence, then sends them with the decision time', async () => {
-    const onSubmit = vi.fn(async () => null);
+  it('asks for the decision, then the worry, then the confidence, and needs all three', async () => {
+    const onSubmit = vi.fn(async (_: CaseAnswer) => null);
     renderIn(<CaseScreen view={plain} heading="Case 1 of 12" onSubmit={onSubmit} />);
     const next = screen.getByRole('button', { name: 'Save and continue' });
-    expect(next).toBeDisabled();
+    expect(screen.getByRole('article').textContent).toMatch(/What do you do now\?.*How worried are you about this patient\?.*How sure are you\?/);
 
     await userEvent.click(screen.getByRole('radio', { name: 'Call the doctor' }));
-    expect(next).toBeDisabled();
     await userEvent.click(screen.getByRole('radio', { name: /Quite sure/ }));
+    expect(next).toBeDisabled();
+    await userEvent.click(screen.getByRole('radio', { name: '0' })); // not worried at all is an answer
     await userEvent.click(next);
 
     expect(onSubmit).toHaveBeenCalledTimes(1);
-    const [decision, confidence, rtMs] = onSubmit.mock.calls[0] as unknown as [string, number, number];
-    expect(decision).toBe('CallDoctor');
-    expect(confidence).toBe(4);
-    expect(rtMs).toBeGreaterThanOrEqual(0);
-    expect(Number.isInteger(rtMs)).toBe(true);
+    const answer = onSubmit.mock.calls[0]![0];
+    expect(answer).toMatchObject({ decision: 'CallDoctor', worry: 0, confidence: 4, firstDecision: 'CallDoctor' });
+    expect(answer.rtMs).toBeGreaterThanOrEqual(0);
+    expect(Number.isInteger(answer.rtMs)).toBe(true);
+    expect(answer.firstRtMs).toBe(answer.rtMs);
+  });
+
+  it('keeps the first decision and its time when the nurse changes their mind', async () => {
+    const onSubmit = vi.fn(async (_: CaseAnswer) => null);
+    const now = vi.spyOn(performance, 'now').mockReturnValue(1000);
+    renderIn(<CaseScreen view={plain} heading="Case 1 of 12" onSubmit={onSubmit} />);
+    await waitFor(() => expect(now).toHaveBeenCalled());
+
+    now.mockReturnValue(3000);
+    fireEvent.click(screen.getByRole('radio', { name: 'Continue as planned' }));
+    now.mockReturnValue(9000);
+    fireEvent.click(screen.getByRole('radio', { name: 'Call the doctor' }));
+    fireEvent.click(screen.getByRole('radio', { name: '8' }));
+    fireEvent.click(screen.getByRole('radio', { name: /Fairly sure/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
+    now.mockRestore();
+
+    await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+    const answer = onSubmit.mock.calls[0]![0];
+    expect(answer).toMatchObject({ decision: 'CallDoctor', firstDecision: 'ContinueRoutine' });
+    expect(answer.rtMs - answer.firstRtMs).toBe(6000);
   });
 
   it('keeps the choices and says so when saving fails', async () => {
     renderIn(<CaseScreen view={plain} heading="Case 1 of 12" onSubmit={async () => 'Could not save.'} />);
 
     await userEvent.click(screen.getByRole('radio', { name: 'Measure more often' }));
+    await userEvent.click(screen.getByRole('radio', { name: '5' }));
     await userEvent.click(screen.getByRole('radio', { name: /Fairly sure/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
 
@@ -163,20 +193,25 @@ describe('explained terms', () => {
 });
 
 describe('participant flow', () => {
-  it('goes from consent through practice to the first case and records the answer', async () => {
+  const answerCaseOnScreen = async (decision: string, worry: string, sure: RegExp, next: string) => {
+    await userEvent.click(screen.getByRole('radio', { name: decision }));
+    await userEvent.click(screen.getByRole('radio', { name: worry }));
+    await userEvent.click(screen.getByRole('radio', { name: sure }));
+    await userEvent.click(screen.getByRole('button', { name: next }));
+  };
+
+  it('goes from consent through the five questions, the instructions and both practices to the first case', async () => {
     const posts: string[] = [];
     let view = session();
+    const post = (name: string, change: Partial<StudySessionView>): Handler => (_, init) => {
+      posts.push(`${name} ${String(init?.body)}`);
+      view = { ...view, ...change };
+      return respond(204);
+    };
     route({
-      '/api/study/sessions/s1/consent': (_, init) => {
-        posts.push(`consent ${String(init?.body)}`);
-        view = session({ consented: true });
-        return respond(204);
-      },
-      '/api/study/sessions/s1/answers': (_, init) => {
-        posts.push(`answer ${String(init?.body)}`);
-        view = session({ consented: true, answered: 1 });
-        return respond(204);
-      },
+      '/api/study/sessions/s1/consent': post('consent', { consented: true }),
+      '/api/study/sessions/s1/profile': post('profile', { profiled: true }),
+      '/api/study/sessions/s1/answers': post('answer', { answered: 1 }),
       '/api/study/sessions/s1': () => respond(200, view),
     });
     renderIn(<Participant sessionId="s1" />);
@@ -184,25 +219,73 @@ describe('participant flow', () => {
     expect(await screen.findByText('All patients are made up.')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'I agree to take part' }));
 
-    expect(await screen.findByRole('heading', { name: 'Practice case' })).toBeInTheDocument();
-    expect(screen.getByText('This one is for practice: it is not recorded.')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('radio', { name: 'Continue as planned' }));
-    await userEvent.click(screen.getByRole('radio', { name: /Completely sure/ }));
-    await userEvent.click(screen.getByRole('button', { name: 'Start the cases' }));
-    expect(posts).toEqual(['consent {"agreed":true}']); // practice is never sent
-
-    expect(await screen.findByRole('heading', { name: 'Case 1 of 2' })).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Previous nurse’s concern' })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('radio', { name: 'Call the doctor' }));
-    await userEvent.click(screen.getByRole('radio', { name: /Slightly sure/ }));
+    expect(await screen.findByRole('heading', { name: 'About you' })).toBeInTheDocument();
+    for (const name of ['Nurse', '3–5 years', '4']) {
+      await userEvent.click(screen.getByRole('radio', { name }));
+    }
+    const yes = screen.getAllByRole('radio', { name: 'Yes' });
+    await userEvent.click(yes[0]!);
+    await userEvent.click(screen.getAllByRole('radio', { name: 'No' })[1]!);
     await userEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
 
+    expect(await screen.findByRole('heading', { name: 'How it works' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Go to practice' }));
+
+    expect(await screen.findByRole('heading', { name: 'Practice 1 of 2' })).toBeInTheDocument();
+    expect(screen.getByText('This one is for practice: it is not recorded.')).toBeInTheDocument();
+    await answerCaseOnScreen('Continue as planned', '1', /Completely sure/, 'Next practice');
+    expect(await screen.findByRole('heading', { name: 'Practice 2 of 2' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Previous nurse’s concern' })).toBeInTheDocument();
+    await answerCaseOnScreen('Continue as planned', '1', /Completely sure/, 'Start the cases');
+    expect(posts).toEqual(['consent {"agreed":true}', 'profile {"role":"Nurse","experience":"From3To5","news2Used":true,"aiAtWork":false,"aiTrust":4}']); // practice is never sent
+
+    expect(await screen.findByRole('heading', { name: 'Case 1 of 2' })).toBeInTheDocument();
+    await answerCaseOnScreen('Call the doctor', '9', /Slightly sure/, 'Save and continue');
+
     expect(await screen.findByRole('heading', { name: 'Case 2 of 2' })).toBeInTheDocument();
-    expect(posts[1]).toMatch(/^answer \{"trialIndex":0,"decision":"CallDoctor","confidence":2,"rtMs":\d+\}$/);
+    expect(posts[2]).toMatch(/^answer \{"trialIndex":0,"decision":"CallDoctor","worry":9,"confidence":2,"rtMs":\d+,"firstDecision":"CallDoctor","firstRtMs":\d+\}$/);
+  });
+
+  it('the instructions say both cues can be wrong, and mention the AI only to those who will see it', async () => {
+    route({ '/api/study/sessions/s1': () => respond(200, session({ consented: true, profiled: true })) });
+    const first = renderIn(<Participant sessionId="s1" />);
+    expect(await screen.findByText(/A colleague’s concern can be wrong/)).toBeInTheDocument();
+    expect(screen.getByText(/no more than 5 minutes on a case/)).toBeInTheDocument();
+    expect(screen.queryByText(/AI/)).not.toBeInTheDocument();
+    first.unmount();
+
+    const view = session({ consented: true, profiled: true });
+    route({ '/api/study/sessions/s1': () => respond(200, { ...view, practice: [...view.practice, { ...withAi, id: 'P3' }] }) });
+    renderIn(<Participant sessionId="s1" />);
+    expect(await screen.findByText(/Both the concern and the AI alert can be wrong/)).toBeInTheDocument();
+  });
+
+  it('after the questionnaires asks to compare the screens, then thanks', async () => {
+    const posts: string[] = [];
+    route({
+      '/api/study/sessions/s1/closing': (_, init) => {
+        posts.push(String(init?.body));
+        return respond(204);
+      },
+      '/api/study/sessions/s1': () => respond(200, session({ consented: true, profiled: true, answered: 2, questionnairesDone: true })),
+    });
+    renderIn(<Participant sessionId="s1" />);
+
+    expect(await screen.findByRole('heading', { name: 'Comparing the screens' })).toBeInTheDocument();
+    for (const group of screen.getAllByRole('group', { name: /^Which screen/ })) {
+      await userEvent.click(within(group).getByRole('button', { name: /colleague’s concern/ }));
+    }
+    fireEvent.change(screen.getByRole('slider'), { target: { value: '60' } });
+    await userEvent.type(screen.getByLabelText('How did you use this information when you decided?'), 'Read it last');
+    await userEvent.click(screen.getByRole('button', { name: 'Finish' }));
+
+    expect(await screen.findByText('Thank you. You have finished.')).toBeInTheDocument();
+    const order = '["Concern","News2"]';
+    expect(posts).toEqual([`{"useful":${order},"fastest":${order},"preferred":${order},"concernRight":60,"aiRight":null,"howUsed":"Read it last","comments":null}`]);
   });
 
   it('after a reload picks up at the next unanswered case without practice', async () => {
-    route({ '/api/study/sessions/s1': () => respond(200, session({ consented: true, answered: 1 })) });
+    route({ '/api/study/sessions/s1': () => respond(200, session({ consented: true, profiled: true, answered: 1 })) });
     renderIn(<Participant sessionId="s1" />);
 
     expect(await screen.findByRole('heading', { name: 'Case 2 of 2' })).toBeInTheDocument();
@@ -232,12 +315,48 @@ describe('participant flow', () => {
   });
 });
 
+describe('profile form', () => {
+  it('needs all five answers and never asks for the ward or the exact age', async () => {
+    const onSubmit = vi.fn(async () => null);
+    renderIn(<ProfileForm onSubmit={onSubmit} />);
+
+    expect(screen.getAllByRole('radiogroup')).toHaveLength(5);
+    await userEvent.click(screen.getByRole('radio', { name: 'Nursing student' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Please answer every item.');
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+});
+
+describe('closing page', () => {
+  it('ranks three screens in the order they are pressed; a second press takes it back', async () => {
+    const onSubmit = vi.fn(async () => null);
+    renderIn(<Closing screens={['News2', 'Concern', 'Ai']} onSubmit={onSubmit} />);
+    const group = screen.getByRole('group', { name: 'Which screen was the most useful?' });
+    const press = (name: RegExp) => userEvent.click(within(group).getByRole('button', { name }));
+
+    await press(/AI alert/);
+    await press(/NEWS2 only/);
+    expect(within(group).getByRole('button', { name: /colleague’s concern/ })).toHaveTextContent('3'); // the last one fills itself
+    await press(/NEWS2 only/); // a press on a full ranking starts over
+    expect(within(group).getByRole('button', { name: /NEWS2 only/ })).toHaveTextContent('1');
+    expect(within(group).getByRole('button', { name: /AI alert/ })).toHaveAttribute('aria-pressed', 'false');
+    await press(/NEWS2 only/);
+    expect(within(group).getByRole('button', { name: /NEWS2 only/ })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getAllByRole('slider')).toHaveLength(2); // both cues were seen
+
+    await userEvent.click(screen.getByRole('button', { name: 'Finish' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Please answer every item.');
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+});
+
 describe('questionnaires', () => {
   it('needs every SUS answer and every slider moved before finishing', async () => {
     const onSubmit = vi.fn(async () => null);
     renderIn(<Questionnaires sus={session().sus} tlx={session().tlx} onSubmit={onSubmit} />);
 
-    await userEvent.click(screen.getByRole('button', { name: 'Finish' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
     expect(screen.getByRole('alert')).toHaveTextContent('Please answer every item.');
     expect(onSubmit).not.toHaveBeenCalled();
 
@@ -248,7 +367,7 @@ describe('questionnaires', () => {
     for (const slider of screen.getAllByRole('slider')) {
       fireEvent.change(slider, { target: { value: '55' } });
     }
-    await userEvent.click(screen.getByRole('button', { name: 'Finish' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
 
     expect(onSubmit).toHaveBeenCalledWith([4, 2, 4, 2, 4, 2, 4, 2, 4, 2], { mental: 55, physical: 55, temporal: 55, performance: 55, effort: 55, frustration: 55 });
   });
@@ -265,7 +384,7 @@ describe('questionnaire sliders', () => {
     for (const slider of screen.getAllByRole('slider')) {
       fireEvent.pointerUp(slider);
     }
-    await userEvent.click(screen.getByRole('button', { name: 'Finish' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
 
     expect(onSubmit).toHaveBeenCalledWith([3, 3, 3, 3, 3, 3, 3, 3, 3, 3], { mental: 50, physical: 50, temporal: 50, performance: 50, effort: 50, frustration: 50 });
   });

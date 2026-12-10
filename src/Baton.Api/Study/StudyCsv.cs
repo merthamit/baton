@@ -13,7 +13,7 @@ public static class StudyCsv
     [
         "study_id", "study_version", "app_version", "participant", "condition_set", "status", "row_type", "trial_index", "case_id",
         "condition", "cue", "cue_level", "cue_correct", "cue_suggests", "news2_total", "decision", "expert_decision", "is_correct",
-        "followed_cue", "confidence", "rt_ms", "answered_at_utc", "item", "value",
+        "followed_cue", "worry", "confidence", "rt_ms", "first_decision", "first_rt_ms", "answered_at_utc", "item", "value",
     ];
 
     public static string Write(StudyDefinition study, IEnumerable<StudySession> sessions, string appVersion)
@@ -40,6 +40,15 @@ public static class StudyCsv
                 ["status"] = status,
             };
 
+            if (session.Profile is { } profile)
+            {
+                Item(csv, common, "profile", "role", profile.Role.ToString()!);
+                Item(csv, common, "profile", "experience", profile.Experience.ToString()!);
+                Item(csv, common, "profile", "news2_used", Bit(profile.News2Used == true));
+                Item(csv, common, "profile", "ai_at_work", Bit(profile.AiAtWork == true));
+                Item(csv, common, "profile", "ai_trust", Num(profile.AiTrust ?? 0));
+            }
+
             foreach (var trial in session.Trials)
             {
                 if (!session.Answers.TryGetValue(trial.Index, out var answer) || study.Case(trial.CaseId) is not { } c)
@@ -57,8 +66,11 @@ public static class StudyCsv
                     ["decision"] = answer.Decision.ToString(),
                     ["expert_decision"] = c.ExpertDecision.ToString(),
                     ["is_correct"] = Bit(answer.Decision == c.ExpertDecision),
+                    ["worry"] = Num(answer.Worry),
                     ["confidence"] = Num(answer.Confidence),
                     ["rt_ms"] = Num(answer.RtMs),
+                    ["first_decision"] = answer.FirstDecision.ToString(),
+                    ["first_rt_ms"] = Num(answer.FirstRtMs),
                     ["answered_at_utc"] = answer.AnsweredAt.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture),
                 };
 
@@ -98,6 +110,32 @@ public static class StudyCsv
                 }
 
                 Item(csv, common, "tlx", "tlx_raw", Num(Math.Round((decimal)tlx.Values.Sum() / tlx.Count, 2)));
+            }
+
+            if (session.Closing is { } closing)
+            {
+                foreach (var (name, ranked) in new[] { ("useful", closing.Useful), ("fastest", closing.Fastest), ("preferred", closing.Preferred) })
+                {
+                    foreach (var condition in session.Conditions)
+                    {
+                        // 1 is best. The participant ranked descriptions; the letters join these rows to the answers.
+                        Item(csv, common, "closing", $"rank_{name}_{condition}", Num(ranked!.ToList().IndexOf(StudyForms.ScreenOf(condition)) + 1));
+                    }
+                }
+
+                foreach (var (name, value) in new[]
+                {
+                    ("concern_right_pct", closing.ConcernRight is { } concern ? Num(concern) : null),
+                    ("ai_right_pct", closing.AiRight is { } ai ? Num(ai) : null),
+                    ("how_used", closing.HowUsed),
+                    ("comments", closing.Comments),
+                })
+                {
+                    if (!string.IsNullOrWhiteSpace(value))
+                    {
+                        Item(csv, common, "closing", name, value);
+                    }
+                }
             }
         }
 

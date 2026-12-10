@@ -2,18 +2,32 @@ import { useCallback, useEffect, useState } from 'react';
 import { ApiError } from '../api/client';
 import { useT } from '../i18n/LanguageProvider';
 import { CaseScreen } from './CaseScreen';
+import { Closing } from './Closing';
+import { Instructions } from './Instructions';
+import { ProfileForm } from './ProfileForm';
 import { Questionnaires } from './Questionnaires';
-import { answerCase, fetchStudySession, giveConsent, sendQuestionnaires, type StudySessionView } from './studyClient';
+import {
+  answerCase,
+  fetchStudySession,
+  giveConsent,
+  sendClosing,
+  sendProfile,
+  sendQuestionnaires,
+  type StudyScreen,
+  type StudySessionView,
+} from './studyClient';
 
 /**
- * The participant's whole session: consent → practice (never sent) → every case in order → SUS and NASA-TLX → thank you.
+ * The participant's whole session: consent → five questions → instructions → a practice case per kind of screen (never
+ * sent) → every case in order → SUS and NASA-TLX → comparing the screens → thank you.
  * After a reload it continues at the next unanswered case; an answer, once saved, cannot be changed.
  */
 export function Participant({ sessionId }: { sessionId: string }) {
   const { t, lang } = useT();
   const [view, setView] = useState<StudySessionView | null>(null);
   const [problem, setProblem] = useState<'gone' | 'error' | null>(null);
-  const [practiceDone, setPracticeDone] = useState(false);
+  const [instructed, setInstructed] = useState(false);
+  const [practiced, setPracticed] = useState(0);
   const [consentError, setConsentError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -30,7 +44,7 @@ export function Participant({ sessionId }: { sessionId: string }) {
   }, [load]);
 
   // The page starts at the top for every new step, so the patient line is read first.
-  const step = view ? `${view.status}-${view.consented}-${practiceDone}-${view.answered}` : '';
+  const step = view ? [view.status, view.consented, view.profiled, instructed, practiced, view.answered, view.questionnairesDone].join('-') : '';
   useEffect(() => {
     document.querySelector('.study-main')?.scrollIntoView?.({ block: 'start' });
   }, [step]);
@@ -102,17 +116,49 @@ export function Participant({ sessionId }: { sessionId: string }) {
     );
   }
 
-  if (view.answered === 0 && !practiceDone) {
+  // Saves a step and moves on. A 409 means it was already saved (a second tab, a retried request): go on from the server's state.
+  const save = async (send: () => Promise<void>, change: Partial<StudySessionView>) => {
+    try {
+      await send();
+      setView({ ...view, ...change });
+      return null;
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 409) {
+        await load();
+        return null;
+      }
+      return t.studySaveError;
+    }
+  };
+
+  if (!view.profiled) {
+    return <ProfileForm onSubmit={(profile) => save(() => sendProfile(sessionId, profile), { profiled: true })} />;
+  }
+
+  const screens: StudyScreen[] = ['News2'];
+  if (view.practice.some((c) => c.concern)) {
+    screens.push('Concern');
+  }
+  if (view.practice.some((c) => c.aiAlert)) {
+    screens.push('Ai');
+  }
+
+  if (view.answered === 0 && !instructed) {
+    return <Instructions withAi={screens.includes('Ai')} onDone={() => setInstructed(true)} />;
+  }
+
+  const practice = view.answered === 0 ? view.practice[practiced] : undefined;
+  if (practice) {
     return (
       <CaseScreen
-        key="practice"
-        view={view.practice}
+        key={`practice-${practiced}`}
+        view={practice}
         glossary={view.glossary}
-        heading={t.studyPracticeTitle}
+        heading={t.studyPracticeTitle(practiced + 1, view.practice.length)}
         note={t.studyPracticeNote}
-        nextLabel={t.studyPracticeDone}
+        nextLabel={practiced + 1 < view.practice.length ? t.studyPracticeNext : t.studyPracticeDone}
         onSubmit={async () => {
-          setPracticeDone(true);
+          setPracticed(practiced + 1);
           return null;
         }}
       />
@@ -127,40 +173,20 @@ export function Participant({ sessionId }: { sessionId: string }) {
         view={trial.case}
         glossary={view.glossary}
         heading={t.studyProgress(trial.index + 1, view.total)}
-        onSubmit={async (decision, confidence, rtMs) => {
-          try {
-            await answerCase(sessionId, { trialIndex: trial.index, decision, confidence, rtMs });
-            setView({ ...view, answered: view.answered + 1 });
-            return null;
-          } catch (e) {
-            if (e instanceof ApiError && e.status === 409) {
-              await load(); // already saved (a second tab, a retried request): move on from the server's state
-              return null;
-            }
-            return t.studySaveError;
-          }
-        }}
+        onSubmit={(answer) => save(() => answerCase(sessionId, { trialIndex: trial.index, ...answer }), { answered: view.answered + 1 })}
       />
     );
   }
 
-  return (
-    <Questionnaires
-      sus={view.sus}
-      tlx={view.tlx}
-      onSubmit={async (sus, tlx) => {
-        try {
-          await sendQuestionnaires(sessionId, sus, tlx);
-          setView({ ...view, status: 'Completed' });
-          return null;
-        } catch (e) {
-          if (e instanceof ApiError && e.status === 409) {
-            await load();
-            return null;
-          }
-          return t.studySaveError;
-        }
-      }}
-    />
-  );
+  if (!view.questionnairesDone) {
+    return (
+      <Questionnaires
+        sus={view.sus}
+        tlx={view.tlx}
+        onSubmit={(sus, tlx) => save(() => sendQuestionnaires(sessionId, sus, tlx), { questionnairesDone: true })}
+      />
+    );
+  }
+
+  return <Closing screens={screens} onSubmit={(closing) => save(() => sendClosing(sessionId, closing), { status: 'Completed' })} />;
 }

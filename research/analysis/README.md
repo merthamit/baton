@@ -29,7 +29,13 @@ research data.
   with `lme4::glmer`. Odds ratios against arm A with Wald 95 % intervals. A right cue should raise accuracy, a wrong
   one lower it.
 - **Secondary.** How often a wrong cue was followed, by cue type; decision time (log scale, `lmer`, reported as a
-  time ratio against A); confidence by arm; SUS and raw NASA-TLX.
+  time ratio against A); confidence by arm; worry about the patient (0–10) and how often the first decision was
+  changed, by arm (descriptive; no model is fixed for worry yet); SUS and raw NASA-TLX, asked once at the end, so they
+  describe the whole session and do not compare the arms.
+- **The participants' comparison.** Ranks of the screens (most useful, fastest, preferred) and how often each cue
+  seemed right, next to how often it was.
+- **Free text** (how the information was used, comments) is read but never written to the output. Read it in the
+  export, and check it for names before quoting it.
 - **Fit problems are reported.** Every warning and a singular fit (a random-effect variance estimated as 0) appear in
   the `notes` column and in the summary. With 16–20 people they are likely; read the intervals.
 
@@ -40,6 +46,10 @@ research data.
 | `models.csv` | Primary model: estimate, odds ratio, interval, p, fit notes |
 | `wrong_cue.csv` | Wrong-cue answers and how many followed the cue, by cue type |
 | `rt.csv` | Decision time median and quartiles by arm, with the model's time ratio |
+| `worry.csv` | Mean worry and the share of changed decisions by arm |
+| `screens.csv` | Mean rank and first places of each screen, per question |
+| `perceived.csv` | How often each cue seemed right and how often it was |
+| `profile.csv` | Participants per answer of each background question, never crossed |
 | `questionnaires.csv` | SUS and raw NASA-TLX: participants, mean, SD |
 
 No output names a participant.

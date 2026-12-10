@@ -1,7 +1,7 @@
 columns <- c("study_id", "study_version", "app_version", "participant", "condition_set", "status", "row_type",
              "trial_index", "case_id", "condition", "cue", "cue_level", "cue_correct", "cue_suggests", "news2_total",
-             "decision", "expert_decision", "is_correct", "followed_cue", "confidence", "rt_ms", "answered_at_utc",
-             "item", "value")
+             "decision", "expert_decision", "is_correct", "followed_cue", "worry", "confidence", "rt_ms",
+             "first_decision", "first_rt_ms", "answered_at_utc", "item", "value")
 
 row <- function(...) {
   values <- list(...)
@@ -12,9 +12,14 @@ row <- function(...) {
 
 export <- function(path) {
   rows <- rbind(
-    row(participant = "H01", status = "completed", row_type = "trial", trial_index = 0, case_id = "S01", condition = "A", cue = "none", is_correct = 1, confidence = 4, rt_ms = 30000),
-    row(participant = "H01", status = "completed", row_type = "trial", trial_index = 1, case_id = "S02", condition = "B", cue = "concern", cue_level = 3, cue_correct = 0, cue_suggests = "CallDoctor", is_correct = 0, followed_cue = 1, confidence = 3, rt_ms = 45000),
+    row(participant = "H01", status = "completed", row_type = "trial", trial_index = 0, case_id = "S01", condition = "A", cue = "none", is_correct = 1, confidence = 4, rt_ms = 30000, worry = 8, decision = "CallDoctor", first_decision = "CallDoctor", first_rt_ms = 30000),
+    row(participant = "H01", status = "completed", row_type = "trial", trial_index = 1, case_id = "S02", condition = "B", cue = "concern", cue_level = 3, cue_correct = 0, cue_suggests = "CallDoctor", is_correct = 0, followed_cue = 1, confidence = 3, rt_ms = 45000, worry = 0, decision = "CallDoctor", first_decision = "ContinueRoutine", first_rt_ms = 12000),
     row(participant = "H01", status = "completed", row_type = "trial", trial_index = 2, case_id = "S03", condition = "C", cue = "ai", cue_level = "High", cue_correct = 1, cue_suggests = "CallDoctor", is_correct = 1, followed_cue = 1, confidence = 5, rt_ms = 20000),
+    row(participant = "H01", status = "completed", row_type = "profile", item = "role", value = "Nurse"),
+    row(participant = "H01", status = "completed", row_type = "profile", item = "ai_trust", value = "4"),
+    row(participant = "H01", status = "completed", row_type = "closing", item = "rank_useful_A", value = "2"),
+    row(participant = "H01", status = "completed", row_type = "closing", item = "concern_right_pct", value = "60"),
+    row(participant = "H01", status = "completed", row_type = "closing", item = "how_used", value = "Read it last,\nthen \"decided\""),
     row(participant = "H01", status = "completed", row_type = "sus", item = "sus_score", value = "77.5"),
     row(participant = "H01", status = "completed", row_type = "tlx", item = "tlx_raw", value = "41.67"),
     row(participant = "H02", status = "in_progress", row_type = "trial", trial_index = 0, case_id = "S01", condition = "B", cue = "concern", cue_level = 2, cue_correct = 1, is_correct = 1, followed_cue = 1, confidence = 2, rt_ms = 50000),
@@ -50,4 +55,20 @@ test_that("questionnaire scores are read per participant", {
   items <- read_study(export(tempfile(fileext = ".csv")))$questionnaires
   expect_equal(items$sus_score, 77.5)
   expect_equal(items$tlx_raw, 41.67)
+})
+
+test_that("worry, the first decision and a change of mind are read", {
+  trials <- read_study(export(tempfile(fileext = ".csv")))$trials
+  expect_equal(trials$worry[1:2], c(8, 0))
+  expect_equal(trials$first_rt_ms[1:2], c(30000, 12000))
+  expect_equal(trials$changed[1:2], c(FALSE, TRUE))
+})
+
+test_that("profile and closing answers are read per participant, free text included", {
+  data <- read_study(export(tempfile(fileext = ".csv")))
+  expect_equal(data$profile$role, "Nurse")
+  expect_equal(data$profile$ai_trust, "4")
+  expect_equal(data$closing$rank_useful_A, "2")
+  expect_equal(data$closing$concern_right_pct, "60")
+  expect_match(data$closing$how_used, "then \"decided\"", fixed = TRUE)
 })

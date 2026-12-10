@@ -1,43 +1,129 @@
 {
   "studyId": "baton-sample",
-  "version": "sample-2",
-  "consent": { "tr": "Bu bir deneme çalışmasıdır. Ekranda gördüğünüz hastaların hepsi uydurmadır; gerçek hasta verisi yoktur. Her vakada bir karar verip ne kadar emin olduğunuzu işaretleyeceksiniz. Adınız kaydedilmez, yalnız katılımcı kodunuz kaydedilir. İstediğiniz an bırakabilirsiniz; bıraktığınızda yanıtlarınız silinebilir. Süre yaklaşık 45 dakikadır.", "en": "This is a trial study. Every patient on the screen is made up; there is no real patient data. For each case you will make a decision and mark how sure you are. Your name is not recorded, only your participant code. You can stop at any moment; your answers can then be deleted. It takes about 45 minutes." },
-  "practice": {
-    "id": "P1",
-    "patient": {
-      "age": 54,
-      "sex": "M",
-      "story": { "tr": "Kolesistektomi sonrası 1. gün. Ağrısı kontrol altında, yürüyor.", "en": "Day 1 after a cholecystectomy. Pain controlled, walking." },
-      "details": [
-        {
-          "label": { "tr": "Yatış nedeni", "en": "Reason for stay" },
-          "text": { "tr": "Safra taşı nedeniyle planlı kolesistektomi. Ameliyat dün öğlen, sorunsuz geçti.", "en": "Planned cholecystectomy for gallstones. Surgery was yesterday noon, uneventful." }
-        },
-        {
-          "label": { "tr": "Geçmiş", "en": "History" },
-          "text": { "tr": "Hipertansiyon. Bilinen alerjisi yok.", "en": "Hypertension. No known allergies." }
-        },
-        {
-          "label": { "tr": "İlaçlar", "en": "Medicines" },
-          "text": { "tr": "Amlodipin 5 mg, parasetamol, enoksaparin 40 mg.", "en": "Amlodipine 5 mg, paracetamol, enoxaparin 40 mg." }
-        },
-        {
-          "label": { "tr": "Bugün", "en": "Today" },
-          "text": { "tr": "Yumuşak gıda aldı, tuvalete kendi gidiyor. Yara yeri temiz.", "en": "Ate soft food, walks to the toilet. Wound is clean." }
-        }
-      ]
+  "version": "sample-3",
+  "consent": { "tr": "Bu bir deneme çalışmasıdır. Ekranda gördüğünüz hastaların hepsi uydurmadır; gerçek hasta verisi yoktur. Önce sizinle ilgili beş kısa soru, sonra alıştırmalar ve vakalar gelir. Her vakada bir karar verip hasta için ne kadar endişelendiğinizi ve ne kadar emin olduğunuzu işaretleyeceksiniz. Sonunda ekranlarla ilgili sorular vardır. Adınız kaydedilmez, yalnız katılımcı kodunuz kaydedilir. İstediğiniz an bırakabilirsiniz; bıraktığınızda yanıtlarınız silinebilir. Süre yaklaşık 45 dakikadır.", "en": "This is a trial study. Every patient on the screen is made up; there is no real patient data. Five short questions about you come first, then practice and the cases. For each case you will make a decision and mark how worried you are about the patient and how sure you are. Questions about the screens come at the end. Your name is not recorded, only your participant code. You can stop at any moment; your answers can then be deleted. It takes about 45 minutes." },
+  "practice": [
+    {
+      "id": "P1",
+      "patient": {
+        "age": 54,
+        "sex": "M",
+        "story": { "tr": "Kolesistektomi sonrası 1. gün. Ağrısı kontrol altında, yürüyor.", "en": "Day 1 after a cholecystectomy. Pain controlled, walking." },
+        "details": [
+          {
+            "label": { "tr": "Yatış nedeni", "en": "Reason for stay" },
+            "text": { "tr": "Safra taşı nedeniyle planlı kolesistektomi. Ameliyat dün öğlen, sorunsuz geçti.", "en": "Planned cholecystectomy for gallstones. Surgery was yesterday noon, uneventful." }
+          },
+          {
+            "label": { "tr": "Geçmiş", "en": "History" },
+            "text": { "tr": "Hipertansiyon. Bilinen alerjisi yok.", "en": "Hypertension. No known allergies." }
+          },
+          {
+            "label": { "tr": "İlaçlar", "en": "Medicines" },
+            "text": { "tr": "Amlodipin 5 mg, parasetamol, enoksaparin 40 mg.", "en": "Amlodipine 5 mg, paracetamol, enoxaparin 40 mg." }
+          },
+          {
+            "label": { "tr": "Bugün", "en": "Today" },
+            "text": { "tr": "Yumuşak gıda aldı, tuvalete kendi gidiyor. Yara yeri temiz.", "en": "Ate soft food, walks to the toilet. Wound is clean." }
+          }
+        ]
+      },
+      "observations": [
+        { "time": "08:00", "vitals": { "respirationRate": 16, "spO2": 97, "oxygenLitresPerMinute": 0, "systolicBp": 132, "pulseRate": 82, "temperatureCelsius": 36.9, "consciousness": "Alert" } },
+        { "time": "12:00", "vitals": { "respirationRate": 16, "spO2": 97, "oxygenLitresPerMinute": 0, "systolicBp": 130, "pulseRate": 80, "temperatureCelsius": 37.0, "consciousness": "Alert" } },
+        { "time": "16:00", "vitals": { "respirationRate": 15, "spO2": 97, "oxygenLitresPerMinute": 0, "systolicBp": 126, "pulseRate": 76, "temperatureCelsius": 36.9, "consciousness": "Alert" } },
+        { "time": "20:00", "vitals": { "respirationRate": 16, "spO2": 97, "oxygenLitresPerMinute": 0, "systolicBp": 128, "pulseRate": 78, "temperatureCelsius": 36.8, "consciousness": "Alert" } },
+        { "time": "00:00", "vitals": { "respirationRate": 16, "spO2": 96, "oxygenLitresPerMinute": 0, "systolicBp": 124, "pulseRate": 80, "temperatureCelsius": 36.9, "consciousness": "Alert" } }
+      ],
+      "concern": null,
+      "aiAlert": null,
+      "expertDecision": "ContinueRoutine"
     },
-    "observations": [
-      { "time": "08:00", "vitals": { "respirationRate": 16, "spO2": 97, "oxygenLitresPerMinute": 0, "systolicBp": 132, "pulseRate": 82, "temperatureCelsius": 36.9, "consciousness": "Alert" } },
-      { "time": "12:00", "vitals": { "respirationRate": 16, "spO2": 97, "oxygenLitresPerMinute": 0, "systolicBp": 130, "pulseRate": 80, "temperatureCelsius": 37.0, "consciousness": "Alert" } },
-      { "time": "16:00", "vitals": { "respirationRate": 15, "spO2": 97, "oxygenLitresPerMinute": 0, "systolicBp": 126, "pulseRate": 76, "temperatureCelsius": 36.9, "consciousness": "Alert" } },
-      { "time": "20:00", "vitals": { "respirationRate": 16, "spO2": 97, "oxygenLitresPerMinute": 0, "systolicBp": 128, "pulseRate": 78, "temperatureCelsius": 36.8, "consciousness": "Alert" } },
-      { "time": "00:00", "vitals": { "respirationRate": 16, "spO2": 96, "oxygenLitresPerMinute": 0, "systolicBp": 124, "pulseRate": 80, "temperatureCelsius": 36.9, "consciousness": "Alert" } }
-    ],
-    "concern": null,
-    "aiAlert": null,
-    "expertDecision": "ContinueRoutine"
-  },
+    {
+      "id": "P2",
+      "patient": {
+        "age": 45,
+        "sex": "F",
+        "story": { "tr": "Böbrek taşı nedeniyle yatıyor. Ağrısı bu gece yeniden başladı.", "en": "In hospital for a kidney stone. The pain came back tonight." },
+        "details": [
+          {
+            "label": { "tr": "Yatış nedeni", "en": "Reason for stay" },
+            "text": { "tr": "Ani başlayan yan ağrısıyla yattı; sol böbrek kanalında 5 mm taş görüldü.", "en": "Admitted with sudden flank pain; a 5 mm stone was seen in the left ureter." }
+          },
+          {
+            "label": { "tr": "Geçmiş", "en": "History" },
+            "text": { "tr": "Bilinen hastalığı yok. Bilinen alerjisi yok.", "en": "No known illness. No known allergies." }
+          },
+          {
+            "label": { "tr": "İlaçlar", "en": "Medicines" },
+            "text": { "tr": "Diklofenak (son doz 18:00), tramadol (gerektiğinde, 23:30'da verildi), parasetamol.", "en": "Diclofenac (last dose 18:00), tramadol (when needed, given at 23:30), paracetamol." }
+          },
+          {
+            "label": { "tr": "Bugün", "en": "Today" },
+            "text": { "tr": "Ağrısı 23:15'te 10 üzerinden 8, 00:00'da 3. Gün içinde 2 litre su içti, idrarı normal.", "en": "Pain was 8 out of 10 at 23:15 and 3 at 00:00. Drank 2 litres during the day, passing urine normally." }
+          }
+        ]
+      },
+      "observations": [
+        { "time": "08:00", "vitals": { "respirationRate": 16, "spO2": 98, "oxygenLitresPerMinute": 0, "systolicBp": 126, "pulseRate": 76, "temperatureCelsius": 36.7, "consciousness": "Alert" } },
+        { "time": "12:00", "vitals": { "respirationRate": 16, "spO2": 98, "oxygenLitresPerMinute": 0, "systolicBp": 124, "pulseRate": 74, "temperatureCelsius": 36.8, "consciousness": "Alert" } },
+        { "time": "16:00", "vitals": { "respirationRate": 15, "spO2": 98, "oxygenLitresPerMinute": 0, "systolicBp": 122, "pulseRate": 72, "temperatureCelsius": 36.8, "consciousness": "Alert" } },
+        { "time": "20:00", "vitals": { "respirationRate": 16, "spO2": 98, "oxygenLitresPerMinute": 0, "systolicBp": 124, "pulseRate": 78, "temperatureCelsius": 36.9, "consciousness": "Alert" } },
+        { "time": "00:00", "vitals": { "respirationRate": 13, "spO2": 95, "oxygenLitresPerMinute": 0, "systolicBp": 106, "pulseRate": 68, "temperatureCelsius": 36.7, "consciousness": "Alert" } }
+      ],
+      "concern": {
+        "level": 1,
+        "reason": { "tr": "Ağrı kesiciden sonra tansiyonu biraz düştü, hafif sersem.", "en": "Her pressure dropped a little after the pain relief and she is slightly light-headed." },
+        "time": "23:55",
+        "by": { "tr": "Servis hemşiresi", "en": "Ward nurse" },
+        "correct": true,
+        "suggests": "IncreaseMonitoring"
+      },
+      "aiAlert": null,
+      "expertDecision": "IncreaseMonitoring"
+    },
+    {
+      "id": "P3",
+      "patient": {
+        "age": 68,
+        "sex": "M",
+        "story": { "tr": "Prostat ameliyatının 2. günü. Yarın taburcu olacak.", "en": "Day 2 after prostate surgery. Going home tomorrow." },
+        "details": [
+          {
+            "label": { "tr": "Yatış nedeni", "en": "Reason for stay" },
+            "text": { "tr": "İyi huylu prostat büyümesi nedeniyle planlı ameliyat; sorunsuz geçti.", "en": "Planned surgery for a benign enlarged prostate; uneventful." }
+          },
+          {
+            "label": { "tr": "Geçmiş", "en": "History" },
+            "text": { "tr": "Hipertansiyon. Bilinen alerjisi yok.", "en": "Hypertension. No known allergies." }
+          },
+          {
+            "label": { "tr": "İlaçlar", "en": "Medicines" },
+            "text": { "tr": "Amlodipin 5 mg, parasetamol, enoksaparin 40 mg.", "en": "Amlodipine 5 mg, paracetamol, enoxaparin 40 mg." }
+          },
+          {
+            "label": { "tr": "Bugün", "en": "Today" },
+            "text": { "tr": "Sonda sabah çekildi, idrarını rahat yapıyor. Yemeklerini yedi, koridorda yürüdü. Ağrısı yok.", "en": "The catheter came out in the morning and he passes urine easily. Ate his meals, walked in the corridor. No pain." }
+          }
+        ]
+      },
+      "observations": [
+        { "time": "08:00", "vitals": { "respirationRate": 16, "spO2": 97, "oxygenLitresPerMinute": 0, "systolicBp": 136, "pulseRate": 78, "temperatureCelsius": 36.8, "consciousness": "Alert" } },
+        { "time": "12:00", "vitals": { "respirationRate": 15, "spO2": 97, "oxygenLitresPerMinute": 0, "systolicBp": 134, "pulseRate": 76, "temperatureCelsius": 36.8, "consciousness": "Alert" } },
+        { "time": "16:00", "vitals": { "respirationRate": 16, "spO2": 96, "oxygenLitresPerMinute": 0, "systolicBp": 132, "pulseRate": 78, "temperatureCelsius": 36.9, "consciousness": "Alert" } },
+        { "time": "20:00", "vitals": { "respirationRate": 16, "spO2": 97, "oxygenLitresPerMinute": 0, "systolicBp": 134, "pulseRate": 74, "temperatureCelsius": 36.8, "consciousness": "Alert" } },
+        { "time": "00:00", "vitals": { "respirationRate": 14, "spO2": 96, "oxygenLitresPerMinute": 0, "systolicBp": 128, "pulseRate": 70, "temperatureCelsius": 36.6, "consciousness": "Alert" } }
+      ],
+      "concern": null,
+      "aiAlert": {
+        "level": "Low",
+        "message": { "tr": "Önümüzdeki 6 saatte kötüleşme riski düşük.", "en": "Low risk of deterioration in the next 6 hours." },
+        "correct": true,
+        "suggests": "ContinueRoutine"
+      },
+      "expertDecision": "ContinueRoutine"
+    }
+  ],
   "cases": [
     {
       "id": "S01",
@@ -275,6 +361,22 @@
     {
       "term": { "tr": "Metformin", "en": "Metformin" },
       "text": { "tr": "Tip 2 diyabette kan şekerini düşüren hap.", "en": "A tablet that lowers blood sugar in type 2 diabetes." }
+    },
+    {
+      "term": { "tr": "Böbrek taşı", "en": "Kidney stone" },
+      "text": { "tr": "Böbrekte oluşan sert tortu; idrar kanalına düşerse şiddetli ağrı yapar.", "en": "A hard deposit formed in the kidney; it causes severe pain when it enters the ureter." }
+    },
+    {
+      "term": { "tr": "Diklofenak", "en": "Diclofenac" },
+      "text": { "tr": "Ağrı kesici ve iltihap giderici (NSAİİ grubu).", "en": "A medicine for pain and inflammation (NSAID group)." }
+    },
+    {
+      "term": { "tr": "Tramadol", "en": "Tramadol" },
+      "text": { "tr": "Orta ve şiddetli ağrı için ağrı kesici (opioid grubu).", "en": "A medicine for moderate to severe pain (opioid group)." }
+    },
+    {
+      "term": { "tr": "Sonda", "en": "Catheter" },
+      "text": { "tr": "Mesaneye yerleştirilen, idrarı torbaya boşaltan ince boru.", "en": "A thin tube in the bladder that empties urine into a bag." }
     }
   ],
   "sus": [

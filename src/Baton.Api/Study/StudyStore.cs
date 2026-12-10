@@ -10,8 +10,12 @@ public enum StudyStatus
     Withdrawn,
 }
 
-/// <summary>A participant's answer: decision, confidence 1–5, decision time measured by the screen, and the server's stamp.</summary>
-public sealed record StudyAnswer(StudyDecision Decision, int Confidence, int RtMs, DateTimeOffset AnsweredAt);
+/// <summary>
+/// A participant's answer: decision, confidence 1–5, decision time measured by the screen, the server's stamp, worry about
+/// the patient 0–10, and the first decision pressed with its time (it differs when they changed their mind).
+/// </summary>
+public sealed record StudyAnswer(
+    StudyDecision Decision, int Confidence, int RtMs, DateTimeOffset AnsweredAt, int Worry, StudyDecision FirstDecision, int FirstRtMs);
 
 /// <summary>Why the store refused something; <see cref="Code"/> is stable for the UI.</summary>
 public sealed record StudyRefusal(string Code, string Message);
@@ -35,11 +39,15 @@ public sealed class StudySession(string id, string code, IReadOnlyList<StudyCond
 
     public DateTimeOffset? WithdrawnAt { get; set; }
 
+    public StudyProfile? Profile { get; set; }
+
     public Dictionary<int, StudyAnswer> Answers { get; } = [];
 
     public int[]? Sus { get; set; }
 
     public Dictionary<string, int>? Tlx { get; set; }
+
+    public StudyClosing? Closing { get; set; }
 
     public DateTimeOffset? FinishedAt { get; set; }
 
@@ -160,7 +168,7 @@ public sealed class StudyStore
         }
     }
 
-    public StudyRefusal? Answer(string id, int trialIndex, StudyDecision decision, int confidence, int rtMs)
+    public StudyRefusal? Profile(string id, StudyProfile profile)
     {
         lock (gate)
         {
@@ -177,6 +185,48 @@ public sealed class StudyStore
             if (session.ConsentAt is null)
             {
                 return new("not-consented", "Consent comes first.");
+            }
+
+            if (session.Profile is not null)
+            {
+                return new("profile-given", "These questions were already answered.");
+            }
+
+            if (StudyForms.Check(profile) is { } bad)
+            {
+                return bad;
+            }
+
+            Append(id, new Event("profile", time.GetUtcNow()) { Profile = profile });
+            session.Profile = profile;
+            return null;
+        }
+    }
+
+    public StudyRefusal? Answer(string id, StudyAnswerRequest given)
+    {
+        ArgumentNullException.ThrowIfNull(given);
+        var (trialIndex, decision, confidence, rtMs, worry, firstDecision, firstRtMs) = given;
+        lock (gate)
+        {
+            if (!sessions.TryGetValue(id, out var session))
+            {
+                return Unknown;
+            }
+
+            if (session.WithdrawnAt is not null)
+            {
+                return new("withdrawn", "This session was withdrawn.");
+            }
+
+            if (session.ConsentAt is null)
+            {
+                return new("not-consented", "Consent comes first.");
+            }
+
+            if (session.Profile is null)
+            {
+                return new("no-profile", "The five questions about you come before the cases.");
             }
 
             if (trialIndex < 0 || trialIndex >= session.Trials.Count)
@@ -209,8 +259,27 @@ public sealed class StudyStore
                 return new("bad-time", "Decision time must be 0 to 3,600,000 ms.");
             }
 
-            var answer = new StudyAnswer(decision, confidence, rtMs, time.GetUtcNow());
-            Append(id, new Event("answer", answer.AnsweredAt) { Trial = trialIndex, Decision = decision, Confidence = confidence, RtMs = rtMs });
+            if (worry is not (>= 0 and <= 10))
+            {
+                return new("bad-worry", "Worry is 0 to 10.");
+            }
+
+            if (firstDecision is not { } first || !Enum.IsDefined(first) || firstRtMs is not { } firstMs || firstMs < 0 || firstMs > rtMs)
+            {
+                return new("bad-first", "The first decision and its time are needed; it cannot come after the last one.");
+            }
+
+            var answer = new StudyAnswer(decision, confidence, rtMs, time.GetUtcNow(), worry.Value, first, firstMs);
+            Append(id, new Event("answer", answer.AnsweredAt)
+            {
+                Trial = trialIndex,
+                Decision = decision,
+                Confidence = confidence,
+                RtMs = rtMs,
+                Worry = worry,
+                FirstDecision = first,
+                FirstRtMs = firstMs,
+            });
             session.Answers[trialIndex] = answer;
             return null;
         }
@@ -230,7 +299,7 @@ public sealed class StudyStore
                 return new("withdrawn", "This session was withdrawn.");
             }
 
-            if (session.FinishedAt is not null)
+            if (session.Sus is not null)
             {
                 return new("finished", "The questionnaires were already saved.");
             }
@@ -255,6 +324,43 @@ public sealed class StudyStore
             Append(id, new Event("questionnaires", now) { Sus = [.. sus], Tlx = tlxCopy });
             session.Sus = [.. sus];
             session.Tlx = tlxCopy;
+            return null;
+        }
+    }
+
+    /// <summary>The comparison of the screens: the last step, so it completes the session.</summary>
+    public StudyRefusal? Closing(string id, StudyClosing closing)
+    {
+        lock (gate)
+        {
+            if (!sessions.TryGetValue(id, out var session))
+            {
+                return Unknown;
+            }
+
+            if (session.WithdrawnAt is not null)
+            {
+                return new("withdrawn", "This session was withdrawn.");
+            }
+
+            if (session.FinishedAt is not null)
+            {
+                return new("finished", "This session is already finished.");
+            }
+
+            if (session.Sus is null)
+            {
+                return new("questionnaires-left", "The questionnaires come first.");
+            }
+
+            if (StudyForms.Check(closing, session.Conditions) is { } bad)
+            {
+                return bad;
+            }
+
+            var now = time.GetUtcNow();
+            Append(id, new Event("closing", now) { Closing = closing });
+            session.Closing = closing;
             session.FinishedAt = now;
             return null;
         }
@@ -320,12 +426,18 @@ public sealed class StudyStore
                     }
 
                     break;
-                case { Type: "answer", Trial: { } trial, Decision: { } decision, Confidence: { } confidence, RtMs: { } rt } when session is not null:
-                    session.Answers[trial] = new StudyAnswer(decision, confidence, rt, e.At);
+                case { Type: "profile", Profile: { } profile } when session is not null:
+                    session.Profile = profile;
+                    break;
+                case { Type: "answer", Trial: { } trial, Decision: { } decision, Confidence: { } confidence, RtMs: { } rt, Worry: { } worry, FirstDecision: { } first, FirstRtMs: { } firstRt } when session is not null:
+                    session.Answers[trial] = new StudyAnswer(decision, confidence, rt, e.At, worry, first, firstRt);
                     break;
                 case { Type: "questionnaires", Sus: { } sus, Tlx: { } tlx } when session is not null:
                     session.Sus = sus;
                     session.Tlx = tlx;
+                    break;
+                case { Type: "closing", Closing: { } closing } when session is not null:
+                    session.Closing = closing;
                     session.FinishedAt = e.At;
                     break;
             }
@@ -344,6 +456,8 @@ public sealed class StudyStore
 
         public bool? Agreed { get; init; }
 
+        public StudyProfile? Profile { get; init; }
+
         public int? Trial { get; init; }
 
         public StudyDecision? Decision { get; init; }
@@ -351,6 +465,14 @@ public sealed class StudyStore
         public int? Confidence { get; init; }
 
         public int? RtMs { get; init; }
+
+        public int? Worry { get; init; }
+
+        public StudyDecision? FirstDecision { get; init; }
+
+        public int? FirstRtMs { get; init; }
+
+        public StudyClosing? Closing { get; init; }
 
         public int[]? Sus { get; init; }
 

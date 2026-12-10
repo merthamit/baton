@@ -8,6 +8,13 @@ export type StudyCondition = 'A' | 'B' | 'C';
 export type StudyStatus = 'InProgress' | 'Completed' | 'Withdrawn';
 export type AiLevel = 'Low' | 'Medium' | 'High';
 
+export type StudyRole = 'Nurse' | 'Student';
+export type StudyExperience = 'Under1' | 'From1To2' | 'From3To5' | 'From6To10' | 'Over10';
+/** A kind of screen, named by what it shows; the condition letters never reach the participant. */
+export type StudyScreen = 'News2' | 'Concern' | 'Ai';
+
+export const roles: StudyRole[] = ['Nurse', 'Student'];
+export const experiences: StudyExperience[] = ['Under1', 'From1To2', 'From3To5', 'From6To10', 'Over10'];
 export const decisions: StudyDecision[] = ['CallDoctor', 'IncreaseMonitoring', 'ContinueRoutine'];
 
 export interface StudySessionSummary {
@@ -46,21 +53,49 @@ export interface StudySessionView {
   sessionId: string;
   status: StudyStatus;
   consented: boolean;
+  /** The five questions about the participant are answered. */
+  profiled: boolean;
+  /** SUS and NASA-TLX are saved; the comparison of the screens is left. */
+  questionnairesDone: boolean;
   answered: number;
   total: number;
   consent: string;
-  practice: CaseView;
+  /** One per kind of screen this participant will see. */
+  practice: CaseView[];
   trials: { index: number; case: CaseView }[];
   sus: string[];
   tlx: { key: string; label: string; low: string; high: string }[];
   glossary: GlossaryEntry[];
 }
 
-export interface StudyAnswerBody {
-  trialIndex: number;
+export interface CaseAnswer {
   decision: StudyDecision;
+  /** How worried about this patient, 0–10. */
+  worry: number;
   confidence: number;
   rtMs: number;
+  /** The first decision pressed and its time; both differ from the final ones when the nurse changed their mind. */
+  firstDecision: StudyDecision;
+  firstRtMs: number;
+}
+
+export interface StudyProfile {
+  role: StudyRole;
+  experience: StudyExperience;
+  news2Used: boolean;
+  aiAtWork: boolean;
+  aiTrust: number;
+}
+
+/** Rankings are best first. A percentage is null when that cue was never shown. */
+export interface StudyClosing {
+  useful: StudyScreen[];
+  fastest: StudyScreen[];
+  preferred: StudyScreen[];
+  concernRight: number | null;
+  aiRight: number | null;
+  howUsed: string;
+  comments: string | null;
 }
 
 export const fetchStudy = (signal?: AbortSignal) => send<StudyOverview>('/api/study', { signal });
@@ -74,7 +109,13 @@ export const fetchStudySession = (id: string, lang: string, signal?: AbortSignal
 export const giveConsent = (id: string, agreed: boolean) =>
   send<void>(`/api/study/sessions/${encodeURIComponent(id)}/consent`, { method: 'POST', body: JSON.stringify({ agreed }) });
 
-export const answerCase = (id: string, body: StudyAnswerBody) =>
+export const sendProfile = (id: string, profile: StudyProfile) =>
+  send<void>(`/api/study/sessions/${encodeURIComponent(id)}/profile`, { method: 'POST', body: JSON.stringify(profile) });
+
+export const sendClosing = (id: string, closing: StudyClosing) =>
+  send<void>(`/api/study/sessions/${encodeURIComponent(id)}/closing`, { method: 'POST', body: JSON.stringify(closing) });
+
+export const answerCase = (id: string, body: { trialIndex: number } & CaseAnswer) =>
   send<void>(`/api/study/sessions/${encodeURIComponent(id)}/answers`, { method: 'POST', body: JSON.stringify(body) });
 
 export const sendQuestionnaires = (id: string, sus: number[], tlx: Record<string, number>) =>

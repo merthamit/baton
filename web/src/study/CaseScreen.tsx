@@ -4,7 +4,8 @@ import { ObservationTable } from '../patient/ObservationTable';
 import { floorTierOf, riskText, shapeOf, tierOf } from '../risk';
 import { Shape } from '../ui/Icon';
 import { Explained } from './Explained';
-import { decisions, type CaseView, type GlossaryEntry, type StudyDecision } from './studyClient';
+import { Choices } from './fields';
+import { decisions, type CaseAnswer, type CaseView, type GlossaryEntry, type StudyDecision } from './studyClient';
 
 const noTerms: GlossaryEntry[] = [];
 
@@ -17,7 +18,7 @@ interface CaseScreenProps {
   note?: string;
   nextLabel?: string;
   /** Saves the answer; resolves to an error message, or null when saved. */
-  onSubmit: (decision: StudyDecision, confidence: number, rtMs: number) => Promise<string | null>;
+  onSubmit: (answer: CaseAnswer) => Promise<string | null>;
 }
 
 /** The cue's strength as filled dots out of three: the concern 0–3, the AI alert Low/Medium/High as 1–3. Same look for both. */
@@ -33,16 +34,19 @@ function Dots({ filled }: { filled: number }) {
 
 /**
  * One study case: the patient, every set scored by the engine, the cue of this trial's condition (if any), then the
- * decision and how sure. Decision time runs from the first paint to the last decision press, in whole milliseconds.
+ * decision, how worried (0–10) and how sure. Decision time runs from the first paint to the last decision press, in whole
+ * milliseconds; the first decision pressed and its time are kept too.
  */
 export function CaseScreen({ view, glossary = noTerms, heading, note, nextLabel, onSubmit }: CaseScreenProps) {
   const { t } = useT();
   const ids = { decision: useId(), confidence: useId() };
   const [decision, setDecision] = useState<StudyDecision | null>(null);
+  const [worry, setWorry] = useState<number | null>(null);
   const [confidence, setConfidence] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const shownAt = useRef<number | null>(null);
+  const first = useRef<{ decision: StudyDecision; at: number } | null>(null);
   const decidedAt = useRef<number | null>(null);
 
   useEffect(() => {
@@ -62,17 +66,28 @@ export function CaseScreen({ view, glossary = noTerms, heading, note, nextLabel,
 
   const choose = (d: StudyDecision) => {
     setDecision(d);
-    decidedAt.current = performance.now();
+    const now = performance.now();
+    first.current ??= { decision: d, at: now };
+    decidedAt.current = now;
   };
 
   const submit = async () => {
-    if (!decision || !confidence || saving) {
+    if (!decision || worry === null || !confidence || saving) {
       return;
     }
-    const rtMs = Math.max(0, Math.round((decidedAt.current ?? performance.now()) - (shownAt.current ?? performance.now())));
+    const sinceShown = (at: number) => Math.max(0, Math.round(at - (shownAt.current ?? at)));
+    const decided = decidedAt.current ?? performance.now();
+    const opening = first.current ?? { decision, at: decided };
     setSaving(true);
     setError(null);
-    const problem = await onSubmit(decision, confidence, rtMs);
+    const problem = await onSubmit({
+      decision,
+      worry,
+      confidence,
+      rtMs: sinceShown(decided),
+      firstDecision: opening.decision,
+      firstRtMs: sinceShown(opening.at),
+    });
     setSaving(false);
     setError(problem);
   };
@@ -135,7 +150,6 @@ export function CaseScreen({ view, glossary = noTerms, heading, note, nextLabel,
             <strong>{t.studyAiLevel(view.aiAlert.level)}</strong>
           </p>
           <p>{view.aiAlert.message}</p>
-          <p className="muted">{t.studyAiNote}</p>
         </section>
       )}
 
@@ -151,6 +165,15 @@ export function CaseScreen({ view, glossary = noTerms, heading, note, nextLabel,
             ))}
           </div>
         </fieldset>
+
+        <Choices
+          question={t.studyWorryQ}
+          columns={11}
+          value={worry}
+          onChange={setWorry}
+          options={[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((value) => ({ value, label: value }))}
+          ends={t.studyWorryEnds}
+        />
 
         <fieldset className="choice-group" aria-labelledby={ids.confidence}>
           <legend id={ids.confidence}>{t.studyConfidenceQ}</legend>
@@ -173,7 +196,7 @@ export function CaseScreen({ view, glossary = noTerms, heading, note, nextLabel,
           </p>
         )}
         <div className="study-actions">
-          <button type="button" className="btn confirm" disabled={!decision || !confidence || saving} onClick={() => void submit()}>
+          <button type="button" className="btn confirm" disabled={!decision || worry === null || !confidence || saving} onClick={() => void submit()}>
             {saving ? t.studySaving : (nextLabel ?? t.studyNext)}
           </button>
         </div>

@@ -1,7 +1,9 @@
 /* Study mode (WP2): one calm column. The cue panels for B and C look the same, so the look never favours one condition. */
 
 .study-main {
+  width: 100%;
   max-width: 920px;
+  box-sizing: border-box;
   margin: 0 auto;
   display: grid;
   gap: 16px;
@@ -191,6 +193,85 @@
 
 .choices-5 {
   grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.choices-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.choices-7 {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.choices-11 {
+  grid-template-columns: repeat(11, minmax(0, 1fr));
+}
+
+.choice-ends {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.9rem;
+}
+
+.study-answer {
+  gap: 22px;
+}
+
+.study-how {
+  margin: 0;
+  padding-left: 1.2em;
+  display: grid;
+  gap: 10px;
+  line-height: 1.5;
+  max-width: 70ch;
+}
+
+.rank-question {
+  font-weight: 700;
+}
+
+.ranks {
+  display: grid;
+  gap: 8px;
+}
+
+.rank {
+  display: grid;
+  grid-template-columns: 2em 1fr;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.rank:hover {
+  border-color: var(--muted);
+}
+
+.rank[data-first] {
+  border: 2px solid var(--accent);
+  background: var(--accent-soft);
+  font-weight: 700;
+}
+
+.rank-n {
+  font-size: 1.1rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+.study-card .study-text {
+  max-width: none;
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
 }
 
 .choice {
@@ -397,6 +478,10 @@
   .choices-3,
   .choices-5 {
     grid-template-columns: 1fr;
+  }
+
+  .choices-11 {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
   }
 
   .tlx-row {

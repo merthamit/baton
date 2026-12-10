@@ -64,11 +64,12 @@ public sealed record StudyCase(
 
 public sealed record StudyTlxItem(string Key, StudyText Label, StudyText Low, StudyText High);
 
+/// <param name="Practice">One practice case per kind of screen, in order: NEWS2 only, with a concern, with an AI alert.</param>
 public sealed record StudyDefinition(
     string StudyId,
     string Version,
     StudyText Consent,
-    StudyCase Practice,
+    IReadOnlyList<StudyCase> Practice,
     IReadOnlyList<StudyCase> Cases,
     IReadOnlyList<StudyText> Sus,
     IReadOnlyList<StudyTlxItem> Tlx,
@@ -138,12 +139,28 @@ public sealed record StudyDefinition(
             yield return "At least two cases are needed.";
         }
 
-        foreach (var id in Cases.Select(c => c.Id).Append(Practice.Id).GroupBy(id => id, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1))
+        foreach (var id in Cases.Select(c => c.Id).Concat(Practice.Select(c => c.Id)).GroupBy(id => id, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1))
         {
             yield return $"Duplicate case id '{id.Key}'.";
         }
 
-        foreach (var problem in CaseProblems(Practice, needsConcern: false))
+        var kinds = Cases.Count > 0 && OffersAi ? 3 : 2;
+        if (Practice.Count < kinds)
+        {
+            yield return $"{kinds} practice cases are needed, one for each kind of screen (NEWS2 only, concern{(kinds == 3 ? ", AI alert" : string.Empty)}).";
+        }
+
+        if (Practice.Count > 1 && Practice[1].Concern is null)
+        {
+            yield return "Practice case 2 shows a concern, so it needs one.";
+        }
+
+        if (Practice.Count > 2 && Practice[2].AiAlert is null)
+        {
+            yield return "Practice case 3 shows an AI alert, so it needs one.";
+        }
+
+        foreach (var problem in Practice.SelectMany(c => CaseProblems(c, needsConcern: false)))
         {
             yield return problem;
         }

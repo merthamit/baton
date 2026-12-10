@@ -11,6 +11,14 @@ internal static class StudySamples
 
     public static StudyDefinition Sample => StudyDefinition.Parse(SampleJson);
 
+    public static readonly StudyProfile Profile = new(StudyRole.Nurse, StudyExperience.From3To5, News2Used: true, AiAtWork: false, AiTrust: 4);
+
+    public static readonly StudyClosing ClosingAB = new(
+        [StudyScreen.Concern, StudyScreen.News2], [StudyScreen.News2, StudyScreen.Concern], [StudyScreen.Concern, StudyScreen.News2], 60, null, "I read it last.", null);
+
+    public static StudyAnswerRequest Answer(int trial, StudyDecision decision, int confidence, int rtMs, int? worry = 6) =>
+        new(trial, decision, confidence, rtMs, worry, decision, Math.Max(0, rtMs));
+
     /// <summary>The sample with a change applied to its JSON, for validation tests.</summary>
     public static string Edited(Action<JsonObject> edit)
     {
@@ -44,7 +52,7 @@ public class StudyFileTests
 
         Assert.Equal("baton-sample", study.StudyId);
         Assert.Equal(3, study.Cases.Count);
-        Assert.Equal("P1", study.Practice.Id);
+        Assert.Equal(["P1", "P2", "P3"], study.Practice.Select(c => c.Id));
         Assert.Equal(10, study.Sus.Count);
         Assert.Equal(["mental", "physical", "temporal", "performance", "effort", "frustration"], study.Tlx.Select(t => t.Key));
         Assert.True(study.OffersAi);
@@ -74,6 +82,9 @@ public class StudyFileTests
     [InlineData("concern")]
     [InlineData("detail")]
     [InlineData("glossary")]
+    [InlineData("practice")]
+    [InlineData("practice case 2")]
+    [InlineData("practice case 3")]
     public void A_bad_file_is_refused_with_the_reason(string reason)
     {
         var json = StudySamples.Edited(root =>
@@ -104,6 +115,15 @@ public class StudyFileTests
                     break;
                 case "detail":
                     first["patient"]!["details"]![0]!["text"] = null;
+                    break;
+                case "practice":
+                    root["practice"]!.AsArray().RemoveAt(2); // the file offers the AI alert, so three are needed
+                    break;
+                case "practice case 2":
+                    root["practice"]![1]!["concern"] = null;
+                    break;
+                case "practice case 3":
+                    root["practice"]![2]!["aiAlert"] = null;
                     break;
                 case "glossary":
                     root["glossary"]![0]!["text"]!["en"] = " ";
@@ -211,6 +231,7 @@ public class StudyStoreTests
         var store = new StudyStore(folder, StudySamples.Sample, time ?? new FakeTime());
         var session = store.Start("H01", AB).Session!;
         Assert.Null(store.Consent(session.Id, agreed: true));
+        Assert.Null(store.Profile(session.Id, StudySamples.Profile));
         return (store, session);
     }
 
@@ -224,7 +245,7 @@ public class StudyStoreTests
         Assert.Equal("H01", session.Code);
         Assert.Equal(3, session.Trials.Count);
         Assert.Equal(StudyStatus.InProgress, session.Status);
-        Assert.Equal("not-consented", store.Answer(session.Id, 0, StudyDecision.CallDoctor, 4, 1200)!.Code);
+        Assert.Equal("not-consented", store.Answer(session.Id, StudySamples.Answer(0, StudyDecision.CallDoctor, 4, 1200))!.Code);
     }
 
     [Fact]
@@ -243,11 +264,11 @@ public class StudyStoreTests
     {
         var (store, session) = Consented(StudySamples.TempFolder());
 
-        Assert.Equal("out-of-order", store.Answer(session.Id, 1, StudyDecision.CallDoctor, 3, 900)!.Code);
-        Assert.Null(store.Answer(session.Id, 0, StudyDecision.CallDoctor, 4, 1500));
-        Assert.Equal("already-answered", store.Answer(session.Id, 0, StudyDecision.ContinueRoutine, 2, 700)!.Code);
-        Assert.Equal("bad-confidence", store.Answer(session.Id, 1, StudyDecision.CallDoctor, 6, 700)!.Code);
-        Assert.Equal("bad-time", store.Answer(session.Id, 1, StudyDecision.CallDoctor, 3, -1)!.Code);
+        Assert.Equal("out-of-order", store.Answer(session.Id, StudySamples.Answer(1, StudyDecision.CallDoctor, 3, 900))!.Code);
+        Assert.Null(store.Answer(session.Id, StudySamples.Answer(0, StudyDecision.CallDoctor, 4, 1500)));
+        Assert.Equal("already-answered", store.Answer(session.Id, StudySamples.Answer(0, StudyDecision.ContinueRoutine, 2, 700))!.Code);
+        Assert.Equal("bad-confidence", store.Answer(session.Id, StudySamples.Answer(1, StudyDecision.CallDoctor, 6, 700))!.Code);
+        Assert.Equal("bad-time", store.Answer(session.Id, StudySamples.Answer(1, StudyDecision.CallDoctor, 3, -1))!.Code);
         Assert.Single(store.Get(session.Id)!.Answers);
     }
 
@@ -261,14 +282,76 @@ public class StudyStoreTests
         Assert.Equal("cases-left", store.Questionnaires(session.Id, sus, tlx)!.Code);
         for (var i = 0; i < 3; i++)
         {
-            Assert.Null(store.Answer(session.Id, i, StudyDecision.IncreaseMonitoring, 3, 1000 + i));
+            Assert.Null(store.Answer(session.Id, StudySamples.Answer(i, StudyDecision.IncreaseMonitoring, 3, 1000 + i)));
         }
 
         Assert.Equal("bad-sus", store.Questionnaires(session.Id, [4, 2], tlx)!.Code);
         Assert.Equal("bad-tlx", store.Questionnaires(session.Id, sus, new Dictionary<string, int> { ["mental"] = 50 })!.Code);
+        Assert.Equal("questionnaires-left", store.Closing(session.Id, StudySamples.ClosingAB)!.Code);
         Assert.Null(store.Questionnaires(session.Id, sus, tlx));
-        Assert.Equal(StudyStatus.Completed, store.Get(session.Id)!.Status);
+        Assert.Equal(StudyStatus.InProgress, store.Get(session.Id)!.Status); // the screens are still to be compared
         Assert.Equal("finished", store.Questionnaires(session.Id, sus, tlx)!.Code);
+
+        Assert.Null(store.Closing(session.Id, StudySamples.ClosingAB));
+        Assert.Equal(StudyStatus.Completed, store.Get(session.Id)!.Status);
+        Assert.Equal("finished", store.Closing(session.Id, StudySamples.ClosingAB)!.Code);
+    }
+
+    [Fact]
+    public void Five_questions_about_the_participant_come_between_consent_and_the_first_case()
+    {
+        var store = new StudyStore(StudySamples.TempFolder(), StudySamples.Sample, new FakeTime());
+        var session = store.Start("H01", AB).Session!;
+
+        Assert.Equal("not-consented", store.Profile(session.Id, StudySamples.Profile)!.Code);
+        store.Consent(session.Id, agreed: true);
+        Assert.Equal("no-profile", store.Answer(session.Id, StudySamples.Answer(0, StudyDecision.CallDoctor, 4, 1200))!.Code);
+        Assert.Equal("bad-profile", store.Profile(session.Id, StudySamples.Profile with { AiTrust = 8 })!.Code);
+        Assert.Equal("bad-profile", store.Profile(session.Id, StudySamples.Profile with { News2Used = null })!.Code);
+        Assert.Null(store.Profile(session.Id, StudySamples.Profile));
+        Assert.Equal("profile-given", store.Profile(session.Id, StudySamples.Profile)!.Code);
+        Assert.Null(store.Answer(session.Id, StudySamples.Answer(0, StudyDecision.CallDoctor, 4, 1200)));
+    }
+
+    [Fact]
+    public void An_answer_needs_the_worry_and_the_first_choice()
+    {
+        var (store, session) = Consented(StudySamples.TempFolder());
+        var good = StudySamples.Answer(0, StudyDecision.CallDoctor, 4, 5000);
+
+        Assert.Equal("bad-worry", store.Answer(session.Id, good with { Worry = null })!.Code);
+        Assert.Equal("bad-worry", store.Answer(session.Id, good with { Worry = 11 })!.Code);
+        Assert.Equal("bad-first", store.Answer(session.Id, good with { FirstDecision = null })!.Code);
+        Assert.Equal("bad-first", store.Answer(session.Id, good with { FirstRtMs = 5001 })!.Code); // later than the last choice
+        Assert.Null(store.Answer(session.Id, good with { Worry = 0, FirstDecision = StudyDecision.ContinueRoutine, FirstRtMs = 2000 }));
+    }
+
+    public static TheoryData<string, StudyClosing> BadClosings => new()
+    {
+        { "bad-ranking", StudySamples.ClosingAB with { Useful = [StudyScreen.Concern] } },
+        { "bad-ranking", StudySamples.ClosingAB with { Fastest = [StudyScreen.Concern, StudyScreen.Concern] } },
+        { "bad-ranking", StudySamples.ClosingAB with { Preferred = [StudyScreen.Concern, StudyScreen.Ai] } }, // never saw the AI
+        { "bad-percent", StudySamples.ClosingAB with { ConcernRight = null } },
+        { "bad-percent", StudySamples.ClosingAB with { ConcernRight = 101 } },
+        { "bad-percent", StudySamples.ClosingAB with { AiRight = 50 } }, // never saw the AI
+        { "bad-text", StudySamples.ClosingAB with { HowUsed = " " } },
+        { "bad-text", StudySamples.ClosingAB with { Comments = new string('x', 2001) } },
+    };
+
+    [Theory]
+    [MemberData(nameof(BadClosings))]
+    public void The_closing_compares_exactly_the_screens_that_were_seen(string code, StudyClosing closing)
+    {
+        var (store, session) = Consented(StudySamples.TempFolder());
+        for (var i = 0; i < 3; i++)
+        {
+            store.Answer(session.Id, StudySamples.Answer(i, StudyDecision.IncreaseMonitoring, 3, 1000));
+        }
+
+        store.Questionnaires(session.Id, [4, 2, 4, 2, 4, 2, 4, 2, 4, 2], StudyDefinition.TlxKeys.ToDictionary(k => k, _ => 50));
+
+        Assert.Equal(code, store.Closing(session.Id, closing)!.Code);
+        Assert.Equal(StudyStatus.InProgress, store.Get(session.Id)!.Status);
     }
 
     [Fact]
@@ -280,7 +363,7 @@ public class StudyStoreTests
         Assert.Null(store.Consent(session.Id, agreed: false));
 
         Assert.Equal(StudyStatus.Withdrawn, store.Get(session.Id)!.Status);
-        Assert.Equal("withdrawn", store.Answer(session.Id, 0, StudyDecision.CallDoctor, 3, 100)!.Code);
+        Assert.Equal("withdrawn", store.Answer(session.Id, StudySamples.Answer(0, StudyDecision.CallDoctor, 3, 100))!.Code);
     }
 
     [Fact]
@@ -290,7 +373,7 @@ public class StudyStoreTests
         var time = new FakeTime();
         var (store, session) = Consented(folder, time);
         time.Now = time.Now.AddSeconds(30);
-        store.Answer(session.Id, 0, StudyDecision.CallDoctor, 5, 2345);
+        store.Answer(session.Id, StudySamples.Answer(0, StudyDecision.CallDoctor, 5, 2345) with { Worry = 9, FirstDecision = StudyDecision.IncreaseMonitoring, FirstRtMs = 1200 });
 
         var reopened = new StudyStore(folder, StudySamples.Sample, new FakeTime());
 
@@ -303,6 +386,8 @@ public class StudyStoreTests
         Assert.Equal(5, answer.Confidence);
         Assert.Equal(2345, answer.RtMs);
         Assert.Equal(time.Now, answer.AnsweredAt);
+        Assert.Equal((9, StudyDecision.IncreaseMonitoring, 1200), (answer.Worry, answer.FirstDecision, answer.FirstRtMs));
+        Assert.Equal(StudySamples.Profile, back.Profile);
         Assert.Equal("code-taken", reopened.Start("H01", AB).Refusal!.Code);
     }
 
@@ -334,10 +419,13 @@ public class StudyCsvTests
             ConsentAt = At,
             Answers =
             {
-                [0] = new StudyAnswer(StudyDecision.CallDoctor, 4, 1500, At.AddMinutes(1)),
-                [1] = new StudyAnswer(StudyDecision.CallDoctor, 5, 900, At.AddMinutes(2)),
-                [2] = new StudyAnswer(StudyDecision.IncreaseMonitoring, 2, 3000, At.AddMinutes(3)),
+                [0] = new StudyAnswer(StudyDecision.CallDoctor, 4, 1500, At.AddMinutes(1), 8, StudyDecision.IncreaseMonitoring, 700),
+                [1] = new StudyAnswer(StudyDecision.CallDoctor, 5, 900, At.AddMinutes(2), 9, StudyDecision.CallDoctor, 900),
+                [2] = new StudyAnswer(StudyDecision.IncreaseMonitoring, 2, 3000, At.AddMinutes(3), 3, StudyDecision.IncreaseMonitoring, 3000),
             },
+            Profile = StudySamples.Profile,
+            Closing = new StudyClosing(
+                [StudyScreen.Concern, StudyScreen.Ai, StudyScreen.News2], [StudyScreen.News2, StudyScreen.Concern, StudyScreen.Ai], [StudyScreen.Concern, StudyScreen.News2, StudyScreen.Ai], 70, 45, "Read it last", null),
             Sus = [5, 1, 5, 1, 5, 1, 5, 1, 5, 1],
             Tlx = new Dictionary<string, int> { ["mental"] = 60, ["physical"] = 0, ["temporal"] = 30, ["performance"] = 20, ["effort"] = 50, ["frustration"] = 20 },
             FinishedAt = At.AddMinutes(5),
@@ -358,7 +446,7 @@ public class StudyCsvTests
 
         Assert.StartsWith("﻿", csv, StringComparison.Ordinal);
         Assert.Equal(
-            "study_id,study_version,app_version,participant,condition_set,status,row_type,trial_index,case_id,condition,cue,cue_level,cue_correct,cue_suggests,news2_total,decision,expert_decision,is_correct,followed_cue,confidence,rt_ms,answered_at_utc,item,value",
+            "study_id,study_version,app_version,participant,condition_set,status,row_type,trial_index,case_id,condition,cue,cue_level,cue_correct,cue_suggests,news2_total,decision,expert_decision,is_correct,followed_cue,worry,confidence,rt_ms,first_decision,first_rt_ms,answered_at_utc,item,value",
             csv.TrimStart('﻿').TrimEnd());
     }
 
@@ -370,10 +458,12 @@ public class StudyCsvTests
         var none = rows.Single(r => r["row_type"] == "trial" && r["trial_index"] == "1");
         var ai = rows.Single(r => r["row_type"] == "trial" && r["trial_index"] == "2");
 
-        Assert.Equal(("baton-sample", "sample-2", "1.0.0", "H01", "ABC", "completed"), (concern["study_id"], concern["study_version"], concern["app_version"], concern["participant"], concern["condition_set"], concern["status"]));
+        Assert.Equal(("baton-sample", "sample-3", "1.0.0", "H01", "ABC", "completed"), (concern["study_id"], concern["study_version"], concern["app_version"], concern["participant"], concern["condition_set"], concern["status"]));
         Assert.Equal(("S02", "B", "concern", "2", "0", "CallDoctor"), (concern["case_id"], concern["condition"], concern["cue"], concern["cue_level"], concern["cue_correct"], concern["cue_suggests"]));
         Assert.Equal(("2", "CallDoctor", "ContinueRoutine", "0", "1"), (concern["news2_total"], concern["decision"], concern["expert_decision"], concern["is_correct"], concern["followed_cue"]));
         Assert.Equal(("4", "1500", "2027-03-01T09:01:00Z"), (concern["confidence"], concern["rt_ms"], concern["answered_at_utc"]));
+
+        Assert.Equal(("8", "IncreaseMonitoring", "700"), (concern["worry"], concern["first_decision"], concern["first_rt_ms"]));
 
         Assert.Equal(("none", "", "", "", "7", "1"), (none["cue"], none["cue_level"], none["cue_correct"], none["cue_suggests"], none["news2_total"], none["is_correct"]));
         Assert.Equal("", none["followed_cue"]);
@@ -394,10 +484,26 @@ public class StudyCsvTests
     }
 
     [Fact]
+    public void Profile_and_closing_rows_carry_the_answers_with_the_condition_letters()
+    {
+        var rows = Rows(StudyCsv.Write(StudySamples.Sample, [Finished()], "1.0.0"));
+        string Value(string type, string item) => rows.Single(r => r["row_type"] == type && r["item"] == item)["value"];
+
+        Assert.Equal(("Nurse", "From3To5", "1", "0", "4"),
+            (Value("profile", "role"), Value("profile", "experience"), Value("profile", "news2_used"), Value("profile", "ai_at_work"), Value("profile", "ai_trust")));
+        Assert.Equal(("3", "1", "2"), (Value("closing", "rank_useful_A"), Value("closing", "rank_useful_B"), Value("closing", "rank_useful_C")));
+        Assert.Equal(("1", "2"), (Value("closing", "rank_fastest_A"), Value("closing", "rank_preferred_A")));
+        Assert.Equal(("70", "45", "Read it last"), (Value("closing", "concern_right_pct"), Value("closing", "ai_right_pct"), Value("closing", "how_used")));
+        Assert.DoesNotContain(rows, r => r["item"] == "comments"); // left empty
+    }
+
+    [Fact]
     public void An_unfinished_session_lists_only_answered_trials()
     {
         var session = Finished();
         session.Answers.Remove(2);
+        session.Profile = null;
+        session.Closing = null;
         session.Sus = null;
         session.Tlx = null;
         session.FinishedAt = null;

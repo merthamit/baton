@@ -6,7 +6,12 @@ public sealed record StudyStartRequest(string? Participant, IReadOnlyList<StudyC
 
 public sealed record StudyConsentRequest(bool Agreed);
 
-public sealed record StudyAnswerRequest(int TrialIndex, StudyDecision Decision, int Confidence, int RtMs);
+/// <summary>
+/// One case's answer: the decision, how worried about the patient (0–10), how sure (1–5), and the screen's times to the
+/// first decision pressed and to the last one. Missing values are refused, never read as 0.
+/// </summary>
+public sealed record StudyAnswerRequest(
+    int TrialIndex, StudyDecision Decision, int Confidence, int RtMs, int? Worry, StudyDecision? FirstDecision, int? FirstRtMs);
 
 public sealed record StudyQuestionnaireRequest(IReadOnlyList<int>? Sus, IReadOnlyDictionary<string, int>? Tlx);
 
@@ -35,10 +40,12 @@ public sealed record StudySessionView(
     string SessionId,
     StudyStatus Status,
     bool Consented,
+    bool Profiled,
+    bool QuestionnairesDone,
     int Answered,
     int Total,
     string Consent,
-    CaseView Practice,
+    IReadOnlyList<CaseView> Practice,
     IReadOnlyList<TrialView> Trials,
     IReadOnlyList<string> Sus,
     IReadOnlyList<TlxView> Tlx,
@@ -52,7 +59,7 @@ public sealed record StudyOverview(string StudyId, string Version, int CaseCount
 public static class StudyEndpoints
 {
     private static readonly HashSet<string> Conflicts =
-        ["code-taken", "not-consented", "already-answered", "out-of-order", "finished", "cases-left", "consent-given", "withdrawn"];
+        ["code-taken", "not-consented", "no-profile", "profile-given", "already-answered", "out-of-order", "finished", "cases-left", "questionnaires-left", "consent-given", "withdrawn"];
 
     public static string AppVersion { get; } =
         typeof(StudyEndpoints).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "0.0.0";
@@ -106,10 +113,12 @@ public static class StudyEndpoints
                 s.Id,
                 s.Status,
                 s.ConsentAt is not null,
+                s.Profile is not null,
+                s.Sus is not null,
                 s.Answers.Count,
                 s.Trials.Count,
                 study.Consent.In(language),
-                View(study.Practice, StudyCondition.A, language),
+                study.Practice.Zip(s.Conditions, (c, condition) => View(c, condition, language)).ToList(),
                 s.Trials.Where(t => study.Case(t.CaseId) is not null).Select(t => new TrialView(t.Index, View(study.Case(t.CaseId)!, t.Condition, language))).ToList(),
                 study.Sus.Select(q => q.In(language)).ToList(),
                 study.Tlx.Select(q => new TlxView(q.Key, q.Label.In(language), q.Low.In(language), q.High.In(language))).ToList(),
@@ -118,11 +127,15 @@ public static class StudyEndpoints
 
         app.MapPost("/api/study/sessions/{id}/consent", (string id, StudyConsentRequest body, StudyStore store) => Done(store.Consent(id, body.Agreed)));
 
+        app.MapPost("/api/study/sessions/{id}/profile", (string id, StudyProfile body, StudyStore store) => Done(store.Profile(id, body)));
+
         app.MapPost("/api/study/sessions/{id}/answers", (string id, StudyAnswerRequest body, StudyStore store) =>
-            Done(store.Answer(id, body.TrialIndex, body.Decision, body.Confidence, body.RtMs)));
+            Done(store.Answer(id, body)));
 
         app.MapPost("/api/study/sessions/{id}/questionnaires", (string id, StudyQuestionnaireRequest body, StudyStore store) =>
             Done(store.Questionnaires(id, body.Sus, body.Tlx)));
+
+        app.MapPost("/api/study/sessions/{id}/closing", (string id, StudyClosing body, StudyStore store) => Done(store.Closing(id, body)));
 
         app.MapDelete("/api/study/sessions/{id}", (string id, StudyStore store) =>
             store.Delete(id) ? Results.NoContent() : Refused(new("unknown-session", "Unknown or deleted session.")));

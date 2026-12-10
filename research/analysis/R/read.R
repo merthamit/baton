@@ -2,6 +2,17 @@
 
 ARMS <- c("A", "B-correct", "B-wrong", "C-correct", "C-wrong")
 
+# One row per participant, one text column per item of the given row type.
+wide_items <- function(raw, type) {
+  rows <- raw[raw$row_type == type, , drop = FALSE]
+  out <- data.frame(participant = unique(rows$participant), stringsAsFactors = FALSE)
+  for (item in unique(rows$item)) {
+    part <- rows[rows$item == item, ]
+    out[[item]] <- part$value[match(out$participant, part$participant)]
+  }
+  out
+}
+
 read_study <- function(path, include_incomplete = FALSE) {
   raw <- utils::read.csv(path, colClasses = "character", fileEncoding = "UTF-8-BOM", na.strings = character(0))
   keep <- if (include_incomplete) c("completed", "in_progress") else "completed"
@@ -23,6 +34,9 @@ read_study <- function(path, include_incomplete = FALSE) {
     followed_cue = as.integer(number(trials$followed_cue)),
     confidence = as.integer(trials$confidence),
     rt_ms = number(trials$rt_ms),
+    worry = number(trials$worry),
+    first_rt_ms = number(trials$first_rt_ms),
+    changed = trials$first_decision != trials$decision,
     stringsAsFactors = FALSE
   )
 
@@ -32,5 +46,6 @@ read_study <- function(path, include_incomplete = FALSE) {
     part <- items[items$item == item, ]
     questionnaires[[item]] <- as.numeric(part$value[match(questionnaires$participant, part$participant)])
   }
-  list(trials = trials, questionnaires = questionnaires)
+  list(trials = trials, questionnaires = questionnaires, profile = wide_items(raw, "profile"),
+       closing = wide_items(raw, "closing"))
 }

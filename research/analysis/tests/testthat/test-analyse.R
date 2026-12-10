@@ -41,9 +41,39 @@ test_that("following a wrong cue is summarised by cue type", {
 test_that("one call writes every table and none holds a participant code", {
   path <- write_study_csv(simulate_study(n_participants = 16, conditions = c("A", "B"), seed = 7), tempfile(fileext = ".csv"))
   out <- analyse(path, file.path(tempdir(), "analysis-out"))
-  for (name in c("summary.md", "accuracy.csv", "models.csv", "wrong_cue.csv", "rt.csv", "questionnaires.csv")) {
+  for (name in c("summary.md", "accuracy.csv", "models.csv", "wrong_cue.csv", "rt.csv", "questionnaires.csv", "worry.csv", "screens.csv", "perceived.csv", "profile.csv")) {
     expect_true(file.exists(file.path(out, name)), info = name)
     expect_false(any(grepl("H0[0-9]", readLines(file.path(out, name), warn = FALSE))), info = name)
   }
+  everything <- unlist(lapply(list.files(out, full.names = TRUE), readLines, warn = FALSE))
+  expect_false(any(grepl("Synthetic remark", everything)))  # free text never reaches the output
   expect_true(any(grepl("odds ratio", readLines(file.path(out, "summary.md")), ignore.case = TRUE)))
+})
+
+test_that("worry and changes of mind are summarised per arm", {
+  trials <- data.frame(
+    arm = factor(c("A", "A", "B-wrong"), levels = ARMS), worry = c(2, 6, 9), changed = c(FALSE, TRUE, FALSE)
+  )
+  table <- worry_table(trials)
+  expect_equal(table$mean_worry[table$arm == "A"], 4)
+  expect_equal(table$changed_rate[table$arm == "A"], 0.5)
+  expect_equal(table$trials[table$arm == "B-wrong"], 1)
+})
+
+test_that("rankings give the mean rank and the first places of each screen", {
+  closing <- data.frame(participant = c("x", "y"), rank_useful_A = c("2", "1"), rank_useful_B = c("1", "2"),
+                        rank_fastest_A = c("1", "1"), rank_fastest_B = c("2", "2"),
+                        rank_preferred_A = c("2", "2"), rank_preferred_B = c("1", "1"))
+  table <- screen_table(closing)
+  useful_a <- table[table$question == "useful" & table$condition == "A", ]
+  expect_equal(useful_a$mean_rank, 1.5)
+  expect_equal(useful_a$first_places, 1)
+  expect_false("C" %in% table$condition)
+})
+
+test_that("how often a cue seemed right stands next to how often it was", {
+  trials <- data.frame(cue = c("none", "concern", "concern", "concern", "concern"), cue_correct = c(NA, 1, 1, 0, 1))
+  table <- perceived_table(trials, data.frame(participant = c("x", "y"), concern_right_pct = c("40", "60")))
+  expect_equal(table$perceived_mean, 50)
+  expect_equal(table$actual, 75)
 })

@@ -77,6 +77,47 @@ questionnaire_table <- function(questionnaires) {
   }))
 }
 
+# Secondary, descriptive: worry about the patient (0–10) and how often the first decision was not the last.
+worry_table <- function(trials) {
+  do.call(rbind, lapply(levels(droplevels(trials$arm)), function(a) {
+    part <- trials[trials$arm == a, ]
+    data.frame(arm = a, trials = nrow(part), mean_worry = mean(part$worry), sd_worry = stats::sd(part$worry),
+               changed_rate = mean(part$changed), stringsAsFactors = FALSE)
+  }))
+}
+
+# The participants' own comparison of the screens; rank 1 is best.
+screen_table <- function(closing) {
+  do.call(rbind, lapply(c("useful", "fastest", "preferred"), function(question) {
+    do.call(rbind, lapply(c("A", "B", "C"), function(condition) {
+      ranks <- as.numeric(closing[[sprintf("rank_%s_%s", question, condition)]])
+      ranks <- ranks[!is.na(ranks)]
+      if (length(ranks) == 0) return(NULL)
+      data.frame(question = question, condition = condition, participants = length(ranks), mean_rank = mean(ranks),
+                 first_places = sum(ranks == 1), stringsAsFactors = FALSE)
+    }))
+  }))
+}
+
+# How often a cue seemed right to the participants, next to how often it was right in the cases they saw (both in %).
+perceived_table <- function(trials, closing) {
+  do.call(rbind, lapply(c("concern", "ai"), function(cue) {
+    said <- as.numeric(closing[[paste0(cue, "_right_pct")]])
+    said <- said[!is.na(said)]
+    if (length(said) == 0) return(NULL)
+    data.frame(cue = cue, participants = length(said), perceived_mean = mean(said), perceived_sd = stats::sd(said),
+               actual = 100 * mean(trials$cue_correct[trials$cue == cue]), stringsAsFactors = FALSE)
+  }))
+}
+
+# One question at a time, never crossed: with few people a combination could point to one of them.
+profile_table <- function(profile) {
+  do.call(rbind, lapply(setdiff(names(profile), "participant"), function(item) {
+    counts <- table(profile[[item]])
+    data.frame(item = item, value = names(counts), participants = as.integer(counts), stringsAsFactors = FALSE)
+  }))
+}
+
 analyse <- function(path, out, include_incomplete = FALSE) {
   dir.create(out, recursive = TRUE, showWarnings = FALSE)
   data <- read_study(path, include_incomplete)
@@ -89,6 +130,11 @@ analyse <- function(path, out, include_incomplete = FALSE) {
   rt <- merge(rt_table(trials), rt_model(trials)[, c("term", "time_ratio", "ci_low", "ci_high", "notes")],
               by.x = "arm", by.y = "term", all.x = TRUE)
   questionnaires <- questionnaire_table(data$questionnaires)
+  worry <- worry_table(trials)
+  screens <- screen_table(data$closing)
+  perceived <- perceived_table(trials, data$closing)
+  write(worry, "worry.csv"); write(screens, "screens.csv"); write(perceived, "perceived.csv")
+  write(profile_table(data$profile), "profile.csv")
   write(accuracy, "accuracy.csv"); write(primary, "models.csv"); write(wrong, "wrong_cue.csv")
   write(rt, "rt.csv"); write(questionnaires, "questionnaires.csv")
 
@@ -122,6 +168,20 @@ analyse <- function(path, out, include_incomplete = FALSE) {
     "| Cue | Wrong-cue answers | Followed | Rate |",
     "|---|---|---|---|",
     if (is.null(wrong)) "| — | 0 | 0 | — |" else sprintf("| %s | %d | %d | %s |", wrong$cue, wrong$trials, wrong$followed, f(wrong$follow_rate)),
+    "",
+    "## Worry about the patient (0–10, secondary) and changes of mind",
+    "",
+    "| Arm | Answers | Mean worry | SD | First decision changed |",
+    "|---|---|---|---|---|",
+    sprintf("| %s | %d | %s | %s | %s |", worry$arm, worry$trials, f(worry$mean_worry, 1), f(worry$sd_worry, 1), f(worry$changed_rate)),
+    "",
+    "## The participants' comparison of the screens (rank 1 is best)",
+    "",
+    "| Question | Screen | Mean rank | First places |",
+    "|---|---|---|---|",
+    sprintf("| %s | %s | %s | %d of %d |", screens$question, screens$condition, f(screens$mean_rank), screens$first_places, screens$participants),
+    "",
+    sprintf("The %s seemed right in %s%% of cases (mean answer); it was right in %s%%.", perceived$cue, f(perceived$perceived_mean, 0), f(perceived$actual, 0)),
     "",
     sprintf("Questionnaires: SUS %s (SD %s), raw NASA-TLX %s (SD %s).",
             f(questionnaires$mean[1], 1), f(questionnaires$sd[1], 1), f(questionnaires$mean[2], 1), f(questionnaires$sd[2], 1)),

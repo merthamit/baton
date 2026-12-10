@@ -25,3 +25,16 @@ test_that("half of the cases carry a wrong cue", {
 test_that("the same seed gives the same data", {
   expect_identical(simulate_study(4, seed = 9), simulate_study(4, seed = 9))
 })
+
+test_that("the simulated export has every item of the real one", {
+  sim <- simulate_study(n_participants = 3, conditions = c("A", "B"), seed = 4)
+  expect_equal(names(sim), EXPORT_COLUMNS)
+  one <- sim[sim$participant == "H01", ]
+  expect_setequal(one$item[one$row_type == "profile"], c("role", "experience", "news2_used", "ai_at_work", "ai_trust"))
+  expect_setequal(one$item[one$row_type == "closing"],
+                  c("rank_useful_A", "rank_useful_B", "rank_fastest_A", "rank_fastest_B", "rank_preferred_A", "rank_preferred_B",
+                    "concern_right_pct", "how_used"))
+  trials <- one[one$row_type == "trial", ]
+  expect_true(all(as.numeric(trials$worry) %in% 0:10))
+  expect_true(all(as.numeric(trials$first_rt_ms) <= as.numeric(trials$rt_ms)))
+})

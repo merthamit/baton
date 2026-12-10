@@ -29,7 +29,10 @@ public class StudyApiTests(WebApplicationFactory<Program> factory) : IClassFixtu
     }
 
     private static Task<HttpResponseMessage> Answer(HttpClient client, string id, int trial, string decision = "CallDoctor") =>
-        client.PostAsJsonAsync($"/api/study/sessions/{id}/answers", new { trialIndex = trial, decision, confidence = 4, rtMs = 1800 });
+        client.PostAsJsonAsync($"/api/study/sessions/{id}/answers", new { trialIndex = trial, decision, worry = 7, confidence = 4, rtMs = 1800, firstDecision = decision, firstRtMs = 1800 });
+
+    private static Task<HttpResponseMessage> Profile(HttpClient client, string id) =>
+        client.PostAsJsonAsync($"/api/study/sessions/{id}/profile", new { role = "Nurse", experience = "Over10", news2Used = true, aiAtWork = false, aiTrust = 5 });
 
     [Fact]
     public async Task The_study_says_what_it_offers_and_lists_sessions()
@@ -74,7 +77,20 @@ public class StudyApiTests(WebApplicationFactory<Program> factory) : IClassFixtu
         Assert.Contains("Kalça", raw, StringComparison.Ordinal); // Turkish story
         Assert.Equal(10, doc.RootElement.GetProperty("sus").GetArrayLength());
         Assert.Equal(6, doc.RootElement.GetProperty("tlx").GetArrayLength());
-        Assert.Equal("P1", doc.RootElement.GetProperty("practice").GetProperty("id").GetString());
+    }
+
+    [Theory]
+    [InlineData(new[] { "A", "B" }, 2)]
+    [InlineData(new[] { "A", "B", "C" }, 3)]
+    public async Task There_is_one_practice_case_for_every_kind_of_screen(string[] conditions, int count)
+    {
+        var client = Client();
+        var view = await Json(await client.GetAsync($"/api/study/sessions/{await Start(client, "H01", conditions)}"));
+
+        var cues = view.GetProperty("practice").EnumerateArray()
+            .Select(c => (Concern: c.GetProperty("concern").ValueKind != JsonValueKind.Null, Ai: c.GetProperty("aiAlert").ValueKind != JsonValueKind.Null)).ToList();
+
+        Assert.Equal(new[] { (false, false), (true, false), (false, true) }.Take(count), cues);
     }
 
     [Theory]
@@ -86,7 +102,7 @@ public class StudyApiTests(WebApplicationFactory<Program> factory) : IClassFixtu
         var id = await Start(client);
         var view = await Json(await client.GetAsync($"/api/study/sessions/{id}?lang={lang}"));
 
-        var cases = view.GetProperty("trials").EnumerateArray().Select(t => t.GetProperty("case")).Append(view.GetProperty("practice")).ToList();
+        var cases = view.GetProperty("trials").EnumerateArray().Select(t => t.GetProperty("case")).Concat(view.GetProperty("practice").EnumerateArray()).ToList();
         Assert.All(cases, c =>
         {
             var details = c.GetProperty("patient").GetProperty("details").EnumerateArray().ToList();
@@ -131,6 +147,8 @@ public class StudyApiTests(WebApplicationFactory<Program> factory) : IClassFixtu
         var id = await Start(client, "H01", ["A", "B"]);
 
         Assert.Equal(HttpStatusCode.NoContent, (await client.PostAsJsonAsync($"/api/study/sessions/{id}/consent", new { agreed = true })).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await Profile(client, id)).StatusCode);
+        Assert.True((await Json(await client.GetAsync($"/api/study/sessions/{id}"))).GetProperty("profiled").GetBoolean());
         for (var i = 0; i < 3; i++)
         {
             Assert.Equal(HttpStatusCode.NoContent, (await Answer(client, id, i)).StatusCode);
@@ -142,12 +160,22 @@ public class StudyApiTests(WebApplicationFactory<Program> factory) : IClassFixtu
             tlx = new { mental = 50, physical = 5, temporal = 40, performance = 25, effort = 45, frustration = 15 },
         });
         Assert.Equal(HttpStatusCode.NoContent, done.StatusCode);
+        Assert.True((await Json(await client.GetAsync($"/api/study/sessions/{id}"))).GetProperty("questionnairesDone").GetBoolean());
+        var closing = await client.PostAsJsonAsync($"/api/study/sessions/{id}/closing", new
+        {
+            useful = new[] { "Concern", "News2" },
+            fastest = new[] { "News2", "Concern" },
+            preferred = new[] { "Concern", "News2" },
+            concernRight = 60,
+            howUsed = "Son olarak okudum",
+        });
+        Assert.Equal(HttpStatusCode.NoContent, closing.StatusCode);
 
         var csv = await client.GetAsync("/api/study/export.csv");
         Assert.Equal("text/csv", csv.Content.Headers.ContentType!.MediaType);
         Assert.Contains("attachment", csv.Content.Headers.ContentDisposition!.DispositionType, StringComparison.Ordinal);
         var lines = (await csv.Content.ReadAsStringAsync()).Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
-        Assert.Equal(1 + 3 + 11 + 7, lines.Length); // header, 3 cases, 10 SUS + score, 6 TLX + raw
+        Assert.Equal(1 + 5 + 3 + 11 + 7 + 8, lines.Length); // header, profile, 3 cases, 10 SUS + score, 6 TLX + raw, 3 × 2 ranks + percent + how used
         Assert.All(lines.Skip(1), l => Assert.Contains(",H01,AB,completed,", l, StringComparison.Ordinal));
         Assert.Equal("Completed", (await Json(await client.GetAsync($"/api/study/sessions/{id}"))).GetProperty("status").GetString());
     }
@@ -167,6 +195,8 @@ public class StudyApiTests(WebApplicationFactory<Program> factory) : IClassFixtu
         Assert.Equal("urn:baton:study:not-consented", (await Json(early)).GetProperty("type").GetString());
 
         await client.PostAsJsonAsync($"/api/study/sessions/{id}/consent", new { agreed = true });
+        Assert.Equal(HttpStatusCode.Conflict, (await Answer(client, id, 0)).StatusCode); // the five questions come first
+        await Profile(client, id);
         await Answer(client, id, 0);
         var again = await Answer(client, id, 0, "ContinueRoutine");
         Assert.Equal(HttpStatusCode.Conflict, again.StatusCode);

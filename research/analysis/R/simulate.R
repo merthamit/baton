@@ -3,8 +3,8 @@
 DECISIONS <- c("CallDoctor", "IncreaseMonitoring", "ContinueRoutine")
 EXPORT_COLUMNS <- c("study_id", "study_version", "app_version", "participant", "condition_set", "status", "row_type",
                     "trial_index", "case_id", "condition", "cue", "cue_level", "cue_correct", "cue_suggests",
-                    "news2_total", "decision", "expert_decision", "is_correct", "followed_cue", "confidence", "rt_ms",
-                    "answered_at_utc", "item", "value")
+                    "news2_total", "decision", "expert_decision", "is_correct", "followed_cue", "worry", "confidence", "rt_ms",
+                    "first_decision", "first_rt_ms", "answered_at_utc", "item", "value")
 
 # Effects are on the logit scale except accuracy_a (a probability) and the odds ratios.
 simulate_study <- function(n_participants, conditions = c("A", "B", "C"), cases = 12, accuracy_a = 0.65,
@@ -45,6 +45,34 @@ simulate_study <- function(n_participants, conditions = c("A", "B", "C"), cases 
     }
     rows[[length(rows) + 1]] <- list(participant = code, row_type = "sus", item = "sus_score", value = round(min(100, max(0, stats::rnorm(1, 72, 12))) / 2.5) * 2.5)
     rows[[length(rows) + 1]] <- list(participant = code, row_type = "tlx", item = "tlx_raw", value = round(min(100, max(0, stats::rnorm(1, 45, 15))), 2))
+  }
+
+  # Drawn after everything above, so a seed still gives the same decisions as before these items existed.
+  for (r in which(vapply(rows, function(x) x$row_type == "trial", TRUE))) {
+    trial <- rows[[r]]
+    level <- c(CallDoctor = 8, IncreaseMonitoring = 5, ContinueRoutine = 2)[[trial$decision]]
+    changed <- stats::runif(1) < 0.1
+    rows[[r]]$worry <- min(10, max(0, round(level + stats::rnorm(1, 0, 1.5))))
+    rows[[r]]$first_decision <- if (changed) sample(setdiff(DECISIONS, trial$decision), 1) else trial$decision
+    rows[[r]]$first_rt_ms <- if (changed) round(trial$rt_ms * stats::runif(1, 0.3, 0.9)) else trial$rt_ms
+  }
+  for (i in seq_len(n_participants)) {
+    item <- function(type, name, value) list(participant = sprintf("H%02d", i), row_type = type, item = name, value = value)
+    rows <- c(rows, list(
+      item("profile", "role", sample(c("Nurse", "Student"), 1, prob = c(0.8, 0.2))),
+      item("profile", "experience", sample(c("Under1", "From1To2", "From3To5", "From6To10", "Over10"), 1)),
+      item("profile", "news2_used", stats::rbinom(1, 1, 0.5)),
+      item("profile", "ai_at_work", stats::rbinom(1, 1, 0.3)),
+      item("profile", "ai_trust", sample(1:7, 1))
+    ))
+    for (question in c("useful", "fastest", "preferred")) {
+      rank <- sample(k)
+      rows <- c(rows, lapply(seq_len(k), function(j) item("closing", sprintf("rank_%s_%s", question, conditions[j]), rank[j])))
+    }
+    for (name in c(B = "concern_right_pct", C = "ai_right_pct")[intersect(conditions, c("B", "C"))]) {
+      rows <- c(rows, list(item("closing", name, 5 * sample(6:16, 1))))
+    }
+    rows <- c(rows, list(item("closing", "how_used", "Synthetic remark, \"not real\"")))
   }
 
   out <- do.call(rbind, lapply(rows, function(r) {
