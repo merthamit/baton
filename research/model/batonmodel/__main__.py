@@ -6,6 +6,7 @@ import argparse
 import sys
 from pathlib import Path
 
+from .advisory import ALERT_AT, QUIET_BELOW
 from .data import OUTCOMES, MissingTable
 from .pipeline import run
 from .synthetic import write_synthetic
@@ -22,6 +23,8 @@ def main(argv: list[str] | None = None) -> int:
     run_cmd.add_argument("--boots", default=200, type=int, help="Bootstrap samples for the AUROC interval.")
     run_cmd.add_argument("--seed", default=42, type=int)
     run_cmd.add_argument("--with-acuity", action="store_true", help="Also use the triage nurse's ESI acuity.")
+    run_cmd.add_argument("--quiet-below", default=QUIET_BELOW, type=float, help="WP4: below this risk the model is confidently low.")
+    run_cmd.add_argument("--alert-at", default=ALERT_AT, type=float, help="WP4: at or above this risk the model alerts.")
 
     synth = commands.add_parser("synth", help="Write a synthetic dataset in the same layout.")
     synth.add_argument("--out", default=Path("data/synthetic"), type=Path)
@@ -36,7 +39,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         if args.command == "run":
-            out = run(args.data, args.out, args.outcome, args.boots, args.seed, args.with_acuity)
+            out = run(args.data, args.out, args.outcome, args.boots, args.seed, args.with_acuity, args.quiet_below, args.alert_at)
         elif args.command == "synth":
             out = write_synthetic(args.out, args.stays, args.seed)
         else:

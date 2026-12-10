@@ -29,7 +29,7 @@ python -m batonmodel run --data /path/to/mimic --outcome critical --out results/
 | `hospital_death` | Death during the hospital admission | admissions |
 | `admission` | Admitted from the ED | ED tables only |
 
-`--with-acuity` adds the triage nurse's ESI acuity (a judgement, not a measurement). `--boots` sets the bootstrap
+`--quiet-below` and `--alert-at` set the WP4 thresholds (defaults 0.03 and 0.20, see below). `--with-acuity` adds the triage nurse's ESI acuity (a judgement, not a measurement). `--boots` sets the bootstrap
 samples for the AUROC interval, `--seed` the split.
 
 ## What it does
@@ -59,10 +59,27 @@ samples for the AUROC interval, `--seed` the split.
 | `subgroups.csv` | AUROC of each score by age band, sex and race group |
 | `news2_range.csv` | Observed rate by NEWS2 band (0, 1–4, 5–6, 7+), for the minimum and the maximum |
 | `coefficients.csv` | Logistic regression coefficients per standard deviation |
+| `advisory.csv` | WP4: stays and events in the alert, uncertain and quiet bands of each model |
 | `cohort.csv` | Cohort size, event rate, missing shares, settings |
 
 No file holds a patient-level row. A cell built on fewer than 10 people reads `<10`, and the rates or AUROCs built on
 it are left empty.
+
+## WP4: when should the AI stay silent?
+
+A simple rule decides what an AI does on screen, from the model's risk and the nurse's concern grade (Baton WP1).
+It never changes NEWS2. The same rule lives in `Baton.Core.Advisory.AiAdvisory` (C#) and `batonmodel.advisory`.
+
+| Model \ nurse concern | none | 0 not worried now | 1 mild | 2 clear / 3 serious |
+|---|---|---|---|---|
+| Confident high (risk ≥ alert-at) | Alert | Look again | Alert | Alert |
+| Uncertain | Silent | Silent | Silent | The nurse's concern leads |
+| Confident low (risk < quiet-below) | Silent | Silent | Silent | Look again |
+| No model output | Silent | Silent | Silent | Silent |
+
+MIMIC has no nurse concern, so the data can only show the model side: `advisory.csv` counts how many stays and how
+many of the events fall in each band. Events in the confident-low band are the ones a silent AI would miss on its
+own; choose the thresholds with that number in view.
 
 ## Tests
 

@@ -3,7 +3,7 @@ import pandas as pd
 from batonmodel.pipeline import run
 from batonmodel.synthetic import write_synthetic
 
-FILES = ["summary.md", "metrics.csv", "calibration.csv", "subgroups.csv", "news2_range.csv", "coefficients.csv", "cohort.csv"]
+FILES = ["summary.md", "metrics.csv", "calibration.csv", "subgroups.csv", "news2_range.csv", "coefficients.csv", "cohort.csv", "advisory.csv"]
 
 
 def test_one_call_writes_every_table_and_no_patient_level_data(tmp_path):

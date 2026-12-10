@@ -8,6 +8,7 @@ import numpy as np
 import pandas as pd
 
 from . import __version__
+from .advisory import ALERT_AT, QUIET_BELOW, band_table
 from .data import load_cohort
 from .evaluate import SMALL_CELL, calibration, calibration_table, discrimination, suppress
 from .models import coefficients, features, gradient_boosting, logistic_regression, patient_split
@@ -19,7 +20,16 @@ def _band(score: pd.Series) -> pd.Series:
     return pd.cut(score, bins=[-1, 0, 4, 6, 100], labels=["0", "1-4", "5-6", "7+"]).astype(str)
 
 
-def run(data: Path | str, out: Path | str, outcome: str = "critical", boots: int = 200, seed: int = 42, with_acuity: bool = False) -> Path:
+def run(
+    data: Path | str,
+    out: Path | str,
+    outcome: str = "critical",
+    boots: int = 200,
+    seed: int = 42,
+    with_acuity: bool = False,
+    quiet_below: float = QUIET_BELOW,
+    alert_at: float = ALERT_AT,
+) -> Path:
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     cohort = load_cohort(data, outcome)
@@ -38,16 +48,19 @@ def run(data: Path | str, out: Path | str, outcome: str = "critical", boots: int
     }
     y_test = y[test]
 
-    rows, calib = [], []
+    rows, calib, advisory = [], [], []
     for name, (score, is_probability) in scores.items():
         row = {"model": name, "n": len(y_test), "events": int(y_test.sum()), **discrimination(y_test, score, boots, seed)}
         row.update(calibration(y_test, score) if is_probability else {"observed_minus_expected": np.nan, "calibration_slope": np.nan, "brier": np.nan})
         rows.append(row)
         if is_probability:
             calib.append(calibration_table(y_test, score, name))
+            advisory.append(band_table(y_test, score, name, quiet_below, alert_at))
     metrics = suppress(pd.DataFrame(rows), ["n", "events"], ["auroc", "auroc_low", "auroc_high", "auprc"])
     metrics.to_csv(out / "metrics.csv", index=False)
     suppress(pd.concat(calib), ["n", "events"], ["mean_predicted", "observed_rate"]).to_csv(out / "calibration.csv", index=False)
+
+    suppress(pd.concat(advisory), ["n", "events"], ["observed_rate", "share_of_stays", "share_of_events"]).to_csv(out / "advisory.csv", index=False)
 
     test_frame = cohort.loc[test].reset_index(drop=True)
     sub = []
@@ -84,6 +97,8 @@ def run(data: Path | str, out: Path | str, outcome: str = "critical", boots: int
         "any_news2_parameter_missing_share": round(float((cohort["news2_missing"] > 0).mean()), 4),
         **{f"missing_share_{c}": round(float(cohort[c].isna().mean()), 4) for c in ["temperature_c", "heartrate", "resprate", "o2sat", "sbp", "pain"]},
         "with_acuity": with_acuity,
+        "advisory_quiet_below": quiet_below,
+        "advisory_alert_at": alert_at,
         "seed": seed,
         "bootstrap_samples": boots,
         "package_version": __version__,
@@ -108,6 +123,8 @@ def run(data: Path | str, out: Path | str, outcome: str = "critical", boots: int
         "NEWS2 is a range: triage has no AVPU or oxygen field, so the minimum assumes alert on air and the maximum new "
         "confusion on oxygen; a missing parameter adds 0–3. NEWS2 is a score, not a probability, so it has no Brier or "
         "calibration values.",
+        f"advisory.csv: the WP4 bands at quiet below {quiet_below:g} and alert at {alert_at:g} — how many stays and "
+        "events fall where the model would alert, step back, or stay quiet.",
         f"Every count below {SMALL_CELL} is shown as <{SMALL_CELL} and the values built on it are left out. "
         "No file here holds patient-level data.",
     ]
