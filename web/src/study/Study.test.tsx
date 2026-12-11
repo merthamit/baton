@@ -94,6 +94,15 @@ describe('case screen', () => {
     expect(within(cue).queryByText(/wrong/)).not.toBeInTheDocument();
   });
 
+  it('lets the cue glow only until the decision is pressed', async () => {
+    renderIn(<CaseScreen view={withAi} heading="Case 1 of 12" onSubmit={async () => null} />);
+    expect(document.querySelector('[data-deciding] .cue')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('radio', { name: 'Call the doctor' }));
+
+    expect(document.querySelector('[data-deciding]')).not.toBeInTheDocument();
+  });
+
   it('fills the worry scale up to the chosen step, and only that scale', async () => {
     renderIn(<CaseScreen view={plain} heading="Case 1 of 12" onSubmit={async () => null} />);
 

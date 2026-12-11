@@ -23,10 +23,10 @@ interface CaseScreenProps {
   onSubmit: (answer: CaseAnswer) => Promise<string | null>;
 }
 
-/** The cue's strength as filled dots out of three: the concern 0–3, the AI alert Low/Medium/High as 1–3. Same look for both. */
-function Dots({ filled }: { filled: number }) {
+/** The cue's strength as filled blocks out of three: the concern 0–3, the AI alert Low/Medium/High as 1–3. Same look for both. */
+function Strength({ filled }: { filled: number }) {
   return (
-    <span className="cue-dots" aria-hidden="true">
+    <span className="cue-strength" aria-hidden="true">
       {[1, 2, 3].map((n) => (
         <span key={n} data-on={n <= filled || undefined} />
       ))}
@@ -137,15 +137,15 @@ export function CaseScreen({ view, glossary = noTerms, heading, note, nextLabel,
           </p>
         </section>
 
-        <div className="case-side">
+        <div className="case-side" data-deciding={decision === null || undefined}>
           {view.concern && (
             <section className="case-cell cue" aria-label={t.studyConcernTitle}>
               <h3>{t.studyConcernTitle}</h3>
               <p className="cue-level">
-                <Dots filled={view.concern.level} />
+                <Strength filled={view.concern.level} />
                 <strong>{t.studyConcernLevel(view.concern.level)}</strong>
               </p>
-              <p>{view.concern.reason}</p>
+              <p className="cue-text">{view.concern.reason}</p>
               <p className="muted">{t.studyConcernBy(view.concern.time, view.concern.by)}</p>
             </section>
           )}
@@ -154,10 +154,10 @@ export function CaseScreen({ view, glossary = noTerms, heading, note, nextLabel,
             <section className="case-cell cue" aria-label={t.studyAiTitle}>
               <h3>{t.studyAiTitle}</h3>
               <p className="cue-level">
-                <Dots filled={{ Low: 1, Medium: 2, High: 3 }[view.aiAlert.level]} />
+                <Strength filled={{ Low: 1, Medium: 2, High: 3 }[view.aiAlert.level]} />
                 <strong>{t.studyAiLevel(view.aiAlert.level)}</strong>
               </p>
-              <p>{view.aiAlert.message}</p>
+              <p className="cue-text">{view.aiAlert.message}</p>
             </section>
           )}
 
