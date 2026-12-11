@@ -50,13 +50,16 @@ high (≥44 px for the main actions on touch).
 
 - Violet is the only accent: buttons, selection, progress. It is not a NEWS2 colour, so nothing on a case competes with
   the risk tiers. The concern and the AI alert share one plain cell; neither may look stronger than the other.
-  It is tinted, with the level in large type over three blocks.
+  It is a tinted cell with one quiet violet for the level, its three blocks and the lights on its edge; the colour
+  does not change with the level.
 - Pages outside the cases join a dark plate with a large heading to a light content panel. The plate carries a syringe
   drawn in dashed lines.
 - The answer part of a case is the one dark, heavy surface on it: a large question, full-width decisions, a worry scale
   that fills up, three lines that light as each question is answered. It is the same for every kind of screen.
 - Motion plays once when a page, a chart or the report comes into view, and not at all with reduced motion. On a case
-  only the cue moves until the decision is pressed: its filled blocks glow and two lights follow its edge; its decision time is measured. A short "recorded" moment sits between two
-  cases, outside both times, and the syringe empties by one step.
+  only the cue moves before a press: its filled blocks glow and two lights run round its edge. A short "recorded" moment
+  sits between two cases, outside the measured decision time, and the syringe empties by one step.
+- "Leave" and "Delete the test" stay in the header during a test, quieter than the decision. Time spent on the leave page
+  or the delete question is not decision time. The way home is offered only after leaving, as home shows other codes.
 - Report: one colour per kind of screen in the line charts (checked for colour blindness in both themes), one colour for
   bars, every value also in text or a table.

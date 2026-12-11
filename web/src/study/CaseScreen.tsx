@@ -19,6 +19,8 @@ interface CaseScreenProps {
   nextLabel?: string;
   /** Shown beside the heading: how far along the cases are. */
   progress?: ReactNode;
+  /** The nurse stepped out (the leave page or its question is open): that time is not decision time. */
+  away?: boolean;
   /** Saves the answer; resolves to an error message, or null when saved. */
   onSubmit: (answer: CaseAnswer) => Promise<string | null>;
 }
@@ -38,8 +40,13 @@ function Strength({ filled }: { filled: number }) {
 function EdgeLight() {
   return (
     <svg className="edge-light" aria-hidden="true" focusable="false">
-      {['edge', 'tail', 'body', 'head'].map((part) => (
-        <rect key={part} className={part} pathLength={100} />
+      <rect className="edge" />
+      {['first', 'second'].map((light) => (
+        <g key={light} className={light}>
+          {['tail', 'body', 'head'].map((part) => (
+            <rect key={part} className={part} pathLength={100} />
+          ))}
+        </g>
       ))}
     </svg>
   );
@@ -50,7 +57,7 @@ function EdgeLight() {
  * decision, how worried (0–10) and how sure. Decision time runs from the first paint to the last decision press, in whole
  * milliseconds; the first decision pressed and its time are kept too.
  */
-export function CaseScreen({ view, glossary = noTerms, heading, note, nextLabel, progress, onSubmit }: CaseScreenProps) {
+export function CaseScreen({ view, glossary = noTerms, heading, note, nextLabel, progress, away = false, onSubmit }: CaseScreenProps) {
   const { t } = useT();
   const ids = { decision: useId(), confidence: useId() };
   const [decision, setDecision] = useState<StudyDecision | null>(null);
@@ -61,6 +68,17 @@ export function CaseScreen({ view, glossary = noTerms, heading, note, nextLabel,
   const shownAt = useRef<number | null>(null);
   const first = useRef<{ decision: StudyDecision; at: number } | null>(null);
   const decidedAt = useRef<number | null>(null);
+  const awayMs = useRef(0);
+
+  useEffect(() => {
+    if (!away) {
+      return;
+    }
+    const left = performance.now();
+    return () => {
+      awayMs.current += performance.now() - left;
+    };
+  }, [away]);
 
   useEffect(() => {
     shownAt.current = performance.now();
@@ -79,7 +97,7 @@ export function CaseScreen({ view, glossary = noTerms, heading, note, nextLabel,
 
   const choose = (d: StudyDecision) => {
     setDecision(d);
-    const now = performance.now();
+    const now = performance.now() - awayMs.current;
     first.current ??= { decision: d, at: now };
     decidedAt.current = now;
   };
@@ -148,7 +166,7 @@ export function CaseScreen({ view, glossary = noTerms, heading, note, nextLabel,
           </p>
         </section>
 
-        <div className="case-side" data-deciding={decision === null || undefined}>
+        <div className="case-side">
           {view.concern && (
             <section className="case-cell cue" aria-label={t.studyConcernTitle}>
               <EdgeLight />

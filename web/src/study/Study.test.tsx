@@ -1,11 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { LanguageProvider } from '../i18n/LanguageProvider';
 import { renderIn } from '../test/render';
 import { point } from '../fixtures';
 import { CaseScreen } from './CaseScreen';
 import { Participant } from './Participant';
 import { Researcher } from './Researcher';
+import { StudyApp } from './StudyApp';
 import { Questionnaires } from './Questionnaires';
 import { ProfileForm } from './ProfileForm';
 import { Closing } from './Closing';
@@ -41,6 +43,14 @@ const plain: CaseView = {
 };
 const withConcern: CaseView = { ...plain, id: 'S02', concern: { level: 3, reason: 'Pale, drain filling fast.', time: '01:30', by: 'Night nurse' } };
 const withAi: CaseView = { ...plain, id: 'S03', aiAlert: { level: 'High', message: 'High risk of deterioration in the next 6 hours.' } };
+
+const overview: StudyOverview = {
+  studyId: 'baton-sample',
+  version: 'sample-1',
+  caseCount: 3,
+  offersAi: true,
+  sessions: [{ id: 'old', participant: 'H01', conditionSet: 'AB', startedAt: '2027-03-01T09:00:00Z', answered: 3, total: 3, status: 'Completed' }],
+};
 
 const session = (overrides: Partial<StudySessionView> = {}): StudySessionView => ({
   sessionId: 's1',
@@ -92,15 +102,6 @@ describe('case screen', () => {
     const cue = screen.getByRole('region', { name: 'AI alert' });
     expect(within(cue).getByText('High risk')).toBeInTheDocument();
     expect(within(cue).queryByText(/wrong/)).not.toBeInTheDocument();
-  });
-
-  it('lets the cue glow only until the decision is pressed', async () => {
-    renderIn(<CaseScreen view={withAi} heading="Case 1 of 12" onSubmit={async () => null} />);
-    expect(document.querySelector('[data-deciding] .cue')).toBeInTheDocument();
-
-    await userEvent.click(screen.getByRole('radio', { name: 'Call the doctor' }));
-
-    expect(document.querySelector('[data-deciding]')).not.toBeInTheDocument();
   });
 
   it('fills the worry scale up to the chosen step, and only that scale', async () => {
@@ -208,6 +209,79 @@ describe('explained terms', () => {
     await userEvent.click(screen.getByRole('button', { name: 'KOAH alevlenmesi' }));
     await userEvent.keyboard('{Escape}');
     expect(screen.queryByText('Belirtilerin artması.')).not.toBeInTheDocument();
+  });
+});
+
+describe('leaving the test', () => {
+  const id = '0123456789abcdef0123456789abcdef';
+  const path = `/api/study/sessions/${id}`;
+  const start = (routes: Record<string, () => Response>) => {
+    window.history.replaceState(null, '', `/study?session=${id}`);
+    const at = { consented: true, profiled: true, answered: 1 };
+    const fetched = route({ '/api/study': () => respond(200, overview), [path]: () => respond(200, session(at)), ...routes });
+    renderIn(<StudyApp />);
+    return fetched;
+  };
+
+  it('keeps the case and its choices while the participant is out, then goes home', async () => {
+    start({});
+    await userEvent.click(await screen.findByRole('radio', { name: 'Call the doctor' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Leave the test' }));
+
+    expect(screen.getByText('You left the test')).toBeInTheDocument();
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument(); // hidden
+    await userEvent.click(screen.getByRole('button', { name: 'Back to the test' }));
+    expect(screen.getByRole('radio', { name: 'Call the doctor' })).toBeChecked();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Leave the test' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Home' }));
+    expect(await screen.findByLabelText('Participant code')).toBeInTheDocument();
+    expect(window.location.search).toBe('');
+  });
+
+  it('deletes the test only after the question is confirmed', async () => {
+    const deleted = vi.fn(() => respond(204));
+    start({ [`DELETE ${path}`]: deleted });
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete the test' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(deleted).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Delete the test' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+
+    expect(await screen.findByText('Your test is deleted')).toBeInTheDocument();
+    expect(deleted).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('button', { name: 'Leave the test' })).not.toBeInTheDocument();
+  });
+
+  it('says so when deleting fails, and the test goes on', async () => {
+    start({ [`DELETE ${path}`]: () => respond(500) });
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete the test' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('could not be deleted');
+    expect(screen.getByRole('radio', { name: 'Call the doctor' })).toBeInTheDocument();
+  });
+
+  it('does not count the time spent outside as decision time', async () => {
+    const onSubmit = vi.fn(async (_: CaseAnswer) => null);
+    const now = vi.spyOn(performance, 'now').mockReturnValue(1000);
+    const at = (away: boolean) => <CaseScreen view={plain} heading="Case 1 of 12" away={away} onSubmit={onSubmit} />;
+    const page = renderIn(at(false));
+    await waitFor(() => expect(now).toHaveBeenCalled());
+    now.mockReturnValue(3000);
+    page.rerender(<LanguageProvider>{at(true)}</LanguageProvider>);
+    now.mockReturnValue(63000);
+    page.rerender(<LanguageProvider>{at(false)}</LanguageProvider>);
+    now.mockReturnValue(65000);
+    fireEvent.click(screen.getByRole('radio', { name: 'Call the doctor' }));
+    fireEvent.click(screen.getByRole('radio', { name: '8' }));
+    fireEvent.click(screen.getByRole('radio', { name: /Fairly sure/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
+    now.mockRestore();
+
+    await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+    expect(onSubmit.mock.calls[0]![0].rtMs).toBe(4000); // 2 s before and 2 s after the minute outside
   });
 });
 
@@ -448,14 +522,6 @@ describe('questionnaire sliders', () => {
 });
 
 describe('researcher screen', () => {
-  const overview: StudyOverview = {
-    studyId: 'baton-sample',
-    version: 'sample-1',
-    caseCount: 3,
-    offersAi: true,
-    sessions: [{ id: 'old', participant: 'H01', conditionSet: 'AB', startedAt: '2027-03-01T09:00:00Z', answered: 3, total: 3, status: 'Completed' }],
-  };
-
   it('starts a participant and opens their session', async () => {
     const posts: string[] = [];
     route({

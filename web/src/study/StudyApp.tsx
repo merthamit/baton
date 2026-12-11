@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react';
+import { ApiError } from '../api/client';
 import { LanguageToggle, useT } from '../i18n/LanguageProvider';
+import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { ThemeToggle } from '../ui/ThemeToggle';
 import { Participant } from './Participant';
 import { Researcher } from './Researcher';
+import { deleteStudySession } from './studyClient';
 import '../board/board.css';
 import '../board/layout.css';
 import '../patient/patient.css';
@@ -19,13 +22,23 @@ export function readSession(search: string): string | undefined {
 /**
  * Study mode (WP2) at /study: its own page with no board, modes or live feed. Without ?session= it is the researcher's
  * screen; with it, the participant's flow. The researcher opens a session in the same tab and hands the device over.
+ * The participant can leave at any time (what is saved stays, and they can come back) or delete everything. The way home
+ * is one step further on, because home shows the other participants' codes and results.
  */
 export function StudyApp() {
   const { t } = useT();
   const [session, setSession] = useState(() => readSession(window.location.search));
 
+  const [leaving, setLeaving] = useState<'out' | 'asking' | 'deleted' | null>(null);
+  const [over, setOver] = useState(false);
+  const [deleteFailed, setDeleteFailed] = useState(false);
+
   useEffect(() => {
-    const back = () => setSession(readSession(window.location.search));
+    const back = () => {
+      setSession(readSession(window.location.search));
+      setLeaving(null);
+      setDeleteFailed(false);
+    };
     window.addEventListener('popstate', back);
     return () => window.removeEventListener('popstate', back);
   }, []);
@@ -35,10 +48,33 @@ export function StudyApp() {
     document.title = session ? 'Baton' : `Baton · ${t.studyResearcherTitle}`;
   }, [session, t]);
 
-  const open = (id: string) => {
-    window.history.pushState(null, '', `${window.location.pathname}?session=${id}`);
+  const go = (id?: string) => {
+    window.history.pushState(null, '', id ? `${window.location.pathname}?session=${id}` : window.location.pathname);
     setSession(id);
+    setLeaving(null);
+    setDeleteFailed(false);
+    setOver(false);
   };
+
+  const remove = async (id: string) => {
+    setDeleteFailed(false);
+    try {
+      await deleteStudySession(id);
+    } catch (e) {
+      if (!(e instanceof ApiError && e.status === 404)) {
+        setDeleteFailed(true);
+        setLeaving(null);
+        return;
+      }
+    }
+    setLeaving('deleted');
+  };
+
+  const home = (
+    <button type="button" className="btn" onClick={() => go()}>
+      {t.studyHome}
+    </button>
+  );
 
   return (
     <div className="wrap study">
@@ -53,12 +89,62 @@ export function StudyApp() {
           </svg>
           <h1>{session ? t.appName : t.studyResearcherTitle}</h1>
         </div>
+        {session && !over && (leaving === null || leaving === 'asking') && (
+          <div className="leave-actions">
+            <button type="button" className="btn" onClick={() => setLeaving('out')}>
+              {t.studyLeave}
+            </button>
+            <button type="button" className="btn danger-outline" onClick={() => setLeaving('asking')}>
+              {t.studyDeleteMine}
+            </button>
+          </div>
+        )}
         <div className="appbar-tools">
           <LanguageToggle />
           <ThemeToggle />
         </div>
       </header>
-      <main className="study-main">{session ? <Participant sessionId={session} /> : <Researcher onOpen={open} />}</main>
+      <main className="study-main">
+        {deleteFailed && (
+          <p className="study-error" role="alert">
+            {t.studyDeleteFailed}
+          </p>
+        )}
+        {leaving === 'out' && (
+          <div className="study-end study-left">
+            <p>
+              <strong>{t.studyLeft}</strong>
+            </p>
+            <p>{t.studyLeftNote}</p>
+            <div className="study-actions">
+              {home}
+              <button type="button" className="btn primary" onClick={() => setLeaving(null)}>
+                {t.studyReturn}
+              </button>
+            </div>
+          </div>
+        )}
+        {leaving === 'deleted' && (
+          <div className="study-end study-left">
+            <p>
+              <strong>{t.studyDeleted}</strong>
+            </p>
+            <p>{t.studyDeletedNote}</p>
+            <div className="study-actions">{home}</div>
+          </div>
+        )}
+        {!session && <Researcher onOpen={go} />}
+        {/* Kept while the leave page is open, so coming back finds the same case with its choices and its time. */}
+        {session && leaving !== 'deleted' && (
+          <div hidden={leaving === 'out'}>
+            <Participant key={session} sessionId={session} away={leaving !== null} onOver={setOver} />
+            {over && <div className="study-actions study-home">{home}</div>}
+          </div>
+        )}
+      </main>
+      {session && leaving === 'asking' && (
+        <ConfirmDialog title={t.studyDeleteMineTitle} tone="danger" onConfirm={() => void remove(session)} onCancel={() => setLeaving(null)} />
+      )}
     </div>
   );
 }

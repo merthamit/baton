@@ -28,7 +28,7 @@ const recordedMs = 1300;
  * sent) → every case in order → SUS and NASA-TLX → comparing the screens → thank you.
  * After a reload it continues at the next unanswered case; an answer, once saved, cannot be changed.
  */
-export function Participant({ sessionId }: { sessionId: string }) {
+export function Participant({ sessionId, away, onOver }: { sessionId: string; away?: boolean; onOver?: (over: boolean) => void }) {
   const { t, lang } = useT();
   const [view, setView] = useState<StudySessionView | null>(null);
   const [problem, setProblem] = useState<'gone' | 'error' | null>(null);
@@ -50,6 +50,10 @@ export function Participant({ sessionId }: { sessionId: string }) {
   useEffect(() => {
     void load();
   }, [load]);
+
+  // Over: finished, declined or deleted. Then there is nothing left to leave or delete here.
+  const over = problem === 'gone' || (view !== null && view.status !== 'InProgress');
+  useEffect(() => onOver?.(over), [over, onOver]);
 
   // The page starts at the top for every new step, so the patient line is read first.
   const step = view ? [view.status, view.consented, view.profiled, instructed, practiced, view.answered, recorded, rested, view.questionnairesDone].join('-') : '';
@@ -161,6 +165,7 @@ export function Participant({ sessionId }: { sessionId: string }) {
       <CaseScreen
         key={`practice-${practiced}`}
         view={practice}
+        away={away}
         glossary={view.glossary}
         heading={t.studyPracticeTitle(practiced + 1, view.practice.length)}
         note={t.studyPracticeNote}
@@ -218,6 +223,7 @@ export function Participant({ sessionId }: { sessionId: string }) {
       <CaseScreen
         key={trial.index}
         view={trial.case}
+        away={away}
         glossary={view.glossary}
         heading={t.studyProgress(trial.index + 1, view.total)}
         progress={<CaseSquares done={view.answered} total={view.total} breakAfter={view.breakAfter} />}
