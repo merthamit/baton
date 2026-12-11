@@ -1,0 +1,433 @@
+# Every test of the analysis plan, one function each. A function returns one row per comparison; run_tests() adds the label,
+# the Holm correction and, when something cannot be computed, the reason. One failing test never stops the others.
+
+MIN_PEOPLE <- 6         # below it no test is run: the models have too little to fit
+LONG_ANSWER_MS <- 5 * 60 * 1000
+TEST_COLUMNS <- c("test", "label", "part", "contrast", "effect", "estimate", "ci_low", "ci_high", "statistic", "p_raw",
+                  "p_holm", "people", "answers", "sd", "status", "reason", "detail")
+
+# ---- helpers ----------------------------------------------------------------------------------------------------------
+
+# Stops one test with a code the report can translate.
+cannot <- function(reason, detail = "") {
+  stop(structure(class = c("cannot_compute", "error", "condition"), list(message = detail, call = NULL, reason = reason)))
+}
+
+need_people <- function(people) {
+  if (people < MIN_PEOPLE) cannot("few_people", sprintf("%d of %d", people, MIN_PEOPLE))
+}
+
+rows_of <- function(contrast, estimate = NA, ci_low = NA, ci_high = NA, p_raw = NA, effect = "", statistic = "", part = "",
+                    family = part, sd = NA, people = NA, answers = NA, detail = "") {
+  data.frame(part = part, contrast = contrast, effect = effect, estimate = estimate, ci_low = ci_low, ci_high = ci_high,
+             statistic = statistic, p_raw = p_raw, family = family, sd = sd, people = people, answers = answers,
+             status = "ok", reason = "", detail = detail, stringsAsFactors = FALSE)
+}
+
+count <- function(rows, data) {
+  rows$people <- length(unique(data$participant))
+  rows$answers <- nrow(data)
+  rows
+}
+
+cued_arms <- function(data) setdiff(levels(droplevels(data$arm)), "A")
+
+# A contrast of estimated marginal means per pair ("B-correct|A" is B-correct against A), on the model's link scale, then
+# through `transform`. A spread this large on a log scale means a group with no variation: no estimate exists.
+pairs_of <- function(fit, factor, pairs, data, effect, transform = exp, ...) {
+  means <- emmeans::emmeans(fit, stats::reformulate(factor), data = data, ...)
+  present <- as.character(as.data.frame(means)[[factor]])
+  weights <- lapply(strsplit(pairs, "|", fixed = TRUE), function(p) (present == p[1]) - (present == p[2]))
+  names(weights) <- pairs
+  found <- as.data.frame(summary(emmeans::contrast(means, weights), infer = TRUE, adjust = "none"))
+  low <- found[[intersect(c("asymp.LCL", "lower.CL"), names(found))]]
+  high <- found[[intersect(c("asymp.UCL", "upper.CL"), names(found))]]
+  ratio <- intersect(c("z.ratio", "t.ratio"), names(found))
+  bad <- !is.finite(found$SE) | found$SE > 5
+  out <- rows_of(pairs, transform(found$estimate), transform(low), transform(high), found$p.value, effect,
+                 ifelse(is.finite(found$df), sprintf("t(%.1f) = %.2f", found$df, found[[ratio]]), sprintf("z = %.2f", found[[ratio]])))
+  out[bad, c("estimate", "ci_low", "ci_high", "p_raw")] <- NA
+  out$statistic[bad] <- ""
+  out$status[bad] <- "failed"
+  out$reason[bad] <- "no_variation"
+  out
+}
+
+with_note <- function(rows, notes) {
+  rows$detail <- ifelse(nzchar(rows$detail), rows$detail, notes)
+  rows
+}
+
+needs_both <- function(outcome) {
+  if (length(unique(outcome)) < 2) cannot("no_variation", "every answer is the same")
+}
+
+logistic <- function(formula, data) {
+  fit_with_notes(lme4::glmer(formula, data = data, family = stats::binomial, control = lme4::glmerControl(optimizer = "bobyqa")))
+}
+
+# Wilcoxon signed rank test of paired differences against 0, with the pseudo-median and its interval.
+signed_rank <- function(difference) {
+  difference <- difference[!is.na(difference)]
+  need_people(length(difference))
+  if (all(difference == 0)) cannot("no_variation", "every difference is 0")
+  test <- suppressWarnings(stats::wilcox.test(difference, exact = FALSE))
+  range <- tryCatch(suppressWarnings(stats::wilcox.test(difference, exact = FALSE, conf.int = TRUE)), error = function(e) NULL)
+  list(p = test$p.value, statistic = sprintf("V = %.1f", test$statistic),
+       estimate = if (is.null(range)) stats::median(difference) else unname(range$estimate),
+       low = if (is.null(range)) NA else range$conf.int[1], high = if (is.null(range)) NA else range$conf.int[2],
+       people = length(difference))
+}
+
+signed_rank_row <- function(difference, contrast, part = "", family = part, effect = "points") {
+  tryCatch({
+    r <- signed_rank(difference)
+    rows_of(contrast, r$estimate, r$low, r$high, r$p, effect, r$statistic, part, family, people = r$people)
+  }, cannot_compute = function(e) failed_row(e, contrast, part, family))
+}
+
+failed_row <- function(e, contrast = "", part = "", family = part) {
+  row <- rows_of(contrast, part = part, family = family, detail = e$message)
+  row$status <- "failed"
+  row$reason <- if (is.null(e$reason)) "not_fitted" else e$reason
+  row
+}
+
+# ---- primary ---------------------------------------------------------------------------------------------------------
+
+test_decision <- function(data) {
+  d <- droplevels(data$trials)
+  needs_both(d$is_correct)
+  if (!"A" %in% d$arm || length(cued_arms(d)) == 0) cannot("no_comparison")
+  full <- logistic(is_correct ~ arm + (1 | participant) + (1 | case_id), d)
+  null <- logistic(is_correct ~ 1 + (1 | participant) + (1 | case_id), d)
+  overall <- as.data.frame(stats::anova(null$fit, full$fit))
+  arms <- pairs_of(full$fit, "arm", paste0(cued_arms(d), "|A"), d, "odds_ratio")
+
+  # Spread between people and cases, and Nakagawa's R2 for a logistic model (residual variance pi^2 / 3).
+  spread <- vapply(lme4::VarCorr(full$fit), function(v) v[1], 0)
+  fixed <- stats::var(as.vector(stats::model.matrix(full$fit) %*% lme4::fixef(full$fit)))
+  total <- fixed + sum(spread) + pi^2 / 3
+  size <- rows_of(c("sd_people", "sd_cases", "r2_marginal", "r2_conditional"),
+                  c(sqrt(spread[["participant"]]), sqrt(spread[["case_id"]]), fixed / total, (fixed + sum(spread)) / total),
+                  effect = c("sd", "sd", "r2", "r2"), part = "model")
+  with_note(count(rbind(
+    rows_of("overall", p_raw = overall[2, "Pr(>Chisq)"], effect = "overall", part = "overall",
+            statistic = sprintf("chi2(%d) = %.2f", as.integer(overall[2, "Df"]), overall[2, "Chisq"])),
+    arms, size), d), full$notes)
+}
+
+# ---- secondary -------------------------------------------------------------------------------------------------------
+
+# arm * expert_decision, written as one factor of the combinations that exist: the same model, with no empty cell in it.
+test_worry <- function(data) {
+  d <- droplevels(data$trials[!is.na(data$trials$worry), ])
+  needs_both(d$worry)
+  d$share <- d$worry / 10
+  d$cell <- factor(paste(d$arm, d$expert_decision, sep = "_"))
+  pairs <- unlist(lapply(DECISIONS, function(e) {
+    arms <- cued_arms(d)
+    cells <- paste(c("A", arms), e, sep = "_")
+    if (!cells[1] %in% levels(d$cell)) return(NULL)
+    found <- cells[-1][cells[-1] %in% levels(d$cell)]
+    if (length(found)) paste(found, cells[1], sep = "|")
+  }))
+  if (length(pairs) == 0) cannot("no_comparison")
+  fit <- fit_with_notes(glmmTMB::glmmTMB(share ~ cell + (1 | participant) + (1 | case_id), data = d, family = glmmTMB::ordbeta()),
+                        singular = function(f) FALSE)
+  if (fit$fit$fit$convergence != 0 || !isTRUE(fit$fit$sdr$pdHess)) cannot("not_fitted", paste("no stable solution;", fit$notes))
+  rows <- pairs_of(fit$fit, "cell", pairs, d, "odds_ratio")
+  rows$part <- sub("^.*_", "", pairs)  # the expert's decision: worry should rise when it is CallDoctor
+  rows$contrast <- gsub("_[A-Za-z]+", "", pairs)
+  with_note(count(rows, d), fit$notes)
+}
+
+test_time <- function(data) {
+  d <- droplevels(data$trials)
+  if (length(cued_arms(d)) == 0 || !"A" %in% d$arm) cannot("no_comparison")
+  one <- function(part, time) {
+    d$log_time <- log(pmax(time, 1))
+    tryCatch({
+      fit <- fit_with_notes(lmerTest::lmer(log_time ~ arm + (1 | participant) + (1 | case_id), data = d))
+      f <- as.data.frame(stats::anova(fit$fit, ddf = "Satterthwaite"))
+      rows <- rbind(
+        rows_of("overall", p_raw = f[1, "Pr(>F)"], effect = "overall", family = paste0(part, "-overall"),
+                statistic = sprintf("F(%d, %.1f) = %.2f", as.integer(f[1, "NumDF"]), f[1, "DenDF"], f[1, "F value"])),
+        pairs_of(fit$fit, "arm", paste0(cued_arms(d), "|A"), d, "time_ratio", lmer.df = "satterthwaite", lmerTest.limit = 1e5))
+      rows$part <- part
+      rows$family[-1] <- part
+      with_note(count(rows, d), fit$notes)
+    }, error = function(e) failed_row(e, part = part))
+  }
+  rbind(one("first", d$first_rt_ms), one("last", d$rt_ms))
+}
+
+test_cues <- function(data) {
+  d <- droplevels(data$trials)
+  pairs <- c("B-correct|C-correct", "B-wrong|C-wrong")
+  pairs <- pairs[vapply(strsplit(pairs, "|", fixed = TRUE), function(p) all(p %in% levels(d$arm)), TRUE)]
+  if (length(pairs) == 0) cannot("no_ai")
+  needs_both(d$is_correct)
+  fit <- logistic(is_correct ~ arm + (1 | participant) + (1 | case_id), d)
+  with_note(count(pairs_of(fit$fit, "arm", pairs, d, "odds_ratio"), d), fit$notes)
+}
+
+# Three screens: Friedman, then paired Wilcoxon. Two screens: the exact sign test of which came first.
+test_ranking <- function(data) {
+  do.call(rbind, lapply(c("useful", "fastest", "preferred"), function(question) {
+    columns <- sprintf("rank_%s_%s", question, c("A", "B", "C"))
+    columns <- columns[columns %in% names(data$closing)]
+    ranks <- sapply(columns, function(column) as.numeric(data$closing[[column]]))
+    ranks <- matrix(ranks, ncol = length(columns), dimnames = list(NULL, sub("^.*_", "", columns)))
+    ranks <- ranks[stats::complete.cases(ranks), , drop = FALSE]
+    tryCatch({
+      need_people(nrow(ranks))
+      if (ncol(ranks) < 2) cannot("no_comparison")
+      if (ncol(ranks) == 2) {
+        first <- sum(ranks[, 2] < ranks[, 1])
+        test <- stats::binom.test(first, nrow(ranks))
+        return(rows_of(paste(colnames(ranks)[2:1], collapse = "|"), first / nrow(ranks), test$conf.int[1], test$conf.int[2],
+                       test$p.value, "share_first", sprintf("%d / %d", first, nrow(ranks)), question, people = nrow(ranks)))
+      }
+      overall <- stats::friedman.test(ranks)
+      pairs <- list(c("B", "A"), c("C", "A"), c("B", "C"))
+      rbind(
+        rows_of("overall", unname(overall$statistic) / (nrow(ranks) * (ncol(ranks) - 1)), p_raw = overall$p.value, effect = "kendall_w",
+                statistic = sprintf("chi2(%d) = %.2f", as.integer(overall$parameter), overall$statistic), part = question,
+                family = paste0(question, "-overall"), people = nrow(ranks)),
+        do.call(rbind, lapply(pairs, function(p) signed_rank_row(ranks[, p[1]] - ranks[, p[2]], paste(p, collapse = "|"), question, effect = "ranks"))))
+    }, error = function(e) failed_row(e, part = question))
+  }))
+}
+
+# Each participant's guess against how often the cues they saw were right, in percentage points.
+test_perceived <- function(data) {
+  do.call(rbind, lapply(intersect(c("concern", "ai"), unique(data$trials$cue)), function(cue) {
+    said <- data$closing[[paste0(cue, "_right_pct")]]
+    if (is.null(said)) return(failed_row(list(message = "", reason = "no_comparison"), cue, family = "cues"))
+    seen <- data$trials[data$trials$cue == cue, ]
+    actual <- 100 * tapply(seen$cue_correct, as.character(seen$participant), mean)
+    signed_rank_row(as.numeric(said) - actual[data$closing$participant], cue, family = "cues")
+  }))
+}
+
+# Cases where the cue was wrong: is the decision it pointed to chosen more often when the cue is shown than on screen A,
+# where nobody saw it? The rate of following alone would count decisions the nurse would have made anyway.
+test_following <- function(data) {
+  d <- data$trials
+  wrong <- function(cue) !is.na(d[[paste0(cue, "_correct")]]) & d[[paste0(cue, "_correct")]] == 0
+  compare <- function(rows, shown, against, suggests) {
+    contrast <- paste0(shown, "|", against)
+    tryCatch({
+      part <- droplevels(d[rows & d$condition %in% c(shown, against), ])
+      if (!all(c(shown, against) %in% part$condition)) cannot("no_comparison")
+      part$chose <- as.integer(part$decision == part[[suggests]])
+      needs_both(part$chose)
+      part$screen <- factor(part$condition, levels = c(against, shown))
+      fit <- logistic(chose ~ screen + (1 | participant) + (1 | case_id), part)
+      with_note(count(pairs_of(fit$fit, "screen", contrast, part, "odds_ratio"), part), fit$notes)
+    }, error = function(e) failed_row(e, contrast))
+  }
+  out <- list()
+  if ("concern" %in% d$cue) out$b <- compare(wrong("concern"), "B", "A", "concern_suggests")
+  if ("ai" %in% d$cue) out$c <- compare(wrong("ai"), "C", "A", "ai_suggests")
+  if (all(c("concern", "ai") %in% d$cue)) {
+    same <- wrong("concern") & wrong("ai") & d$concern_suggests == d$ai_suggests  # only where both point the same wrong way
+    out$bc <- compare(same %in% TRUE, "B", "C", "concern_suggests")
+  }
+  if (length(out) == 0) cannot("no_comparison")
+  rows <- do.call(rbind, out)
+  rows$family <- "cues"
+  rows
+}
+
+test_confidence <- function(data) {
+  d <- droplevels(data$trials)
+  if (length(unique(d$confidence)) < 3) cannot("no_variation", "fewer than three levels were used")
+  if (length(cued_arms(d)) == 0 || !"A" %in% d$arm) cannot("no_comparison")
+  d$level <- factor(d$confidence, ordered = TRUE)
+  fit <- fit_with_notes(ordinal::clmm(level ~ arm + (1 | participant) + (1 | case_id), data = d, Hess = TRUE), singular = function(f) FALSE)
+  with_note(count(pairs_of(fit$fit, "arm", paste0(cued_arms(d), "|A"), d, "odds_ratio"), d), fit$notes)
+}
+
+# ---- robustness: beside the primary result, never instead of it ---------------------------------------------------------
+
+# Each case's cue is always right or always wrong, so right and wrong cues sit on different cases. Here a screen is compared
+# with screen A on cases of the same kind only.
+test_case_type <- function(data) {
+  d <- data$trials
+  screens <- c(concern = "B", ai = "C")[intersect(c("concern", "ai"), unique(d$cue))]
+  if (length(screens) == 0) cannot("no_comparison")
+  rows <- do.call(rbind, lapply(names(screens), function(cue) {
+    screen <- screens[[cue]]
+    contrast <- paste0(screen, "|A")
+    tryCatch({
+      part <- droplevels(d[d$condition %in% c("A", screen) & !is.na(d[[paste0(cue, "_correct")]]), ])
+      needs_both(part$is_correct)
+      kind <- ifelse(part[[paste0(cue, "_correct")]] == 1, "right", "wrong")
+      part$cell <- factor(paste(part$condition, kind, sep = "_"))
+      kinds <- Filter(function(k) all(paste(c("A", screen), k, sep = "_") %in% levels(part$cell)), c("right", "wrong"))
+      if (length(kinds) == 0) cannot("no_comparison")
+      fit <- logistic(is_correct ~ cell + (1 | participant) + (1 | case_id), part)
+      out <- pairs_of(fit$fit, "cell", sprintf("%s_%s|A_%s", screen, kinds, kinds), part, "odds_ratio")
+      out$part <- kinds
+      out$contrast <- contrast
+      with_note(count(out, part), fit$notes)
+    }, error = function(e) failed_row(e, contrast))
+  }))
+  rows$family <- "cells"
+  rows
+}
+
+test_order <- function(data) {
+  d <- data$trials[order(data$trials$participant, data$trials$trial_index), ]
+  d$previous <- unlist(lapply(split(as.character(d$condition), d$participant, drop = TRUE), function(x) c("none", x[-length(x)])), use.names = FALSE)
+  d$previous <- factor(d$previous)
+  d$position <- (d$trial_index - mean(d$trial_index)) / 10
+  d <- droplevels(d)
+  needs_both(d$is_correct)
+  if (length(cued_arms(d)) == 0 || !"A" %in% d$arm) cannot("no_comparison")
+  fit <- logistic(is_correct ~ arm + position + previous + (1 | participant) + (1 | case_id), d)
+  with_note(count(pairs_of(fit$fit, "arm", paste0(cued_arms(d), "|A"), d, "odds_ratio"), d), fit$notes)
+}
+
+test_long <- function(data) {
+  d <- droplevels(data$trials[data$trials$rt_ms <= LONG_ANSWER_MS, ])
+  removed <- nrow(data$trials) - nrow(d)
+  if (removed == 0) cannot("none_removed")
+  needs_both(d$is_correct)
+  if (length(cued_arms(d)) == 0 || !"A" %in% d$arm) cannot("no_comparison")
+  fit <- logistic(is_correct ~ arm + (1 | participant) + (1 | case_id), d)
+  rows <- count(pairs_of(fit$fit, "arm", paste0(cued_arms(d), "|A"), d, "odds_ratio"), d)
+  with_note(rows, trimws(paste(sprintf("%d answers removed.", removed), fit$notes)))
+}
+
+test_people <- function(data) {
+  d <- droplevels(data$trials)
+  share <- 100 * tapply(d$is_correct, list(d$participant, d$condition), mean)
+  screens <- setdiff(colnames(share), "A")
+  if (length(screens) == 0 || !"A" %in% colnames(share)) cannot("no_comparison")
+  do.call(rbind, lapply(screens, function(s) signed_rank_row(share[, s] - share[, "A"], paste0(s, "|A"), family = "screens")))
+}
+
+# Simulated residuals of the primary model. Here a small p is a warning about the model, not a finding.
+test_residuals <- function(data) {
+  d <- droplevels(data$trials)
+  needs_both(d$is_correct)
+  fit <- logistic(is_correct ~ arm + (1 | participant) + (1 | case_id), d)
+  residuals <- DHARMa::simulateResiduals(fit$fit, n = 500, seed = 1)
+  uniform <- suppressWarnings(DHARMa::testUniformity(residuals, plot = FALSE))
+  spread <- DHARMa::testDispersion(residuals, plot = FALSE)
+  rows <- rows_of(c("uniformity", "dispersion"), c(NA, unname(spread$statistic)), p_raw = c(uniform$p.value, spread$p.value),
+                  effect = "check", statistic = c(sprintf("D = %.3f", uniform$statistic), ""), family = c("uniformity", "dispersion"))
+  with_note(count(rows, d), fit$notes)
+}
+
+# ---- exploratory -------------------------------------------------------------------------------------------------------
+
+# Does a trait of the person change what the cue does? The ratio of two odds ratios; 1 is no change.
+moderation <- function(data, value) {
+  d <- data$trials
+  d$trait <- value[match(d$participant, data$profile$participant)]
+  d <- droplevels(d[!is.na(d$trait), ])
+  if (nrow(d) == 0) cannot("no_comparison")
+  needs_both(d$is_correct)
+  if (length(cued_arms(d)) == 0 || !"A" %in% d$arm) cannot("no_comparison")
+  fit <- logistic(is_correct ~ arm * trait + (1 | participant) + (1 | case_id), d)
+  s <- summary(fit$fit)$coefficients
+  arms <- cued_arms(d)
+  rows <- do.call(rbind, lapply(arms, function(a) {
+    at <- match(sprintf("arm%s:trait", a), rownames(s))
+    if (is.na(at) || s[at, 2] > 5) return(failed_row(list(message = "", reason = "no_variation"), a))
+    rows_of(a, exp(s[at, 1]), exp(s[at, 1] - 1.96 * s[at, 2]), exp(s[at, 1] + 1.96 * s[at, 2]), s[at, 4], "ratio_of_odds_ratios",
+            sprintf("z = %.2f", s[at, 3]))
+  }))
+  with_note(count(rows, d), fit$notes)
+}
+
+test_experience <- function(data) {
+  experience <- data$profile$experience
+  if (is.null(experience)) cannot("no_comparison")
+  long <- ifelse(nzchar(experience), as.numeric(experience == "Over10"), NA)
+  if (min(sum(long == 1, na.rm = TRUE), sum(long == 0, na.rm = TRUE)) < 3) cannot("one_group", "fewer than 3 people in a group")
+  moderation(data, long)
+}
+
+test_trust <- function(data) {
+  trust <- suppressWarnings(as.numeric(data$profile$ai_trust))
+  if (length(trust) == 0 || length(unique(trust[!is.na(trust)])) < 3) cannot("one_group", "fewer than 3 different answers")
+  moderation(data, trust - mean(trust, na.rm = TRUE))
+}
+
+# ---- described, not tested --------------------------------------------------------------------------------------------
+
+describe_forms <- function(data) {
+  do.call(rbind, lapply(c(sus = "sus_score", tlx = "tlx_raw"), function(item) {
+    values <- data$questionnaires[[item]]
+    values <- values[!is.na(values)]
+    if (length(values) == 0) return(failed_row(list(message = "", reason = "few_people"), item))
+    half <- if (length(values) > 1) stats::qt(0.975, length(values) - 1) * stats::sd(values) / sqrt(length(values)) else NA
+    rows_of(item, mean(values), mean(values) - half, mean(values) + half, effect = "mean", sd = if (length(values) > 1) stats::sd(values) else NA,
+            people = length(values))
+  }))
+}
+
+describe_changes <- function(data) {
+  d <- droplevels(data$trials)
+  do.call(rbind, lapply(levels(d$arm), function(a) {
+    part <- d[d$arm == a, ]
+    rows_of(a, mean(part$changed), effect = "share", statistic = sprintf("%d / %d", sum(part$changed), nrow(part)),
+            people = length(unique(part$participant)), answers = nrow(part))
+  }))
+}
+
+# ---- the plan ----------------------------------------------------------------------------------------------------------
+
+TESTS <- list(
+  list(id = "decision", label = "primary", run = test_decision, packages = c("lme4", "emmeans")),
+  list(id = "worry", label = "secondary", run = test_worry, packages = c("glmmTMB", "emmeans")),
+  list(id = "time", label = "secondary", run = test_time, packages = c("lmerTest", "emmeans")),
+  list(id = "cues", label = "secondary", run = test_cues, packages = c("lme4", "emmeans")),
+  list(id = "following", label = "secondary", run = test_following, packages = c("lme4", "emmeans")),
+  list(id = "confidence", label = "secondary", run = test_confidence, packages = c("ordinal", "emmeans")),
+  list(id = "ranking", label = "secondary", run = test_ranking, packages = character(0)),
+  list(id = "perceived", label = "secondary", run = test_perceived, packages = character(0)),
+  list(id = "case_type", label = "robustness", run = test_case_type, packages = c("lme4", "emmeans")),
+  list(id = "order", label = "robustness", run = test_order, packages = c("lme4", "emmeans")),
+  list(id = "long", label = "robustness", run = test_long, packages = c("lme4", "emmeans")),
+  list(id = "people", label = "robustness", run = test_people, packages = character(0)),
+  list(id = "residuals", label = "robustness", run = test_residuals, packages = c("lme4", "DHARMa")),
+  list(id = "experience", label = "exploratory", run = test_experience, packages = "lme4"),
+  list(id = "trust", label = "exploratory", run = test_trust, packages = "lme4"),
+  list(id = "forms", label = "described", run = describe_forms, packages = character(0)),
+  list(id = "changes", label = "described", run = describe_changes, packages = character(0))
+)
+
+# Holm within each family. A comparison that could not be computed still counts, so a failure never makes the rest easier.
+holm <- function(p, family) {
+  out <- rep(NA_real_, length(p))
+  for (f in unique(family)) {
+    at <- which(family == f)
+    known <- at[!is.na(p[at])]
+    out[known] <- stats::p.adjust(p[known], "holm", n = length(at))
+  }
+  out
+}
+
+run_test <- function(spec, data, has_package = function(p) requireNamespace(p, quietly = TRUE)) {
+  rows <- tryCatch({
+    missing <- Filter(Negate(has_package), spec$packages)
+    if (length(missing)) cannot("no_package", paste(missing, collapse = ", "))
+    if (nrow(data$trials) == 0) cannot("few_people", sprintf("0 of %d", MIN_PEOPLE))
+    if (spec$label != "described") need_people(length(unique(data$trials$participant)))
+    spec$run(data)
+  }, error = function(e) failed_row(e))
+  rows$p_holm <- ifelse(rows$status == "ok", holm(rows$p_raw, rows$family), NA)
+  rows$test <- spec$id
+  rows$label <- spec$label
+  rows$detail <- gsub("[\r\n]+", " ", rows$detail)
+  rownames(rows) <- NULL
+  rows[, TEST_COLUMNS]
+}
+
+run_tests <- function(data, tests = TESTS, ...) do.call(rbind, lapply(tests, run_test, data = data, ...))

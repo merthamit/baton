@@ -69,7 +69,7 @@ builder.Services.AddSingleton(sp =>
 builder.Services.AddSingleton(sp =>
 {
     var options = sp.GetRequiredService<IOptions<BatonOptions>>().Value;
-    return new Baton.Api.Study.StudyAnalyst(options.Rscript, options.AnalysisPath, sp.GetRequiredService<TimeProvider>());
+    return new Baton.Api.Study.StudyAnalyst(options.Rscript, options.AnalysisPath, sp.GetRequiredService<TimeProvider>(), options.StudyMadeUp);
 });
 builder.Services.AddSingleton(sp => new Baton.Api.Handover.HandoverService(
     sp.GetRequiredService<WardService>(),
@@ -474,6 +474,9 @@ public sealed class BatonOptions
 
     /// <summary>Study mode: the folder for session files (one JSON-lines file per participant), relative to the content root.</summary>
     public string StudyDataPath { get; set; } = "study-data";
+
+    /// <summary>Study mode: the sessions in <see cref="StudyDataPath"/> are invented (a trial of the report). The report and the export say so.</summary>
+    public bool StudyMadeUp { get; set; }
 
     /// <summary>Study mode: the full path of Rscript. With <see cref="AnalysisPath"/> it turns on the report's analysis button.</summary>
     public string? Rscript { get; set; }

@@ -618,7 +618,7 @@ describe('researcher screen', () => {
   const emptyReport = {
     completed: 0, inProgress: 1, withdrawn: 0, plan: { participants: 48, power: [{ participants: 48, rightCue: 84, wrongCue: 91 }] }, screens: [],
     sus: null, tlx: null, concernSeemedRight: null, aiSeemedRight: null, nurses: 0, students: 0, usedNews2: 0, usedAi: 0, aiTrust: null,
-    people: [], stretches: [], canAnalyse: true, analysisNeeds: 6,
+    people: [], stretches: [], canAnalyse: true, madeUp: false,
   };
   const counted = { medianSeconds: 41.5, meanWorry: 5, meanConfidence: 3.5, mostUseful: 1, fastest: 0, preferred: 1 };
 
@@ -677,35 +677,71 @@ describe('researcher screen', () => {
     expect(rows.slice(1).map((r) => r.textContent)).toEqual(['H02newest6 / 88 / 8', 'H012 / 84 / 8']);
   });
 
-  it('runs the analysis on request and says what each interval means', async () => {
-    const effect = { pValue: 0.0002, timeRatio: 1.1, timeCiLow: 0.9, timeCiHigh: 1.3 };
+  const tested = {
+    test: 'decision', label: 'primary', part: '', contrast: 'B-correct|A', effect: 'odds_ratio', estimate: 2.5, ciLow: 1.2, ciHigh: 5,
+    statistic: 'z = 2.50', p: 0.012, pHolm: 0.024, people: 12, answers: 288, sd: null, computed: true, reason: '', detail: '',
+  };
+  const openAnalysis = async (tests: object[], report = {}) => {
     route({
       '/api/study': () => respond(200, overview),
-      '/api/study/report': () => respond(200, withPeople(6)),
-      '/api/study/analysis': () => respond(200, {
-        participants: 6, ranAt: '2026-12-02T09:00:00Z', notes: '',
-        effects: [
-          { ...effect, term: 'B-correct', oddsRatio: 2.5, ciLow: 1.2, ciHigh: 5 },
-          { ...effect, term: 'B-wrong', oddsRatio: 0.8, ciLow: 0.4, ciHigh: 1.6 },
-        ],
-      }),
+      '/api/study/report': () => respond(200, { ...withPeople(6), ...report }),
+      '/api/study/analysis': () => respond(200, { participants: 6, ranAt: '2026-12-02T09:00:00Z', tests }),
     });
     renderIn(<Researcher onOpen={() => {}} />);
     await userEvent.click(await screen.findByRole('button', { name: 'Report' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Run the analysis' }));
+  };
+  const rowsOf = async (question: string) =>
+    within((await screen.findByRole('heading', { name: question })).closest('article')!).getAllByRole('row').slice(1).map((r) => r.textContent);
 
-    expect((await screen.findByText('More correct decisions')).closest('li')).toHaveTextContent('when the cue was right');
+  it('runs every test on request and says what each comparison means', async () => {
+    await openAnalysis([
+      { ...tested, contrast: 'overall', part: 'overall', effect: 'overall', estimate: null, ciLow: null, ciHigh: null, p: 0.2, pHolm: 0.2, statistic: 'chi2(2) = 3.2' },
+      tested,
+      { ...tested, contrast: 'B-wrong|A', estimate: 0.5, ciLow: 0.26, ciHigh: 0.97, p: 0.04, pHolm: 0.08, statistic: '' },
+      { ...tested, test: 'ranking', label: 'secondary', part: 'useful', contrast: 'C|A', effect: 'ranks', estimate: -1, ciLow: -1.5, ciHigh: -0.00001, p: 0.0001, pHolm: 0.0003, statistic: '' },
+    ]);
+
+    expect(await rowsOf('Does a cue change correct decisions?')).toEqual([
+      'All screens together–chi2(2) = 3.20.2000.200Unclear. It does not mean there is no difference.',
+      'right concern ↔ NEWS2 onlyOR 2.50 (1.20 – 5.00)z = 2.500.0120.024Correct decisions were more frequent.',
+      'wrong concern ↔ NEWS2 onlyOR 0.50 (0.26 – 0.97)0.0400.080Unclear. It does not mean there is no difference.', // the corrected p decides
+    ]);
+    expect(await rowsOf('Which screen did people put first?')).toEqual(['AI alert ↔ NEWS2 onlyMost useful-1.0 ranks (-1.5 – 0.0)< 0.001< 0.001It was placed higher.']);
+    expect(screen.getByText('More correct decisions').closest('li')).toHaveTextContent('when the cue was right');
     expect(screen.getByText('No clear difference').closest('li')).toHaveTextContent('when the cue was wrong');
     expect(screen.getByText(/6 of the planned 48 people/)).toBeInTheDocument();
+    expect(screen.getByText(/plan is a draft/)).toBeInTheDocument();
   });
 
-  it('keeps the analysis off until enough people have finished', async () => {
-    route({ '/api/study': () => respond(200, overview), '/api/study/report': () => respond(200, withPeople(2)) });
+  it('says why a test was not computed and still shows the others', async () => {
+    const failed = { ...tested, contrast: '', effect: '', estimate: null, ciLow: null, ciHigh: null, p: null, pHolm: null, people: null, answers: null, computed: false };
+    await openAnalysis([
+      { ...failed, reason: 'few_people', detail: '2 of 6' },
+      { ...failed, test: 'worry', label: 'secondary', reason: 'no_package', detail: 'glmmTMB' },
+      { ...failed, test: 'cues', label: 'secondary', reason: 'no_ai' },
+      { ...tested, test: 'forms', label: 'described', contrast: 'sus_score', effect: 'mean', estimate: 72.5, ciLow: null, ciHigh: null, statistic: '', p: null, pHolm: null, people: 2, answers: null, sd: 3.5 },
+    ]);
+
+    expect(await screen.findByText('Not computed: at least 6 people must finish first.')).toBeInTheDocument();
+    expect(screen.getByText('Not computed: an R package is not installed. (glmmTMB)')).toBeInTheDocument();
+    expect(screen.getByText('Not needed: this study does not have both cues.')).toBeInTheDocument();
+    expect(await rowsOf('Ease of use (SUS) and workload (NASA-TLX)')).toEqual(['SUS (0–100, higher is better)72.5SD 3.5']);
+  });
+
+  it('marks invented sessions on the report and on the analysis', async () => {
+    await openAnalysis([tested], { madeUp: true });
+    await screen.findByRole('heading', { name: 'Does a cue change correct decisions?' });
+    expect(screen.getAllByText(/Made-up data/)).toHaveLength(2);
+  });
+
+  it('keeps the analysis off without R', async () => {
+    route({ '/api/study': () => respond(200, overview), '/api/study/report': () => respond(200, { ...withPeople(2), canAnalyse: false }) });
     renderIn(<Researcher onOpen={() => {}} />);
     await userEvent.click(await screen.findByRole('button', { name: 'Report' }));
 
     expect(await screen.findByRole('button', { name: 'Run the analysis' })).toBeDisabled();
-    expect(screen.getByText('At least 6 people must finish first. Now: 2.')).toBeInTheDocument();
+    expect(screen.getByText(/needs R installed/)).toBeInTheDocument();
   });
 
   it('says so when nobody has finished, and still shows the target', async () => {

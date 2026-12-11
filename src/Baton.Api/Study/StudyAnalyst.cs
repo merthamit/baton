@@ -5,13 +5,14 @@ using System.Globalization;
 namespace Baton.Api.Study;
 
 /// <summary>
-/// One line of the preregistered model: the odds of a correct decision with this cue against screen A (1 is no
-/// difference), its 95 % interval and p, and how many times longer the decision took (with its interval).
+/// One comparison of one test of the analysis plan, as research/analysis/R/tests.R wrote it. A comparison that could not
+/// be computed has <paramref name="Computed"/> false and says why; the others still stand. The words are the web app's.
 /// </summary>
-public sealed record StudyEffect(
-    string Term, double OddsRatio, double CiLow, double CiHigh, double PValue, double? TimeRatio, double? TimeCiLow, double? TimeCiHigh);
+public sealed record StudyTest(
+    string Test, string Label, string Part, string Contrast, string Effect, double? Estimate, double? CiLow, double? CiHigh,
+    string Statistic, double? P, double? PHolm, int? People, int? Answers, double? Sd, bool Computed, string Reason, string Detail);
 
-public sealed record StudyAnalysis(int Participants, DateTimeOffset RanAt, IReadOnlyList<StudyEffect> Effects, string Notes);
+public sealed record StudyAnalysis(int Participants, DateTimeOffset RanAt, IReadOnlyList<StudyTest> Tests);
 
 public sealed record StudyAnalysisResult(StudyAnalysis? Analysis, StudyRefusal? Refusal);
 
@@ -20,14 +21,19 @@ public sealed record StudyAnalysisResult(StudyAnalysis? Analysis, StudyRefusal? 
 /// the screen and the paper come from one piece of code. Off unless both paths are configured; nothing from the request
 /// reaches the command line.
 /// </summary>
-public sealed class StudyAnalyst(string? rscript, string? folder, TimeProvider time) : IDisposable
+public sealed class StudyAnalyst(string? rscript, string? folder, TimeProvider time, bool madeUp = false) : IDisposable
 {
-    /// <summary>One full rotation of three screens and two halves; below it the model has too little to fit.</summary>
-    public const int MinParticipants = 6;
+    /// <summary>The app_version of an export whose answers are invented; R then marks its own output too.</summary>
+    public const string MadeUpVersion = "made-up";
 
-    private static readonly TimeSpan Limit = TimeSpan.FromMinutes(2);
+    private static readonly TimeSpan Limit = TimeSpan.FromMinutes(5);
 
     private readonly SemaphoreSlim one = new(1, 1);
+
+    /// <summary>The sessions are invented (Baton:StudyMadeUp): every result is marked as such.</summary>
+    public bool MadeUp => madeUp;
+
+    public string ExportVersion => madeUp ? MadeUpVersion : StudyEndpoints.AppVersion;
 
     public bool Available => !string.IsNullOrWhiteSpace(rscript) && File.Exists(rscript) && File.Exists(Path.Combine(folder ?? string.Empty, "run.R"));
 
@@ -40,9 +46,9 @@ public sealed class StudyAnalyst(string? rscript, string? folder, TimeProvider t
         }
 
         var completed = sessions.Count(s => s.Status == StudyStatus.Completed);
-        if (completed < MinParticipants)
+        if (completed == 0) // with a few people R itself says, test by test, what it cannot compute
         {
-            return new(null, new("too-few", $"The analysis needs at least {MinParticipants} completed participants."));
+            return new(null, new("too-few", "Nobody has finished the study yet."));
         }
 
         await one.WaitAsync(cancel);
@@ -50,9 +56,9 @@ public sealed class StudyAnalyst(string? rscript, string? folder, TimeProvider t
         try
         {
             var data = Path.Combine(work, "export.csv");
-            await File.WriteAllTextAsync(data, StudyCsv.Write(study, sessions, StudyEndpoints.AppVersion), cancel);
+            await File.WriteAllTextAsync(data, StudyCsv.Write(study, sessions, ExportVersion), cancel);
             return await Execute(data, work, cancel)
-                ? new(new(completed, time.GetUtcNow(), Read(work, out var notes), notes), null)
+                ? new(new(completed, time.GetUtcNow(), Read(work)), null)
                 : new(null, new("analysis-failed", "R could not finish the analysis."));
         }
         finally
@@ -64,24 +70,14 @@ public sealed class StudyAnalyst(string? rscript, string? folder, TimeProvider t
 
     public void Dispose() => one.Dispose();
 
-    /// <summary>Joins models.csv (odds ratios) and rt.csv (time ratios); the intercept is screen A itself and is left out.</summary>
-    public static IReadOnlyList<StudyEffect> Read(string folder, out string notes)
-    {
-        var models = Rows(Path.Combine(folder, "models.csv"));
-        var times = Rows(Path.Combine(folder, "rt.csv")).ToDictionary(r => r["arm"]);
-        notes = models.Select(r => r["notes"]).FirstOrDefault(n => n.Length > 0) ?? string.Empty;
-        return models
-            .Where(r => r["term"] is not "A (intercept)")
-            .Select(r =>
-            {
-                var t = times.GetValueOrDefault(r["term"]);
-                return new StudyEffect(
-                    r["term"], Number(r["odds_ratio"]), Number(r["ci_low"]), Number(r["ci_high"]), Number(r["p_value"]),
-                    Maybe(t?["time_ratio"]), Maybe(t?["ci_low"]), Maybe(t?["ci_high"]));
-            })
-            .Where(e => double.IsFinite(e.OddsRatio) && double.IsFinite(e.CiLow) && double.IsFinite(e.CiHigh) && double.IsFinite(e.PValue))
+    /// <summary>tests.csv: every test of the plan in the plan's order.</summary>
+    public static IReadOnlyList<StudyTest> Read(string folder) =>
+        Rows(Path.Combine(folder, "tests.csv"))
+            .Select(r => new StudyTest(
+                r["test"], r["label"], Text(r["part"]), Text(r["contrast"]), Text(r["effect"]), Maybe(r["estimate"]), Maybe(r["ci_low"]), Maybe(r["ci_high"]),
+                Text(r["statistic"]), Maybe(r["p_raw"]), Maybe(r["p_holm"]), (int?)Maybe(r["people"]), (int?)Maybe(r["answers"]), Maybe(r["sd"]),
+                r["status"] == "ok", Text(r["reason"]), Text(r["detail"])))
             .ToList();
-    }
 
     private async Task<bool> Execute(string data, string output, CancellationToken cancel)
     {
@@ -113,7 +109,7 @@ public sealed class StudyAnalyst(string? rscript, string? folder, TimeProvider t
             var drained = Task.WhenAll(process.StandardOutput.ReadToEndAsync(limit.Token), process.StandardError.ReadToEndAsync(limit.Token));
             await process.WaitForExitAsync(limit.Token);
             await drained;
-            return process.ExitCode == 0 && File.Exists(Path.Combine(output, "models.csv"));
+            return process.ExitCode == 0 && File.Exists(Path.Combine(output, "tests.csv"));
         }
         catch (Win32Exception)
         {
@@ -173,6 +169,8 @@ public sealed class StudyAnalyst(string? rscript, string? folder, TimeProvider t
         fields.Add(field.ToString());
         return fields;
     }
+
+    private static string Text(string text) => text == "NA" ? string.Empty : text;
 
     private static double Number(string text) => double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var n) ? n : double.NaN;
 

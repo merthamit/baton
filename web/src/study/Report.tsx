@@ -126,6 +126,11 @@ export function Report() {
 
   return (
     <div className="study-report">
+      {report.madeUp && (
+        <p className="made-up" role="note">
+          {t.reportMadeUp}
+        </p>
+      )}
       <dl className="stat-row">
         <div>
           <dt>{t.reportCompleted}</dt>

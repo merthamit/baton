@@ -170,10 +170,13 @@ cue is wrong? It is a research prototype for an ethics application, not a valida
   A + B + C when every case has an AI alert), see the sessions so far, delete one (withdrawal), download the CSV.
 - **Report** (second tab): recomputed from the completed sessions each time it opens. Line charts of correct decisions as
   participants are added and as the cases go on, every participant's score by code, right and wrong cues apart, times,
-  questionnaires, and the planned sample with its power (optional `plan` in the case file). *Run the analysis* runs the R
-  model of [`research/analysis/`](research/analysis/README.md) on the same export and draws each odds ratio with its 95%
-  interval. It needs R on the server (`Baton:Rscript` and `Baton:AnalysisPath`, full paths) and at least six completed
-  participants, and it says so when the planned number is not reached: an interim look must not decide when to stop.
+  questionnaires, and the planned sample with its power (optional `plan` in the case file). *Run the analysis* runs every
+  test of the plan in [`research/analysis/`](research/analysis/README.md) on the same export. For each one it shows the
+  question, the test, the effect with its 95% interval, the raw and the Holm-corrected p and one sentence of meaning,
+  under main, secondary, robustness or exploratory. A test that cannot be computed says why. It needs R on the server
+  (`Baton:Rscript` and `Baton:AnalysisPath`, full paths), and it says so when the planned number is not reached: an
+  interim look must not decide when to stop. To try it with invented sessions, set `Baton:StudyMadeUp=true`; the report
+  and the export are then marked as made-up data.
 - **Participant flow** (`/study?session=…`): consent → five questions about the participant (role, experience as a range,
   NEWS2 and AI use, trust in AI alerts; never the ward or exact age) → instructions → one practice case per kind of
   screen (not recorded) → every case once → SUS and raw NASA-TLX → a comparison of the screens (ranks, how often each
@@ -212,8 +215,9 @@ credentialed data never enters this repository; the code is tested on a syntheti
 
 ## Study analysis
 
-[`research/analysis/`](research/analysis/README.md) turns the study mode's CSV export into the result tables with the
-preregistered mixed-effects logistic regression (R, `lme4`), and simulates the power of a study before anyone is
+[`research/analysis/`](research/analysis/README.md) turns the study mode's CSV export into the result tables: a
+mixed-effects logistic regression as the one main result, with secondary, robustness and exploratory tests beside it
+(R; `lme4`, `lmerTest`, `emmeans`, `glmmTMB`, `ordinal`, `DHARMa`). It also simulates the power of a study before anyone is
 asked to take part (`Rscript run.R power`).
 
 ## Tech stack

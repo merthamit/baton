@@ -6,16 +6,20 @@ EXPORT_COLUMNS <- c("study_id", "study_version", "app_version", "participant", "
                     "news2_total", "decision", "expert_decision", "is_correct", "followed_cue", "worry", "confidence", "rt_ms",
                     "first_decision", "first_rt_ms", "answered_at_utc", "item", "value")
 
-# Effects are on the logit scale except accuracy_a (a probability) and the odds ratios.
+# Effects are on the logit scale except accuracy_a (a probability), the odds ratios and time_ratio (a cued screen's time
+# against screen A). cue_sd lets the cue's effect differ from case to case; case_gap makes the cases with a right cue easier
+# (by this much, on the logit scale) than those with a wrong one, whatever the screen.
 simulate_study <- function(n_participants, conditions = c("A", "B", "C"), cases = 12, accuracy_a = 0.65,
                            or_correct_cue = 2, or_wrong_cue = 0.5, participant_sd = 0.5, case_sd = 0.8,
-                           follow_wrong = 0.6, seed = 1) {
+                           follow_wrong = 0.6, time_ratio = 1, cue_sd = 0, case_gap = 0, seed = 1) {
   set.seed(seed)
   case_ids <- sprintf("S%02d", seq_len(cases))
   expert <- sample(DECISIONS, cases, replace = TRUE)
   case_effect <- stats::rnorm(cases, 0, case_sd)
   cue_correct <- rep(c(1L, 0L), length.out = cases)[sample(cases)]
   wrong_suggestion <- vapply(expert, function(e) sample(setdiff(DECISIONS, e), 1), "")
+  case_effect <- case_effect + case_gap * (cue_correct - 0.5)
+  cue_effect <- if (cue_sd > 0) stats::rnorm(cases, 0, cue_sd) else rep(0, cases)
   k <- length(conditions)
 
   rows <- list()
@@ -29,7 +33,7 @@ simulate_study <- function(n_participants, conditions = c("A", "B", "C"), cases 
       condition <- conditions[((j + i) %% k) + 1]  # rotation: every case is seen in every condition across people
       cued <- condition != "A"
       effect <- if (!cued) 0 else if (cue_correct[j] == 1) log(or_correct_cue) else log(or_wrong_cue)
-      correct <- stats::runif(1) < stats::plogis(stats::qlogis(accuracy_a) + person + case_effect[j] + effect)
+      correct <- stats::runif(1) < stats::plogis(stats::qlogis(accuracy_a) + person + case_effect[j] + effect + cued * cue_effect[j])
       suggests <- if (!cued) "" else if (cue_correct[j] == 1) expert[j] else wrong_suggestion[j]
       decision <- if (correct) expert[j] else if (cued && cue_correct[j] == 0 && stats::runif(1) < follow_wrong) suggests else sample(setdiff(DECISIONS, expert[j]), 1)
       rows[[length(rows) + 1]] <- list(
@@ -40,7 +44,7 @@ simulate_study <- function(n_participants, conditions = c("A", "B", "C"), cases 
         decision = decision, expert_decision = expert[j], is_correct = as.integer(correct),
         followed_cue = if (cued) as.integer(decision == suggests) else "",
         confidence = min(5, max(1, round(3 + correct + stats::rnorm(1, 0, 0.8)))),
-        rt_ms = round(exp(log(40000) + speed + stats::rnorm(1, 0, 0.35)))
+        rt_ms = round(exp(log(40000 * if (cued) time_ratio else 1) + speed + stats::rnorm(1, 0, 0.35)))
       )
     }
     rows[[length(rows) + 1]] <- list(participant = code, row_type = "sus", item = "sus_score", value = round(min(100, max(0, stats::rnorm(1, 72, 12))) / 2.5) * 2.5)
@@ -75,11 +79,9 @@ simulate_study <- function(n_participants, conditions = c("A", "B", "C"), cases 
     rows <- c(rows, list(item("closing", "how_used", "Synthetic remark, \"not real\"")))
   }
 
-  out <- do.call(rbind, lapply(rows, function(r) {
-    full <- setNames(as.list(rep("", length(EXPORT_COLUMNS))), EXPORT_COLUMNS)
-    full[names(r)] <- lapply(r, as.character)
-    as.data.frame(full, stringsAsFactors = FALSE)
-  }))
+  out <- matrix("", length(rows), length(EXPORT_COLUMNS), dimnames = list(NULL, EXPORT_COLUMNS))
+  for (r in seq_along(rows)) out[r, names(rows[[r]])] <- vapply(rows[[r]], as.character, "")
+  out <- as.data.frame(out, stringsAsFactors = FALSE)
   out$study_id <- "synthetic"
   out$study_version <- "1"
   out$app_version <- "simulated"

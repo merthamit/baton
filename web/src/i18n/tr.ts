@@ -433,22 +433,15 @@ export const tr: Messages = {
   analysisRun: 'Analiz yap',
   analysisAgain: 'Yeniden analiz yap',
   analysisRunning: 'Hesaplanıyor…',
-  analysisNote: 'R’deki asıl modeli tamamlanan oturumlarla çalıştırır: her uyarı, yalnız NEWS2 ekranına göre doğru kararı artırıyor mu, azaltıyor mu?',
+  analysisNote: 'Tamamlanan oturumlarla analiz planındaki bütün testleri R’de çalıştırır. Yarım dakika kadar sürebilir.',
+  reportMadeUp: 'Sahte veri. Bu sayılar uydurma cevaplardan çıktı, bulgu değildir.',
   analysisOff: 'Analiz için bu bilgisayarda R’nin kurulu ve ayarlı olması gerekir.',
-  analysisTooFew: (needs: number, now: number) => `Analiz için en az ${needs} kişi bitirmeli. Şu an: ${now}.`,
   analysisFailed: 'Analiz tamamlanamadı. Yeniden deneyin.',
   analysisInterim: (now: number, target: number) => `Ara sonuç: hedef ${target} kişi, biten ${now} kişi. Kesin sonuç sayılmaz.`,
   analysisVerdict: (v: 'more' | 'fewer' | 'unclear') => ({ more: 'Doğru kararı artırdı', fewer: 'Doğru kararı azalttı', unclear: 'Fark belli değil' })[v],
   analysisReading:
     'Nokta tahmini, çizgi %95 güven aralığını gösterir. 1 fark yok demektir; çizgi 1’e değiyorsa fark rastlantı olabilir. Değerler doğru kararın olasılık oranıdır (odds ratio).',
-  analysisColOdds: 'Olasılık oranı',
-  analysisColRange: '%95 aralık',
-  analysisColTime: 'Süre (kat)',
   analysisRan: (people: number, when: string) => `${people} katılımcı, ${when}.`,
-  analysisFit: (notes: string) =>
-    notes.includes('singular')
-      ? 'Model notu: kişiler veya vakalar arası fark sıfır tahmin edildi (singular fit). Az kişiyle sık olur; kişi arttıkça düzelir.'
-      : `Model notu: ${notes}`,
   reportCorrectTitle: 'Doğru karar oranı',
   reportCorrectNote: 'Uzman cevabıyla aynı olan kararlar. Uyarının doğru ve yanlış olduğu vakalar ayrı sayılır.',
   reportCueRight: 'uyarı doğruyken',

@@ -13,10 +13,21 @@ wide_items <- function(raw, type) {
   out
 }
 
+# What each case's cue was, taken from the rows where it was shown, so that answers on screen A know it too.
+case_cues <- function(raw, cue) {
+  shown <- unique(raw[raw$row_type == "trial" & raw$cue == cue, c("case_id", "cue_correct", "cue_suggests")])
+  twice <- shown$case_id[duplicated(shown$case_id)]
+  if (length(twice)) stop("The export holds two versions of the same case: ", paste(unique(twice), collapse = ", "))
+  shown
+}
+
 read_study <- function(path, include_incomplete = FALSE) {
   raw <- utils::read.csv(path, colClasses = "character", fileEncoding = "UTF-8-BOM", na.strings = character(0))
+  raw <- raw[raw$status != "withdrawn", , drop = FALSE]  # withdrawn participants are never analysed
+  cues <- list(concern = case_cues(raw, "concern"), ai = case_cues(raw, "ai"))
+  made_up <- nrow(raw) > 0 && any(raw$study_id == "synthetic" | raw$app_version == "made-up")
   keep <- if (include_incomplete) c("completed", "in_progress") else "completed"
-  raw <- raw[raw$status %in% keep, , drop = FALSE]  # withdrawn participants are never analysed
+  raw <- raw[raw$status %in% keep, , drop = FALSE]
 
   trials <- raw[raw$row_type == "trial", , drop = FALSE]
   number <- function(x) suppressWarnings(as.numeric(ifelse(x == "", NA, x)))
@@ -36,9 +47,17 @@ read_study <- function(path, include_incomplete = FALSE) {
     rt_ms = number(trials$rt_ms),
     worry = number(trials$worry),
     first_rt_ms = number(trials$first_rt_ms),
+    decision = trials$decision,
+    expert_decision = trials$expert_decision,
     changed = trials$first_decision != trials$decision,
     stringsAsFactors = FALSE
   )
+
+  for (cue in names(cues)) {
+    at <- match(trials$case_id, cues[[cue]]$case_id)
+    trials[[paste0(cue, "_correct")]] <- as.integer(number(cues[[cue]]$cue_correct[at]))
+    trials[[paste0(cue, "_suggests")]] <- cues[[cue]]$cue_suggests[at]
+  }
 
   items <- raw[raw$item %in% c("sus_score", "tlx_raw"), c("participant", "item", "value"), drop = FALSE]
   questionnaires <- data.frame(participant = unique(items$participant), stringsAsFactors = FALSE)
@@ -47,5 +66,5 @@ read_study <- function(path, include_incomplete = FALSE) {
     questionnaires[[item]] <- as.numeric(part$value[match(questionnaires$participant, part$participant)])
   }
   list(trials = trials, questionnaires = questionnaires, profile = wide_items(raw, "profile"),
-       closing = wide_items(raw, "closing"))
+       closing = wide_items(raw, "closing"), made_up = made_up)
 }

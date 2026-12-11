@@ -53,11 +53,11 @@ public sealed record StudyReport(
     IReadOnlyList<StudyReportPerson> People,
     IReadOnlyList<StudyReportStretch> Stretches,
     bool CanAnalyse,
-    int AnalysisNeeds)
+    bool MadeUp)
 {
     private const int StretchCount = 6;
 
-    public static StudyReport Of(StudyDefinition study, IReadOnlyList<StudySession> sessions, bool canAnalyse = false)
+    public static StudyReport Of(StudyDefinition study, IReadOnlyList<StudySession> sessions, bool canAnalyse = false, bool madeUp = false)
     {
         ArgumentNullException.ThrowIfNull(study);
         ArgumentNullException.ThrowIfNull(sessions);
@@ -83,7 +83,7 @@ public sealed record StudyReport(
             done.Select(s => new StudyReportPerson(s.Code, s.FinishedAt!.Value, Tally(study, [s], _ => true))).ToList(),
             StretchesOf(study, done),
             canAnalyse,
-            StudyAnalyst.MinParticipants);
+            madeUp);
     }
 
     private static List<StudyReportStretch> StretchesOf(StudyDefinition study, List<StudySession> done)

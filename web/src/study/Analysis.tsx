@@ -1,138 +1,258 @@
 import { useState } from 'react';
-import { ApiError } from '../api/client';
+import { analysisTexts, type AnalysisText } from '../i18n/analysis';
 import { useT } from '../i18n/LanguageProvider';
-import { runAnalysis, screenOf, type StudyAnalysis, type StudyCondition, type StudyEffect, type StudyReport } from './studyClient';
+import { runAnalysis, screenOf, type StudyAnalysis, type StudyCondition, type StudyReport, type StudyTest, type StudyTestLabel } from './studyClient';
 
 const marks = [0.05, 0.1, 0.25, 0.5, 1, 2, 4, 10, 20];
+const groups: StudyTestLabel[] = ['primary', 'secondary', 'robustness', 'exploratory', 'described'];
+const notNeeded = ['no_ai', 'none_removed'];
+const limit = 0.05;
 
-/** Runs the preregistered R model on the completed sessions and shows each cue against the NEWS2 only screen. */
+type Estimated = StudyTest & { estimate: number; ciLow: number; ciHigh: number };
+const isEstimated = (r: StudyTest): r is Estimated => r.estimate !== null && r.ciLow !== null && r.ciHigh !== null;
+
+/** Which way a comparison went once its corrected p is below the limit; null is unclear, never "no difference". */
+function direction(r: StudyTest): 'up' | 'down' | null {
+  if (r.pHolm === null || r.pHolm >= limit || r.estimate === null) {
+    return null;
+  }
+  if (r.effect === 'ranks') {
+    return r.estimate < 0 ? 'up' : r.estimate > 0 ? 'down' : null; // rank 1 is first
+  }
+  const same = r.effect === 'points' ? 0 : r.effect === 'share_first' ? 0.5 : 1;
+  return r.estimate > same ? 'up' : r.estimate < same ? 'down' : null;
+}
+
+function meaning(r: StudyTest, text: AnalysisText) {
+  if (r.p === null) {
+    return '';
+  }
+  if (r.test === 'residuals') {
+    return r.p < limit ? text.modelDoubt : text.modelFine;
+  }
+  if (r.contrast === 'overall') {
+    return r.pHolm !== null && r.pHolm < limit ? text.overallFound : text.unclear;
+  }
+  const way = direction(r);
+  return way ? text.tests[r.test][way] : text.unclear;
+}
+
+/** Runs every test of the analysis plan on the completed sessions; the main result first, as a chart and in numbers. */
 export function Analysis({ report }: { report: StudyReport }) {
   const { t, lang } = useT();
+  const text = analysisTexts[lang];
   const [result, setResult] = useState<StudyAnalysis | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
 
   const locale = lang === 'tr' ? 'tr-TR' : 'en-GB';
-  const num = (n: number, digits = 2) => n.toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
-  const tooFew = t.analysisTooFew(report.analysisNeeds, report.completed);
-  const blocked = !report.canAnalyse ? t.analysisOff : report.completed < report.analysisNeeds ? tooFew : null;
+  const num = (n: number, digits = 2) =>
+    (Number(n.toFixed(digits)) || 0).toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits }); // never "-0.0"
 
   const run = async () => {
     setBusy(true);
-    setError(null);
+    setFailed(false);
     try {
       setResult(await runAnalysis());
-    } catch (e) {
+    } catch {
       setResult(null);
-      setError(e instanceof ApiError && e.type === 'too-few' ? tooFew : t.analysisFailed);
+      setFailed(true);
     } finally {
       setBusy(false);
     }
   };
 
-  const name = (e: StudyEffect) => {
-    const [condition, cue] = e.term.split('-');
+  const tests = result?.tests ?? [];
+  const main = tests.filter((r) => r.test === 'decision' && r.part === '').filter(isEstimated);
+  const name = (r: StudyTest) => {
+    const [condition, cue] = r.contrast.replace(/\|.*/, '').split('-');
     return { screen: t.studyScreenName(screenOf(condition as StudyCondition)), cue: cue === 'correct' ? t.reportCueRight : t.reportCueWrong };
   };
-  const verdict = (e: StudyEffect) => (e.ciLow > 1 ? 'more' : e.ciHigh < 1 ? 'fewer' : 'unclear');
+  const verdict = (r: StudyTest) => {
+    const way = direction(r);
+    return t.analysisVerdict(way === 'up' ? 'more' : way === 'down' ? 'fewer' : 'unclear');
+  };
 
   // A log axis: twice the odds and half the odds sit equally far from 1.
-  const effects = result?.effects ?? [];
-  const low = Math.max(0.05, Math.min(0.5, ...effects.map((e) => e.ciLow)));
-  const high = Math.min(20, Math.max(2, ...effects.map((e) => e.ciHigh)));
+  const low = Math.max(0.05, Math.min(0.5, ...main.map((e) => e.ciLow)));
+  const high = Math.min(20, Math.max(2, ...main.map((e) => e.ciHigh)));
   const place = (v: number) => (100 * (Math.log(Math.min(high, Math.max(low, v))) - Math.log(low))) / (Math.log(high) - Math.log(low));
 
   return (
     <section className="study-card analysis">
       <div className="study-sessions-head">
         <h2>{t.analysisTitle}</h2>
-        <button type="button" className="btn primary no-print" disabled={busy || blocked !== null} onClick={() => void run()}>
+        <button type="button" className="btn primary no-print" disabled={busy || !report.canAnalyse} onClick={() => void run()}>
           {busy ? t.analysisRunning : result ? t.analysisAgain : t.analysisRun}
         </button>
       </div>
       <p className="study-note">{t.analysisNote}</p>
-      {blocked && <p>{blocked}</p>}
+      {!report.canAnalyse && <p>{t.analysisOff}</p>}
       {busy && <span className="analysis-busy" aria-hidden="true" />}
-      {error && (
+      {failed && (
         <p className="study-error" role="alert">
-          {error}
+          {t.analysisFailed}
         </p>
       )}
 
       {result && !busy && (
-        <div className="analysis-result" role="status">
-          {report.plan && result.participants < report.plan.participants && (
-            <p className="analysis-interim">{t.analysisInterim(result.participants, report.plan.participants)}</p>
-          )}
-          <ul className="effects">
-            {effects.map((e) => (
-              <li key={e.term}>
-                <span className="bar-name">
-                  {name(e).screen}
-                  <small>{name(e).cue}</small>
-                </span>
-                <span className="effect-track" aria-hidden="true">
-                  <span className="effect-one" style={{ left: `${place(1)}%` }} />
-                  <span className="effect-range" style={{ left: `${place(e.ciLow)}%`, right: `${100 - place(e.ciHigh)}%` }} />
-                  <span className="effect-dot" style={{ left: `${place(e.oddsRatio)}%` }} />
-                </span>
-                <strong>{t.analysisVerdict(verdict(e))}</strong>
-              </li>
-            ))}
-            <li className="effect-axis" aria-hidden="true">
-              <span />
-              <span className="effect-track">
-                {marks
-                  .filter((m) => m >= low && m <= high)
-                  .map((m) => (
-                    <span key={m} style={{ left: `${place(m)}%` }}>
-                      {m.toLocaleString(locale)}
+        <div className="analysis-result">
+          <div className="analysis-interim" role="status">
+            {report.madeUp && (
+              <p>
+                <strong>{t.reportMadeUp}</strong>
+              </p>
+            )}
+            {report.plan && result.participants < report.plan.participants && <p>{t.analysisInterim(result.participants, report.plan.participants)}</p>}
+            <p>{text.draft}</p>
+          </div>
+          {main.length > 0 && (
+            <>
+              <ul className="effects">
+                {main.map((e) => (
+                  <li key={e.contrast}>
+                    <span className="bar-name">
+                      {name(e).screen}
+                      <small>{name(e).cue}</small>
                     </span>
-                  ))}
-              </span>
-              <span />
-            </li>
-          </ul>
-          <p className="study-note small">{t.analysisReading}</p>
+                    <span className="effect-track" aria-hidden="true">
+                      <span className="effect-one" style={{ left: `${place(1)}%` }} />
+                      <span className="effect-range" style={{ left: `${place(e.ciLow)}%`, right: `${100 - place(e.ciHigh)}%` }} />
+                      <span className="effect-dot" style={{ left: `${place(e.estimate)}%` }} />
+                    </span>
+                    <strong>{verdict(e)}</strong>
+                  </li>
+                ))}
+                <li className="effect-axis" aria-hidden="true">
+                  <span />
+                  <span className="effect-track">
+                    {marks
+                      .filter((m) => m >= low && m <= high)
+                      .map((m) => (
+                        <span key={m} style={{ left: `${place(m)}%` }}>
+                          {m.toLocaleString(locale)}
+                        </span>
+                      ))}
+                  </span>
+                  <span />
+                </li>
+              </ul>
+              <p className="study-note small">{t.analysisReading}</p>
+            </>
+          )}
+          <p className="study-note small">{text.reading}</p>
 
+          {groups.map((group) => (
+            <section key={group} className="plan-group">
+              <h3>{text.groups[group].title}</h3>
+              <p className="study-note">{text.groups[group].note}</p>
+              {tests
+                .filter((r, i) => r.label === group && tests.findIndex((x) => x.test === r.test) === i)
+                .map((first) => (
+                  <TestResult key={first.test} first={first} rows={tests.filter((r) => r.test === first.test)} text={text} num={num} />
+                ))}
+            </section>
+          ))}
+          <p className="study-note small">
+            {t.analysisRan(result.participants, new Date(result.ranAt).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' }))}
+          </p>
+        </div>
+      )}
+    </section>
+  );
+}
+
+interface TestResultProps {
+  /** Any row of the test; they share its name and label. */
+  first: StudyTest;
+  rows: StudyTest[];
+  text: AnalysisText;
+  num: (n: number, digits?: number) => string;
+}
+
+function TestResult({ first, rows, text, num }: TestResultProps) {
+  const { asks, how } = text.tests[first.test];
+  const tested = first.label !== 'described';
+  const basis = rows.find((r) => r.people !== null);
+  const singular = rows.some((r) => r.computed && r.detail.includes('singular'));
+
+  const side = (key: string) => (key === 'overall' ? text.overall : (text.sides[key] ?? key));
+  const pText = (p: number | null) => (p === null ? '–' : p < 0.001 ? `< ${num(0.001, 3)}` : num(p, 3));
+  const value = (r: StudyTest, n: number) =>
+    r.effect.startsWith('share') ? num(100 * n, 0) : num(n, r.effect === 'ranks' || r.effect === 'points' || r.effect === 'mean' ? 1 : 2);
+  const effect = (r: StudyTest) => {
+    if (r.estimate === null || r.effect === '' || r.effect === 'overall') {
+      return '–';
+    }
+    const words = text.effects[r.effect](value(r, r.estimate));
+    return isEstimated(r) ? `${words} (${value(r, r.ciLow)} – ${value(r, r.ciHigh)})` : words;
+  };
+  const why = (r: StudyTest) => {
+    const detail = r.reason === 'no_package' || r.reason === 'not_fitted' ? ` (${r.detail})` : '';
+    return `${notNeeded.includes(r.reason) ? text.notNeeded : text.notComputed}: ${text.reasons[r.reason] ?? r.reason}${detail}`;
+  };
+
+  return (
+    <article className="plan-test">
+      <header>
+        <h4>{asks}</h4>
+        <p className="study-note small">{how}</p>
+        {basis?.people && <p className="study-note small">{text.basis(basis.people, tested ? basis.answers : null)}</p>}
+      </header>
+      {rows.length === 1 && !first.computed ? (
+        <p>{why(first)}</p>
+      ) : (
+        <div className="plan-numbers">
           <div className="tablewrap">
-            <table className="study-table">
+            <table className="study-table plan-table">
               <thead>
                 <tr>
-                  <th scope="col">{t.reportColScreen}</th>
-                  <th scope="col">{t.analysisColOdds}</th>
-                  <th scope="col">{t.analysisColRange}</th>
-                  <th scope="col">p</th>
-                  <th scope="col">{t.analysisColTime}</th>
+                  <th scope="col">{text.colCompared}</th>
+                  <th scope="col">{text.colEffect}</th>
+                  {tested && (
+                    <>
+                      <th scope="col">{text.colP}</th>
+                      <th scope="col">{text.colHolm}</th>
+                      <th scope="col">{text.colMeaning}</th>
+                    </>
+                  )}
                 </tr>
               </thead>
               <tbody>
-                {effects.map((e) => (
-                  <tr key={e.term}>
+                {rows.map((r) => (
+                  <tr key={`${r.part}/${r.contrast}`}>
                     <th scope="row">
-                      {name(e).screen}, {name(e).cue}
+                      {r.contrast.split('|').map(side).join(' ↔ ')}
+                      {text.parts[r.part] && <small>{text.parts[r.part]}</small>}
                     </th>
-                    <td>{num(e.oddsRatio)}</td>
-                    <td>
-                      {num(e.ciLow)}–{num(e.ciHigh)}
-                    </td>
-                    <td>{e.pValue < 0.001 ? `< ${num(0.001, 3)}` : num(e.pValue, 3)}</td>
-                    <td>
-                      {e.timeRatio === null || e.timeCiLow === null || e.timeCiHigh === null
-                        ? '–'
-                        : `${num(e.timeRatio)} (${num(e.timeCiLow)}–${num(e.timeCiHigh)})`}
-                    </td>
+                    {r.computed ? (
+                      <>
+                        <td>
+                          {effect(r)}
+                          {r.statistic !== '' && <small>{r.statistic}</small>}
+                          {r.sd !== null && <small>{text.effects.sd(num(r.sd, 1))}</small>}
+                        </td>
+                        {tested && (
+                          <>
+                            <td data-label={text.colP}>{pText(r.p)}</td>
+                            <td data-label={text.colHolm}>{pText(r.pHolm)}</td>
+                            <td className="plan-meaning" data-found={r.pHolm !== null && r.pHolm < limit}>
+                              {meaning(r, text)}
+                            </td>
+                          </>
+                        )}
+                      </>
+                    ) : (
+                      <td colSpan={tested ? 4 : 1}>{why(r)}</td>
+                    )}
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-          <p className="study-note small">
-            {t.analysisRan(result.participants, new Date(result.ranAt).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' }))}
-            {result.notes !== '' && ` ${t.analysisFit(result.notes)}`}
-          </p>
+          {singular && <p className="study-note small">{text.singular}</p>}
         </div>
       )}
-    </section>
+    </article>
   );
 }

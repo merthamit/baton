@@ -1339,6 +1339,125 @@
   font-size: 0.82rem;
 }
 
+.analysis-interim p {
+  margin: 0;
+}
+
+.plan-group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin-top: 24px;
+}
+
+.plan-group h3,
+.plan-group p,
+.plan-group h4 {
+  margin: 0;
+}
+
+/* The question and how it was answered on the left, the numbers on the right. */
+.plan-test {
+  display: grid;
+  grid-template-columns: minmax(200px, 260px) minmax(0, 1fr);
+  gap: 12px 32px;
+  padding-block: 20px;
+  border-top: 1px solid var(--line);
+}
+
+.plan-test header,
+.plan-numbers {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  align-content: start;
+}
+
+.plan-numbers {
+  gap: 8px;
+}
+
+.plan-test h4 {
+  font-size: 1rem;
+  line-height: 1.35;
+  text-wrap: balance;
+}
+
+@media (max-width: 1150px) {
+  .plan-test {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.plan-table {
+  font-variant-numeric: tabular-nums;
+}
+
+.plan-table td,
+.plan-table th {
+  vertical-align: top;
+}
+
+.plan-table thead th {
+  padding-top: 0;
+}
+
+.plan-table small {
+  display: block;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.plan-table .plan-meaning {
+  min-width: 14em;
+  white-space: normal;
+  color: var(--muted);
+}
+
+.plan-table .plan-meaning[data-found='true'] {
+  color: inherit;
+  font-weight: 700;
+}
+
+/* On a phone a comparison is a block, so its meaning is never out of sight. */
+@media (max-width: 700px) {
+  .plan-table thead {
+    display: none;
+  }
+
+  .plan-table tr {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    padding-block: 8px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .plan-table td,
+  .plan-table th {
+    padding: 2px 0;
+    border: 0;
+    white-space: normal;
+  }
+
+  .plan-table tr > :not([data-label]) {
+    grid-column: 1 / -1;
+  }
+
+  .plan-table [data-label]::before {
+    content: attr(data-label) ' ';
+    color: var(--muted);
+  }
+}
+
+.made-up {
+  margin: 0;
+  padding: 12px 16px;
+  border: 2px dashed var(--bad);
+  border-radius: 6px;
+  color: var(--bad);
+  font-weight: 700;
+}
+
 /* The report. One measure, one colour; every bar carries its number. */
 .stat-row {
   display: grid;
@@ -1562,6 +1681,7 @@
   .effect-axis > span:empty {
     display: none;
   }
+
 }
 
 /* Motion. Pages and charts move once when they open. On a case the cue's blocks glow and two lights run round its edge, in the same

@@ -11,7 +11,7 @@ accuracy_table <- function(trials) {
 }
 
 # Runs a fit and keeps every warning and the singular-fit check as text, so problems reach the report.
-fit_with_notes <- function(expr) {
+fit_with_notes <- function(expr, singular = lme4::isSingular) {
   notes <- character(0)
   fit <- withCallingHandlers(expr, warning = function(w) {
     notes <<- c(notes, conditionMessage(w))
@@ -20,7 +20,7 @@ fit_with_notes <- function(expr) {
     notes <<- c(notes, trimws(conditionMessage(m)))
     invokeRestart("muffleMessage")
   })
-  if (lme4::isSingular(fit)) notes <- c(notes, "singular fit: a random-effect variance is estimated as 0")
+  if (singular(fit)) notes <- c(notes, "singular fit: a random-effect variance is estimated as 0")
   list(fit = fit, notes = paste(unique(notes), collapse = "; "))
 }
 
@@ -41,16 +41,6 @@ primary_model <- function(trials) {
   result <- fit_with_notes(lme4::glmer(is_correct ~ arm + (1 | participant) + (1 | case_id), data = trials,
                                        family = stats::binomial, control = lme4::glmerControl(optimizer = "bobyqa")))
   list(fit = result$fit, table = fixed_table(result$fit, result$notes))
-}
-
-# Secondary: time to decide, log scale; the ratio says how many times longer than in arm A.
-rt_model <- function(trials) {
-  trials$arm <- droplevels(trials$arm)
-  result <- fit_with_notes(lme4::lmer(log(rt_ms) ~ arm + (1 | participant) + (1 | case_id), data = trials))
-  table <- fixed_table(result$fit, result$notes)
-  names(table)[names(table) == "odds_ratio"] <- "time_ratio"
-  table$p_value <- NA  # lmer gives no p-value; read the interval
-  table
 }
 
 wrong_cue_table <- function(trials) {
@@ -118,76 +108,64 @@ profile_table <- function(profile) {
   }))
 }
 
+# Summaries and the coefficient tables need enough people; with too few, the file says nothing rather than failing.
+or_empty <- function(expr, columns) {
+  table <- tryCatch(expr, error = function(e) NULL)
+  if (is.null(table) || nrow(table) == 0) table <- stats::setNames(data.frame(matrix(nrow = 0, ncol = length(columns))), columns)
+  table
+}
+
+# One line per comparison for summary.md.
+test_lines <- function(tests) {
+  f <- function(x, d = 2) ifelse(is.na(x), "\u2014", formatC(x, format = "f", digits = d))
+  p <- function(x) ifelse(is.na(x), "\u2014", ifelse(x < 0.001, "<0.001", formatC(x, format = "f", digits = 3)))
+  unlist(lapply(c("primary", "secondary", "robustness", "exploratory", "described"), function(label) {
+    rows <- tests[tests$label == label, ]
+    c(paste0("## ", toupper(substr(label, 1, 1)), substring(label, 2)), "",
+      "| Test | Part | Comparison | Measure | Estimate | 95% CI | Statistic | p | p (Holm) |",
+      "|---|---|---|---|---|---|---|---|---|",
+      ifelse(rows$status == "ok",
+             sprintf("| %s | %s | %s | %s | %s | %s\u2013%s | %s | %s | %s |", rows$test, rows$part, sub("|", " vs ", rows$contrast, fixed = TRUE),
+                     gsub("_", " ", rows$effect), f(rows$estimate), f(rows$ci_low), f(rows$ci_high), rows$statistic, p(rows$p_raw), p(rows$p_holm)),
+             sprintf("| %s | %s | %s | not computed: %s %s | | | | | |", rows$test, rows$part, sub("|", " vs ", rows$contrast, fixed = TRUE),
+                     gsub("_", " ", rows$reason), rows$detail)),
+      "")
+  }))
+}
+
 analyse <- function(path, out, include_incomplete = FALSE) {
   dir.create(out, recursive = TRUE, showWarnings = FALSE)
   data <- read_study(path, include_incomplete)
   trials <- data$trials
-  write <- function(table, name) utils::write.csv(table, file.path(out, name), row.names = FALSE)
+  write <- function(table, name) utils::write.csv(table, file.path(out, name), row.names = FALSE, fileEncoding = "UTF-8")
+  coefficients <- c("term", "estimate", "std_error", "odds_ratio", "ci_low", "ci_high", "p_value", "notes")
 
-  accuracy <- accuracy_table(trials)
-  primary <- primary_model(trials)$table
-  wrong <- wrong_cue_table(trials)
-  rt <- merge(rt_table(trials), rt_model(trials)[, c("term", "time_ratio", "ci_low", "ci_high", "notes")],
-              by.x = "arm", by.y = "term", all.x = TRUE)
-  questionnaires <- questionnaire_table(data$questionnaires)
-  worry <- worry_table(trials)
-  screens <- screen_table(data$closing)
-  perceived <- perceived_table(trials, data$closing)
-  write(worry, "worry.csv"); write(screens, "screens.csv"); write(perceived, "perceived.csv")
-  write(profile_table(data$profile), "profile.csv")
-  write(accuracy, "accuracy.csv"); write(primary, "models.csv"); write(wrong, "wrong_cue.csv")
-  write(rt, "rt.csv"); write(questionnaires, "questionnaires.csv")
+  tests <- run_tests(data)
+  write(tests, "tests.csv")
+  write(or_empty(accuracy_table(trials), c("arm", "trials", "correct", "accuracy", "mean_confidence")), "accuracy.csv")
+  write(or_empty(primary_model(trials)$table, coefficients), "models.csv")
+  write(or_empty(wrong_cue_table(trials), c("cue", "trials", "followed", "follow_rate")), "wrong_cue.csv")
+  write(or_empty(rt_table(trials), c("arm", "trials", "median_s", "q1_s", "q3_s")), "rt.csv")
+  write(or_empty(worry_table(trials), c("arm", "trials", "mean_worry", "sd_worry", "changed_rate")), "worry.csv")
+  write(or_empty(screen_table(data$closing), c("question", "condition", "participants", "mean_rank", "first_places")), "screens.csv")
+  write(or_empty(perceived_table(trials, data$closing), c("cue", "participants", "perceived_mean", "perceived_sd", "actual")), "perceived.csv")
+  write(or_empty(profile_table(data$profile), c("item", "value", "participants")), "profile.csv")
+  write(or_empty(questionnaire_table(data$questionnaires), c("item", "participants", "mean", "sd")), "questionnaires.csv")
 
-  f <- function(x, d = 2) ifelse(is.na(x), "—", formatC(x, format = "f", digits = d))
+  installed <- Filter(function(p) requireNamespace(p, quietly = TRUE), unique(unlist(lapply(TESTS, `[[`, "packages"))))
   lines <- c(
-    "# Baton study — analysis",
+    "# Baton study \u2014 analysis",
     "",
-    sprintf("%d participants, %d answers. Arms: %s.", nlevels(droplevels(trials$participant)), nrow(trials),
-            paste(accuracy$arm, collapse = ", ")),
+    if (data$made_up) c("**MADE-UP DATA. These numbers are not a finding.**", ""),
+    sprintf("%d participants, %d answers. Draft plan: it is final only once it is approved and registered before the first participant.",
+            nlevels(droplevels(trials$participant)), nrow(trials)),
     "",
-    "## Accuracy by arm",
+    "A is the NEWS2 only screen, B adds a colleague's concern, C adds an AI alert. Intervals are 95% and not adjusted; p (Holm) is",
+    "corrected within its own group of comparisons. A p of 0.05 or more does not show that there is no difference.",
     "",
-    "| Arm | Answers | Correct | Accuracy | Mean confidence |",
-    "|---|---|---|---|---|",
-    sprintf("| %s | %d | %d | %s | %s |", accuracy$arm, accuracy$trials, accuracy$correct, f(accuracy$accuracy),
-            f(accuracy$mean_confidence, 1)),
-    "",
-    "## Primary model (odds ratio of a correct decision vs arm A)",
-    "",
-    "Mixed-effects logistic regression: is_correct ~ arm + (1 | participant) + (1 | case). Wald 95% intervals.",
-    "",
-    "| Term | Odds ratio | 95% CI | p |",
-    "|---|---|---|---|",
-    sprintf("| %s | %s | %s–%s | %s |", primary$term, f(primary$odds_ratio), f(primary$ci_low), f(primary$ci_high),
-            f(primary$p_value, 3)),
-    "",
-    if (any(nzchar(primary$notes))) paste("Fit notes:", primary$notes[1]) else "Fit notes: none.",
-    "",
-    "## Following a wrong cue",
-    "",
-    "| Cue | Wrong-cue answers | Followed | Rate |",
-    "|---|---|---|---|",
-    if (is.null(wrong)) "| — | 0 | 0 | — |" else sprintf("| %s | %d | %d | %s |", wrong$cue, wrong$trials, wrong$followed, f(wrong$follow_rate)),
-    "",
-    "## Worry about the patient (0–10, secondary) and changes of mind",
-    "",
-    "| Arm | Answers | Mean worry | SD | First decision changed |",
-    "|---|---|---|---|---|",
-    sprintf("| %s | %d | %s | %s | %s |", worry$arm, worry$trials, f(worry$mean_worry, 1), f(worry$sd_worry, 1), f(worry$changed_rate)),
-    "",
-    "## The participants' comparison of the screens (rank 1 is best)",
-    "",
-    "| Question | Screen | Mean rank | First places |",
-    "|---|---|---|---|",
-    sprintf("| %s | %s | %s | %d of %d |", screens$question, screens$condition, f(screens$mean_rank), screens$first_places, screens$participants),
-    "",
-    sprintf("The %s seemed right in %s%% of cases (mean answer); it was right in %s%%.", perceived$cue, f(perceived$perceived_mean, 0), f(perceived$actual, 0)),
-    "",
-    sprintf("Questionnaires: SUS %s (SD %s), raw NASA-TLX %s (SD %s).",
-            f(questionnaires$mean[1], 1), f(questionnaires$sd[1], 1), f(questionnaires$mean[2], 1), f(questionnaires$sd[2], 1)),
-    "",
-    "A pilot with a small sample: read the intervals, not only the p-values."
+    test_lines(tests),
+    paste0("R ", getRversion(), "; ", paste(sprintf("%s %s", installed, vapply(installed, function(p) as.character(utils::packageVersion(p)), "")), collapse = ", "), ".")
   )
-  writeLines(lines, file.path(out, "summary.md"), useBytes = TRUE)
+  writeLines(enc2utf8(lines), file.path(out, "summary.md"), useBytes = TRUE)
   invisible(out)
 }

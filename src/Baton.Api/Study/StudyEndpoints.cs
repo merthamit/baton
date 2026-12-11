@@ -143,7 +143,7 @@ public static class StudyEndpoints
             store.Delete(id) ? Results.NoContent() : Refused(new("unknown-session", "Unknown or deleted session.")));
 
         app.MapGet("/api/study/report", (StudyDefinition study, StudyStore store, StudyAnalyst analyst) =>
-            Results.Ok(StudyReport.Of(study, store.Sessions, analyst.Available)));
+            Results.Ok(StudyReport.Of(study, store.Sessions, analyst.Available, analyst.MadeUp)));
 
         app.MapPost("/api/study/analysis", async (StudyDefinition study, StudyStore store, StudyAnalyst analyst, CancellationToken cancel) =>
         {
@@ -151,9 +151,9 @@ public static class StudyEndpoints
             return result.Analysis is { } analysis ? Results.Ok(analysis) : Refused(result.Refusal!);
         });
 
-        app.MapGet("/api/study/export.csv", (StudyDefinition study, StudyStore store, TimeProvider time) =>
+        app.MapGet("/api/study/export.csv", (StudyDefinition study, StudyStore store, StudyAnalyst analyst, TimeProvider time) =>
         {
-            var csv = StudyCsv.Write(study, store.Sessions, AppVersion);
+            var csv = StudyCsv.Write(study, store.Sessions, analyst.ExportVersion);
             var name = $"{study.StudyId}-{time.GetUtcNow():yyyyMMdd-HHmm}.csv";
             return Results.File(System.Text.Encoding.UTF8.GetBytes(csv), "text/csv", name);
         });

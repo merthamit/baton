@@ -432,22 +432,15 @@ export const en = {
   analysisRun: 'Run the analysis',
   analysisAgain: 'Run it again',
   analysisRunning: 'Working…',
-  analysisNote: 'Runs the main R model on the completed sessions: does each cue raise or lower correct decisions against the NEWS2 only screen?',
+  analysisNote: 'Runs every test of the analysis plan in R on the completed sessions. It may take about half a minute.',
+  reportMadeUp: 'Made-up data. These numbers come from invented answers; they are not a finding.',
   analysisOff: 'The analysis needs R installed and set up on this computer.',
-  analysisTooFew: (needs: number, now: number) => `At least ${needs} people must finish first. Now: ${now}.`,
   analysisFailed: 'The analysis did not finish. Try again.',
   analysisInterim: (now: number, target: number) => `Interim: ${now} of the planned ${target} people have finished. Not a final result.`,
   analysisVerdict: (v: 'more' | 'fewer' | 'unclear') => ({ more: 'More correct decisions', fewer: 'Fewer correct decisions', unclear: 'No clear difference' })[v],
   analysisReading:
     'The dot is the estimate, the line its 95% interval. 1 means no difference; if the line touches 1, the difference may be chance. The values are odds ratios of a correct decision.',
-  analysisColOdds: 'Odds ratio',
-  analysisColRange: '95% interval',
-  analysisColTime: 'Time (times)',
   analysisRan: (people: number, when: string) => `${people} participants, ${when}.`,
-  analysisFit: (notes: string) =>
-    notes.includes('singular')
-      ? 'Fit note: the spread between people or between cases is estimated as 0 (singular fit). Common with few people.'
-      : `Fit note: ${notes}`,
   reportCorrectTitle: 'Correct decisions',
   reportCorrectNote: 'Decisions that match the expert answer. Cases with a right cue and with a wrong cue are counted apart.',
   reportCueRight: 'when the cue was right',

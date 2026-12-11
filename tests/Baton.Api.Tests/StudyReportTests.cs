@@ -127,31 +127,26 @@ public class StudyReportTests(WebApplicationFactory<Program> factory) : IClassFi
     }
 
     [Fact]
-    public void The_analysis_tables_written_by_R_are_read_without_the_intercept()
+    public void The_table_of_tests_written_by_R_is_read_with_the_reasons_of_those_not_computed()
     {
         var folder = StudySamples.TempFolder();
-        File.WriteAllLines(Path.Combine(folder, "models.csv"),
+        File.WriteAllLines(Path.Combine(folder, "tests.csv"),
         [
-            "\"term\",\"estimate\",\"std_error\",\"odds_ratio\",\"ci_low\",\"ci_high\",\"p_value\",\"notes\"",
-            "\"A (intercept)\",0.5,0.3,1.8,0.9,3.4,0.07,\"singular fit: a \"\"variance\"\", is 0\"",
-            "\"B-correct\",0.8,0.4,2.33,1.1,6.1,0.03,\"\"",
-            "\"B-wrong\",-0.6,0.4,0.54,0.22,Inf,0.18,\"\"",
-        ]);
-        File.WriteAllLines(Path.Combine(folder, "rt.csv"),
-        [
-            "\"arm\",\"trials\",\"median_s\",\"q1_s\",\"q3_s\",\"time_ratio\",\"ci_low\",\"ci_high\",\"notes\"",
-            "\"A\",80,40,29,55,NA,NA,NA,NA",
-            "\"B-correct\",39,43,24,56,0.96,0.83,1.12,\"\"",
+            "\"test\",\"label\",\"part\",\"contrast\",\"effect\",\"estimate\",\"ci_low\",\"ci_high\",\"statistic\",\"p_raw\",\"p_holm\",\"people\",\"answers\",\"sd\",\"status\",\"reason\",\"detail\"",
+            "\"worry\",\"secondary\",NA,NA,NA,NA,NA,NA,\"\",NA,NA,NA,NA,NA,\"failed\",\"not_fitted\",\"a \"\"variance\"\", is 0\"",
+            "\"time\",\"secondary\",\"last\",\"B-correct|A\",\"time_ratio\",0.96,0.83,Inf,\"t(10.0) = -0.50\",0.6,1,12,80,NA,\"ok\",\"\",\"\"",
         ]);
 
-        var effect = Assert.Single(StudyAnalyst.Read(folder, out var notes)); // an endless interval is not drawn
-
-        Assert.Equal(new StudyEffect("B-correct", 2.33, 1.1, 6.1, 0.03, 0.96, 0.83, 1.12), effect);
-        Assert.Equal("singular fit: a \"variance\", is 0", notes);
+        Assert.Equal(
+            [
+                new StudyTest("worry", "secondary", "", "", "", null, null, null, "", null, null, null, null, null, false, "not_fitted", "a \"variance\", is 0"),
+                new StudyTest("time", "secondary", "last", "B-correct|A", "time_ratio", 0.96, 0.83, null, "t(10.0) = -0.50", 0.6, 1, 12, 80, null, true, "", ""),
+            ],
+            StudyAnalyst.Read(folder));
     }
 
     [Fact]
-    public async Task The_analysis_is_refused_without_R_and_with_too_few_participants()
+    public async Task The_analysis_is_refused_without_R_and_before_anyone_has_finished()
     {
         using var off = new StudyAnalyst(null, null, TimeProvider.System);
         Assert.False(off.Available);
@@ -161,7 +156,23 @@ public class StudyReportTests(WebApplicationFactory<Program> factory) : IClassFi
         File.WriteAllText(Path.Combine(folder, "run.R"), string.Empty);
         using var on = new StudyAnalyst(Environment.ProcessPath, folder, TimeProvider.System);
         Assert.True(on.Available);
-        Assert.Equal("too-few", (await on.Run(Study, [Full(Study)], CancellationToken.None)).Refusal!.Code);
+        Assert.Equal("too-few", (await on.Run(Study, [], CancellationToken.None)).Refusal!.Code); // nobody has finished
+    }
+
+    [Fact]
+    public async Task Invented_sessions_are_marked_in_the_report_and_in_the_export()
+    {
+        var client = factory.WithWebHostBuilder(b =>
+        {
+            b.UseSetting("Baton:Source", "InMemory");
+            b.UseSetting("Baton:StudyDataPath", StudySamples.TempFolder());
+            b.UseSetting("Baton:StudyMadeUp", "true");
+        }).CreateClient();
+
+        Assert.True((await client.GetFromJsonAsync<JsonElement>("/api/study/report")).GetProperty("madeUp").GetBoolean());
+
+        using var invented = new StudyAnalyst(null, null, TimeProvider.System, madeUp: true);
+        Assert.Equal("made-up", invented.ExportVersion); // the app_version column of the export
     }
 
     [Fact]
@@ -190,6 +201,7 @@ public class StudyReportTests(WebApplicationFactory<Program> factory) : IClassFi
         Assert.Equal(0, report.GetProperty("screens").GetArrayLength());
         Assert.Equal(JsonValueKind.Null, report.GetProperty("plan").ValueKind);
         Assert.False(report.GetProperty("canAnalyse").GetBoolean());
+        Assert.False(report.GetProperty("madeUp").GetBoolean());
         Assert.Equal(System.Net.HttpStatusCode.Conflict, (await client.PostAsync("/api/study/analysis", null)).StatusCode);
     }
 }

@@ -164,7 +164,8 @@ export interface StudyReport {
   /** The cases in the order they were seen, a few at a time, over everyone. */
   stretches: { from: number; to: number; screens: ReportTally[] }[];
   canAnalyse: boolean;
-  analysisNeeds: number;
+  /** The sessions are invented; nothing here is a finding. */
+  madeUp: boolean;
 }
 
 export interface ReportTally {
@@ -173,24 +174,42 @@ export interface ReportTally {
   correct: number;
 }
 
-/** One cue against the NEWS2 only screen: odds of a correct decision (1 is no difference) and how many times longer it took. */
-export interface StudyEffect {
-  /** "B-correct", "B-wrong", "C-correct" or "C-wrong". */
-  term: string;
-  oddsRatio: number;
-  ciLow: number;
-  ciHigh: number;
-  pValue: number;
-  timeRatio: number | null;
-  timeCiLow: number | null;
-  timeCiHigh: number | null;
+/** The tests of research/analysis/R/tests.R. */
+export type StudyTestId =
+  | 'decision' | 'worry' | 'time' | 'cues' | 'following' | 'confidence' | 'ranking' | 'perceived' | 'case_type' | 'order' | 'long' | 'people'
+  | 'residuals' | 'experience' | 'trust' | 'forms' | 'changes';
+export type StudyTestLabel = 'primary' | 'secondary' | 'robustness' | 'exploratory' | 'described';
+export type StudyEffectKind =
+  | 'odds_ratio' | 'ratio_of_odds_ratios' | 'time_ratio' | 'share_first' | 'ranks' | 'points' | 'kendall_w' | 'check' | 'share' | 'mean' | 'sd' | 'r2';
+
+/** One comparison of one test of the analysis plan. When `computed` is false, `reason` says why and the numbers are null. */
+export interface StudyTest {
+  test: StudyTestId;
+  label: StudyTestLabel;
+  /** What the comparison is within: an expert decision, the first or last time, a ranking question. */
+  part: string;
+  /** "B-correct|A" is a right concern against the NEWS2 only screen; "overall" is all screens at once. */
+  contrast: string;
+  /** Empty when nothing was computed, "overall" when there is no single size to give. */
+  effect: StudyEffectKind | 'overall' | '';
+  estimate: number | null;
+  ciLow: number | null;
+  ciHigh: number | null;
+  statistic: string;
+  p: number | null;
+  pHolm: number | null;
+  people: number | null;
+  answers: number | null;
+  sd: number | null;
+  computed: boolean;
+  reason: string;
+  detail: string;
 }
 
 export interface StudyAnalysis {
   participants: number;
   ranAt: string;
-  effects: StudyEffect[];
-  notes: string;
+  tests: StudyTest[];
 }
 
 export const runAnalysis = () => send<StudyAnalysis>('/api/study/analysis', { method: 'POST' });
