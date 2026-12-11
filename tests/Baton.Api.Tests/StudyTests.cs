@@ -46,6 +46,26 @@ internal static class StudySamples
 public class StudyFileTests
 {
     [Fact]
+    public void The_Turkish_usability_items_are_the_published_ones_word_for_word()
+    {
+        // SUS-TR, Demirkol and Şeneler 2018, Table A2. An edited item is no longer the validated scale.
+        Assert.Equal(
+            [
+                "Bu sistemi sıklıkla kullanmak isteyeceğimi düşünüyorum.",
+                "Bu sistemi gereksiz bir şekilde karmaşık buldum.",
+                "Bu sistemin kullanımının kolay olduğunu düşündüm.",
+                "Bu sistemi kullanabilmek için daha teknik bir kişinin desteğine ihtiyaç duyacağımı düşünüyorum.",
+                "Bu sistemdeki çeşitli fonksiyonları iyi entegre edilmiş buldum.",
+                "Bu sistemde çok fazla tutarsızlık olduğunu düşündüm.",
+                "Birçok insanın bu sistemi kullanmayı çok çabuk öğreneceğini sanıyorum.",
+                "Bu sistemin kullanımını çok elverişsiz buldum.",
+                "Bu sistemi kullanırken kendimden çok emin hissettim.",
+                "Bu sistemde bir şeyler yapabilmek için öncelikle bir çok şey öğrenmem gerekti.",
+            ],
+            StudyDefinition.Load(StudySamples.SamplePath).Sus.Select(item => item.Tr));
+    }
+
+    [Fact]
     public void Sample_file_loads_with_its_cases_practice_and_questionnaires()
     {
         var study = StudyDefinition.Load(StudySamples.SamplePath);
@@ -523,7 +543,7 @@ public class StudyCsvTests
         var none = rows.Single(r => r["row_type"] == "trial" && r["trial_index"] == "1");
         var ai = rows.Single(r => r["row_type"] == "trial" && r["trial_index"] == "2");
 
-        Assert.Equal(("baton-sample", "sample-3", "1.0.0", "H01", "ABC", "completed"), (concern["study_id"], concern["study_version"], concern["app_version"], concern["participant"], concern["condition_set"], concern["status"]));
+        Assert.Equal(("baton-sample", "sample-4", "1.0.0", "H01", "ABC", "completed"), (concern["study_id"], concern["study_version"], concern["app_version"], concern["participant"], concern["condition_set"], concern["status"]));
         Assert.Equal(("S02", "B", "concern", "2", "0", "CallDoctor"), (concern["case_id"], concern["condition"], concern["cue"], concern["cue_level"], concern["cue_correct"], concern["cue_suggests"]));
         Assert.Equal(("2", "CallDoctor", "ContinueRoutine", "0", "1"), (concern["news2_total"], concern["decision"], concern["expert_decision"], concern["is_correct"], concern["followed_cue"]));
         Assert.Equal(("4", "1500", "2027-03-01T09:01:00Z"), (concern["confidence"], concern["rt_ms"], concern["answered_at_utc"]));

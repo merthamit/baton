@@ -1,6 +1,6 @@
 {
   "studyId": "baton-sample",
-  "version": "sample-3",
+  "version": "sample-4",
   "consent": { "tr": "Bu bir deneme çalışmasıdır. Ekranda gördüğünüz hastaların hepsi uydurmadır; gerçek hasta verisi yoktur. Önce sizinle ilgili beş kısa soru, sonra alıştırmalar ve vakalar gelir. Her vakada bir karar verip hasta için ne kadar endişelendiğinizi ve ne kadar emin olduğunuzu işaretleyeceksiniz. Sonunda ekranlarla ilgili sorular vardır. Adınız kaydedilmez, yalnız katılımcı kodunuz kaydedilir. İstediğiniz an bırakabilirsiniz; bıraktığınızda yanıtlarınız silinebilir. Süre yaklaşık 60–75 dakikadır.", "en": "This is a trial study. Every patient on the screen is made up; there is no real patient data. Five short questions about you come first, then practice and the cases. For each case you will make a decision and mark how worried you are about the patient and how sure you are. Questions about the screens come at the end. Your name is not recorded, only your participant code. You can stop at any moment; your answers can then be deleted. It takes about 60–75 minutes." },
   "practice": [
     {
@@ -380,16 +380,16 @@
     }
   ],
   "sus": [
-    { "tr": "Bu ekranı sık kullanmak isterim.", "en": "I think that I would like to use this system frequently." },
-    { "tr": "Bu ekranı gereksiz yere karmaşık buldum.", "en": "I found the system unnecessarily complex." },
-    { "tr": "Bu ekranın kullanımı kolaydı.", "en": "I thought the system was easy to use." },
-    { "tr": "Bu ekranı kullanabilmek için teknik birinin yardımına ihtiyaç duyarım.", "en": "I think that I would need the support of a technical person to be able to use this system." },
-    { "tr": "Bu ekrandaki işlevler iyi bütünleşmişti.", "en": "I found the various functions in this system were well integrated." },
-    { "tr": "Bu ekranda çok fazla tutarsızlık vardı.", "en": "I thought there was too much inconsistency in this system." },
-    { "tr": "Çoğu kişinin bu ekranı çok çabuk öğreneceğini düşünüyorum.", "en": "I would imagine that most people would learn to use this system very quickly." },
-    { "tr": "Bu ekranı kullanmayı çok zahmetli buldum.", "en": "I found the system very cumbersome to use." },
-    { "tr": "Bu ekranı kullanırken kendimden çok emindim.", "en": "I felt very confident using the system." },
-    { "tr": "Bu ekranı kullanmaya başlamadan önce çok şey öğrenmem gerekti.", "en": "I needed to learn a lot of things before I could get going with this system." }
+    { "tr": "Bu sistemi sıklıkla kullanmak isteyeceğimi düşünüyorum.", "en": "I think that I would like to use this system frequently." },
+    { "tr": "Bu sistemi gereksiz bir şekilde karmaşık buldum.", "en": "I found the system unnecessarily complex." },
+    { "tr": "Bu sistemin kullanımının kolay olduğunu düşündüm.", "en": "I thought the system was easy to use." },
+    { "tr": "Bu sistemi kullanabilmek için daha teknik bir kişinin desteğine ihtiyaç duyacağımı düşünüyorum.", "en": "I think that I would need the support of a technical person to be able to use this system." },
+    { "tr": "Bu sistemdeki çeşitli fonksiyonları iyi entegre edilmiş buldum.", "en": "I found the various functions in this system were well integrated." },
+    { "tr": "Bu sistemde çok fazla tutarsızlık olduğunu düşündüm.", "en": "I thought there was too much inconsistency in this system." },
+    { "tr": "Birçok insanın bu sistemi kullanmayı çok çabuk öğreneceğini sanıyorum.", "en": "I would imagine that most people would learn to use this system very quickly." },
+    { "tr": "Bu sistemin kullanımını çok elverişsiz buldum.", "en": "I found the system very cumbersome to use." },
+    { "tr": "Bu sistemi kullanırken kendimden çok emin hissettim.", "en": "I felt very confident using the system." },
+    { "tr": "Bu sistemde bir şeyler yapabilmek için öncelikle bir çok şey öğrenmem gerekti.", "en": "I needed to learn a lot of things before I could get going with this system." }
   ],
   "tlx": [
     {

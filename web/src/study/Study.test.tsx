@@ -562,6 +562,18 @@ describe('questionnaires', () => {
   });
 });
 
+describe('questionnaires in Turkish', () => {
+  it('labels only the ends of the usability scale, as published, and says what the system is', () => {
+    renderIn(<Questionnaires sus={session().sus} tlx={session().tlx} onSubmit={async () => null} />, 'tr');
+
+    const first = screen.getByRole('radiogroup', { name: '1. Statement 1' });
+    expect(within(first).getAllByRole('radio').map((r) => r.closest('label')!.textContent)).toEqual([
+      '1 = Hiç katılmıyorum', '2', '3', '4', '5 = Tamamen katılıyorum',
+    ]);
+    expect(screen.getByText(/Sistem: bu testte kullandığınız ekranlar/)).toBeInTheDocument();
+  });
+});
+
 describe('questionnaire sliders', () => {
   it('a slider pressed where it already stands (50) counts as answered', async () => {
     const onSubmit = vi.fn(async () => null);

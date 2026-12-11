@@ -391,8 +391,9 @@ export const tr: Messages = {
   studySaving: 'Kaydediliyor…',
   studySaveError: 'Kaydedilemedi. Bağlantıyı kontrol edip yeniden basın.',
   studySusTitle: 'Ekran hakkında',
-  studySusIntro: 'Her cümleye ne kadar katılıyorsunuz?',
-  studySusScale: (n: number) => ['Kesinlikle katılmıyorum', 'Katılmıyorum', 'Kararsızım', 'Katılıyorum', 'Kesinlikle katılıyorum'][n - 1] ?? String(n),
+  studySusIntro: 'Her cümleye ne kadar katılıyorsunuz? Sistem: bu testte kullandığınız ekranlar.',
+  // The labels of the validated Turkish form: words at the ends only.
+  studySusScale: (n: number) => (n === 1 ? '1 = Hiç katılmıyorum' : n === 5 ? '5 = Tamamen katılıyorum' : String(n)),
   studyTlxTitle: 'İş yükü hakkında',
   studyTlxIntro: 'Her kaydırıcıyı hareket ettirin. 0 en düşük, 100 en yüksek.',
   studyTlxUnset: 'seçilmedi',

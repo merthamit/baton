@@ -206,6 +206,13 @@ cue is wrong? It is a research prototype for an ethics application, not a valida
   the cue, worry, confidence, decision time, first decision and its time, SUS score, NASA-TLX raw score, and the
   participant's background and screen comparison).
 
+- **Questionnaire wording:** the Turkish SUS items and the labels of their scale are the published SUS-TR, word for word:
+  Demirkol D, Şeneler Ç (2018), *Uşak Üniversitesi Sosyal Bilimler Dergisi* 11(3):237–253, Table A2
+  ([article](https://dergipark.org.tr/tr/pub/usaksosbil/issue/40289/480920)). Do not edit them; what "the system" means is
+  said in the instruction above the items. The Turkish NASA-TLX text is provisional: it is to be replaced by the
+  validated adaptation (Sönmez et al. 2017, [doi:10.1111/jocn.13476](https://doi.org/10.1111/jocn.13476)) once its
+  authors share the items.
+
 ## Research model (WP3)
 
 [`research/model/`](research/model/README.md) compares an emergency-department triage model with NEWS2 on
