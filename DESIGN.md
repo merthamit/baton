@@ -52,7 +52,10 @@ high (≥44 px for the main actions on touch).
   the risk tiers. The concern and the AI alert share one plain cell; neither may look stronger than the other.
 - Pages outside the cases join a dark plate with a large heading to a light content panel. The plate carries a syringe
   drawn in dashed lines.
-- Motion plays once, when a page or the report opens, and not at all with reduced motion. Nothing moves on a case: its
-  decision time is measured.
+- The answer part of a case is the one dark, heavy surface on it: a large question, full-width decisions, a worry scale
+  that fills up, three lines that light as each question is answered. It is the same for every kind of screen.
+- Motion plays once when a page, a chart or the report comes into view, and not at all with reduced motion. On a case
+  nothing moves until something is pressed: its decision time is measured. A short "recorded" moment sits between two
+  cases, outside both times, and the syringe empties by one step.
 - Report: one colour per kind of screen in the line charts (checked for colour blindness in both themes), one colour for
   bars, every value also in text or a table.

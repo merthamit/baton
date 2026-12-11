@@ -162,7 +162,13 @@ export function CaseScreen({ view, glossary = noTerms, heading, note, nextLabel,
           )}
 
           <section className="case-cell study-answer">
-            <fieldset className="choice-group" aria-labelledby={ids.decision}>
+            <div className="answer-steps" aria-hidden="true">
+              {[decision !== null, worry !== null, confidence !== null].map((done, i) => (
+                <span key={i} data-on={done || undefined} />
+              ))}
+            </div>
+            <p className="answer-lead">{t.studyYourDecision}</p>
+            <fieldset className="choice-group decision" aria-labelledby={ids.decision}>
               <legend id={ids.decision}>{t.studyDecisionQ}</legend>
               <div className="choices choices-3">
                 {decisions.map((d) => (
@@ -181,6 +187,7 @@ export function CaseScreen({ view, glossary = noTerms, heading, note, nextLabel,
               onChange={setWorry}
               options={[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((value) => ({ value, label: value }))}
               ends={t.studyWorryEnds}
+              fills
             />
 
             <fieldset className="choice-group" aria-labelledby={ids.confidence}>

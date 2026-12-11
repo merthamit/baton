@@ -94,6 +94,15 @@ describe('case screen', () => {
     expect(within(cue).queryByText(/wrong/)).not.toBeInTheDocument();
   });
 
+  it('fills the worry scale up to the chosen step, and only that scale', async () => {
+    renderIn(<CaseScreen view={plain} heading="Case 1 of 12" onSubmit={async () => null} />);
+
+    await userEvent.click(screen.getByRole('radio', { name: '3' }));
+    await userEvent.click(screen.getByRole('radio', { name: /Quite sure/ }));
+
+    expect([...document.querySelectorAll('.choice[data-filled]')].map((x) => x.textContent)).toEqual(['0', '1', '2']);
+  });
+
   it('asks for the decision, then the worry, then the confidence, and needs all three', async () => {
     const onSubmit = vi.fn(async (_: CaseAnswer) => null);
     renderIn(<CaseScreen view={plain} heading="Case 1 of 12" onSubmit={onSubmit} />);
@@ -259,6 +268,22 @@ describe('participant flow', () => {
     route({ '/api/study/sessions/s1': () => respond(200, { ...view, practice: [...view.practice, { ...withAi, id: 'P3' }] }) });
     renderIn(<Participant sessionId="s1" />);
     expect(await screen.findByText(/Both the concern and the AI alert can be wrong/)).toBeInTheDocument();
+  });
+
+  it('says the decision is recorded between two cases, before the next one is on screen', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} }));
+    route({
+      '/api/study/sessions/s1': () => respond(200, session({ consented: true, profiled: true, answered: 1 })),
+      '/api/study/sessions/s1/answers': () => respond(204),
+    });
+    renderIn(<Participant sessionId="s1" />);
+    await screen.findByRole('heading', { name: 'Case 2 of 2' });
+    await answerCaseOnScreen('Call the doctor', '9', /Slightly sure/, 'Save and continue');
+
+    expect(await screen.findByText('Your decision is recorded')).toBeInTheDocument();
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument(); // no case, so no time is running
+    await waitFor(() => expect(screen.queryByText('Your decision is recorded')).not.toBeInTheDocument(), { timeout: 3000 });
+    vi.unstubAllGlobals();
   });
 
   it('offers a rest halfway; the next case is not on screen, and not timed, until the nurse goes on', async () => {

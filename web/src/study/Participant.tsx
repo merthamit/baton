@@ -7,6 +7,7 @@ import { Instructions } from './Instructions';
 import { ProfileForm } from './ProfileForm';
 import { Questionnaires } from './Questionnaires';
 import { CaseSquares, Split } from './Split';
+import { motionAllowed } from './motion';
 import { Syringe } from './Syringe';
 import {
   answerCase,
@@ -18,6 +19,9 @@ import {
   type StudyScreen,
   type StudySessionView,
 } from './studyClient';
+
+// Long enough to read the line, short enough for 24 times.
+const recordedMs = 1300;
 
 /**
  * The participant's whole session: consent → five questions → instructions → a practice case per kind of screen (never
@@ -31,6 +35,7 @@ export function Participant({ sessionId }: { sessionId: string }) {
   const [instructed, setInstructed] = useState(false);
   const [practiced, setPracticed] = useState(0);
   const [rested, setRested] = useState(false);
+  const [recorded, setRecorded] = useState(false);
   const [consentError, setConsentError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -47,7 +52,7 @@ export function Participant({ sessionId }: { sessionId: string }) {
   }, [load]);
 
   // The page starts at the top for every new step, so the patient line is read first.
-  const step = view ? [view.status, view.consented, view.profiled, instructed, practiced, view.answered, rested, view.questionnairesDone].join('-') : '';
+  const step = view ? [view.status, view.consented, view.profiled, instructed, practiced, view.answered, recorded, rested, view.questionnairesDone].join('-') : '';
   useEffect(() => {
     document.querySelector('.study-main')?.scrollIntoView?.({ block: 'start' });
   }, [step]);
@@ -74,7 +79,7 @@ export function Participant({ sessionId }: { sessionId: string }) {
   if (view.status === 'Completed') {
     return (
       <div className="study-end">
-        <Syringe />
+        <Syringe from={0.5} to={1} />
         <p>
           <strong>{t.studyThanks}</strong>
         </p>
@@ -99,7 +104,7 @@ export function Participant({ sessionId }: { sessionId: string }) {
     };
     return (
       <article className="study-case">
-        <Split title={t.studyConsentTitle} art={<Syringe />}>
+        <Split title={t.studyConsentTitle} art={<Syringe from={1} to={0} />}>
           <p className="study-consent">{view.consent}</p>
           {consentError && (
             <p className="study-error" role="alert">
@@ -172,7 +177,15 @@ export function Participant({ sessionId }: { sessionId: string }) {
   if (view.answered === view.breakAfter && !rested) {
     return (
       <article className="study-case">
-        <Split title={t.studyBreakTitle} art={<CaseSquares done={view.answered} total={view.total} breakAfter={view.breakAfter} />}>
+        <Split
+          title={t.studyBreakTitle}
+          art={
+            <>
+              <Syringe from={0} to={view.answered / view.total} />
+              <CaseSquares done={view.answered} total={view.total} breakAfter={view.breakAfter} />
+            </>
+          }
+        >
           <p>{t.studyBreakText(view.answered, view.total)}</p>
           <p className="study-note">{t.studyBreakLater}</p>
           <div className="study-actions">
@@ -185,6 +198,20 @@ export function Participant({ sessionId }: { sessionId: string }) {
     );
   }
 
+  // Between two cases, so it is in nobody's decision time: the next case is mounted, and timed, after it.
+  if (recorded) {
+    const done = view.answered + 1;
+    return (
+      <div className="study-recorded" role="status">
+        <Syringe from={view.answered / view.total} to={done / view.total} />
+        <p>
+          <strong>{t.studyRecorded}</strong>
+        </p>
+        <CaseSquares done={done} total={view.total} breakAfter={view.breakAfter} />
+      </div>
+    );
+  }
+
   const trial = view.trials.find((x) => x.index === view.answered);
   if (trial) {
     return (
@@ -194,7 +221,17 @@ export function Participant({ sessionId }: { sessionId: string }) {
         glossary={view.glossary}
         heading={t.studyProgress(trial.index + 1, view.total)}
         progress={<CaseSquares done={view.answered} total={view.total} breakAfter={view.breakAfter} />}
-        onSubmit={(answer) => save(() => answerCase(sessionId, { trialIndex: trial.index, ...answer }), { answered: view.answered + 1 })}
+        onSubmit={async (answer) => {
+          const problem = await save(async () => {
+            await answerCase(sessionId, { trialIndex: trial.index, ...answer });
+            if (motionAllowed()) {
+              setRecorded(true);
+              await new Promise((done) => setTimeout(done, recordedMs));
+            }
+          }, { answered: view.answered + 1 });
+          setRecorded(false);
+          return problem;
+        }}
       />
     );
   }

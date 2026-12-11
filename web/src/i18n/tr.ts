@@ -335,6 +335,8 @@ export const tr: Messages = {
   studyConcernBy: (time: string, by: string) => `${time} · ${by}`,
   studyAiTitle: 'Yapay zekâ uyarısı',
   studyAiLevel: (level: string) => (level === 'High' ? 'Yüksek risk' : level === 'Medium' ? 'Orta risk' : 'Düşük risk'),
+  studyYourDecision: 'Bu hastanın kararı sizde.',
+  studyRecorded: 'Kararınız kaydedildi',
   studyDecisionQ: 'Şimdi ne yaparsınız?',
   studyDecisionName: (d: string) => (d === 'CallDoctor' ? 'Doktoru çağır' : d === 'IncreaseMonitoring' ? 'Daha sık ölç' : 'Plana göre devam et'),
   studyConfidenceQ: 'Ne kadar eminsiniz?',

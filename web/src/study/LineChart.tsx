@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import { useSeen } from './motion';
 import { useT } from '../i18n/LanguageProvider';
 import type { StudyCondition } from './studyClient';
 
@@ -19,6 +20,7 @@ const ticks = [0, 25, 50, 75, 100];
 /** Percentages over an ordered axis, one line per kind of screen. Arrow keys or the pointer read the values at one place. */
 export function LineChart({ label, axis, places, lines }: { label: string; axis: string; places: string[]; lines: Line[] }) {
   const { t } = useT();
+  const [chart, seen] = useSeen<HTMLDivElement>();
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(560);
   const [at, setAt] = useState<number | null>(null);
@@ -47,7 +49,7 @@ export function LineChart({ label, axis, places, lines }: { label: string; axis:
   const shown = at === null || at > last ? null : at;
 
   return (
-    <div className="line-chart">
+    <div ref={chart} className="line-chart" data-seen={seen}>
       <ul className="line-legend">
         {lines.map((l) => {
           const value = l.values[shown ?? last];

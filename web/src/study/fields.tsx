@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from 'react';
+import { useId, type CSSProperties, type ReactNode } from 'react';
 import { useT } from '../i18n/LanguageProvider';
 
 interface ChoicesProps<T> {
@@ -10,17 +10,20 @@ interface ChoicesProps<T> {
   columns: 2 | 5 | 7 | 11;
   /** Words for the two ends of a number scale. */
   ends?: [string, string];
+  /** An amount: every step below the chosen one is filled too. */
+  fills?: boolean;
 }
 
 /** One question answered with large press targets; nothing is chosen beforehand. */
-export function Choices<T extends string | number | boolean>({ question, options, value, onChange, columns, ends }: ChoicesProps<T>) {
+export function Choices<T extends string | number | boolean>({ question, options, value, onChange, columns, ends, fills }: ChoicesProps<T>) {
   const id = useId();
+  const chosen = options.findIndex((o) => o.value === value);
   return (
     <fieldset className="choice-group" role="radiogroup" aria-labelledby={id}>
       <legend id={id}>{question}</legend>
       <div className={`choices choices-${columns}`}>
-        {options.map((o) => (
-          <label key={String(o.value)} className="choice">
+        {options.map((o, i) => (
+          <label key={String(o.value)} className="choice" data-filled={(fills && i < chosen) || undefined} style={{ '--i': i } as CSSProperties}>
             <input type="radio" name={id} checked={value === o.value} onChange={() => onChange(o.value)} />
             <span>{o.label}</span>
           </label>

@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { useT } from '../i18n/LanguageProvider';
 import { Analysis } from './Analysis';
 import { LineChart, type Line } from './LineChart';
+import { useSeen } from './motion';
+import { CaseSquares } from './Split';
 import { fetchReport, screenOf, type ReportScreen, type ReportTally, type StudyCondition, type StudyReport } from './studyClient';
 
 const percent = (part: number, whole: number) => Math.round((100 * part) / whole);
@@ -42,6 +44,34 @@ const share = (screens: ReportTally[], condition: StudyCondition) => {
   const tally = screens.find((s) => s.condition === condition);
   return tally && tally.answers > 0 ? (100 * tally.correct) / tally.answers : null;
 };
+
+function Bars({ bars, baseline }: { bars: Bar[]; baseline: number | null }) {
+  const { t } = useT();
+  const [list, seen] = useSeen<HTMLUListElement>();
+  return (
+    <ul ref={list} className="bars" data-seen={seen}>
+      {bars.map((b, i) => {
+        const value = percent(b.right, b.of);
+        return (
+          <li key={b.key} style={{ '--i': i } as CSSProperties}>
+            <span className="bar-name">
+              {b.screen}
+              {b.cue && <small>{b.cue}</small>}
+            </span>
+            <span className="bar-track" aria-hidden="true">
+              <span className="bar" style={{ width: `${value}%` }} />
+              {baseline !== null && <span className="bar-base" style={{ left: `${baseline}%` }} />}
+            </span>
+            <span className="bar-value">
+              {t.studyPercent(value)}
+              <small>{t.reportOf(b.right, b.of)}</small>
+            </span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
 
 /** The researcher's report: the completed sessions counted and averaged by the server. Descriptive; the test is the R model. */
 export function Report() {
@@ -102,6 +132,7 @@ export function Report() {
           <dd>
             {n}
             {report.plan && <small> / {report.plan.participants}</small>}
+            {report.plan && <CaseSquares done={n} total={Math.max(n, report.plan.participants)} breakAfter={null} />}
           </dd>
         </div>
         <div>
@@ -181,27 +212,7 @@ export function Report() {
           <section className="study-card">
             <h2>{t.reportCorrectTitle}</h2>
             <p className="study-note">{t.reportCorrectNote}</p>
-            <ul className="bars">
-              {bars.map((b) => {
-                const value = percent(b.right, b.of);
-                return (
-                  <li key={b.key}>
-                    <span className="bar-name">
-                      {b.screen}
-                      {b.cue && <small>{b.cue}</small>}
-                    </span>
-                    <span className="bar-track" aria-hidden="true">
-                      <span className="bar" style={{ width: `${value}%` }} />
-                      {baseline !== null && <span className="bar-base" style={{ left: `${baseline}%` }} />}
-                    </span>
-                    <span className="bar-value">
-                      {t.studyPercent(value)}
-                      <small>{t.reportOf(b.right, b.of)}</small>
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
+            <Bars bars={bars} baseline={baseline} />
             {baseline !== null && bars.length > 1 && <p className="study-note small bar-key">{t.reportBaseline}</p>}
             {followed.map((s) => (
               <p key={s.condition}>{t.reportFollowed(name(s), percent(s.wrongCueFollowed, s.wrongCueAnswers))}</p>

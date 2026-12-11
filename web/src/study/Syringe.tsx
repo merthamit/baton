@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from 'react';
+import { useId, useState, type CSSProperties, type ReactNode } from 'react';
 
 // Upright, centred on x = 0, needle down; the whole drawing is then tilted. Each part is stacked from dashed copies, which
 // gives it a side face without any shading.
@@ -22,11 +22,25 @@ function Solid({ d, children }: { d: string; children?: ReactNode }) {
 
 const steps = (from: number, to: number, step: number) => Array.from({ length: Math.floor((to - from) / step) + 1 }, (_, i) => from + i * step);
 
-/** A syringe drawn in dashed lines for the dark plates. When it appears the plunger goes down once and a drop falls. Decoration. */
-export function Syringe() {
+// How far the plunger is moved for a share already given: 0 is a full barrel, 1 an empty one.
+const travel = (given: number) => `${(-52 + 148 * given).toFixed(1)}px`;
+
+/**
+ * A syringe drawn in dashed lines for the dark plates: full at the start of the session, half empty at the break, empty at
+ * the end. The plunger goes once from one level to the other, again when the pointer comes over it. Decoration.
+ */
+export function Syringe({ from, to }: { from: number; to: number }) {
   const id = useId();
+  const [run, setRun] = useState(0);
   return (
-    <svg className="syringe" viewBox="-226 -118 336 478" aria-hidden="true" focusable="false">
+    <svg
+      className="syringe"
+      viewBox="-226 -122 342 482"
+      aria-hidden="true"
+      focusable="false"
+      style={{ '--from': travel(from), '--to': travel(to) } as CSSProperties}
+      onPointerEnter={() => setRun(run + 1)}
+    >
       <clipPath id={id}>
         <path d="M-29 53H29V229L9 243V268H-9V243L-29 229Z" />
       </clipPath>
@@ -37,7 +51,7 @@ export function Syringe() {
         <rect x={84} y={176} width={22} height={22} data-level={1} />
         <rect x={-40} y={296} width={22} height={22} data-level={1} />
       </g>
-      <g transform="rotate(32)">
+      <g key={run} transform="rotate(32)">
         <g className="syringe-plunger">
           <Solid d={plunger} />
         </g>
@@ -61,7 +75,7 @@ export function Syringe() {
         </Solid>
       </g>
       {/* Outside the tilt, so it falls straight down. */}
-      <path className="syringe-drop" d="M-203 324Q-197 333 -197 337A6 6 0 0 1 -209 337Q-209 333 -203 324Z" />
+      <path key={`drop-${run}`} className="syringe-drop" data-falls={to > from || undefined} d="M-203 324Q-197 333 -197 337A6 6 0 0 1 -209 337Q-209 333 -203 324Z" />
     </svg>
   );
 }

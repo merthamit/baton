@@ -335,6 +335,8 @@ export const en = {
   studyConcernBy: (time: string, by: string) => `${time} · ${by}`,
   studyAiTitle: 'AI alert',
   studyAiLevel: (level: string): string => (level === 'High' ? 'High risk' : level === 'Medium' ? 'Medium risk' : 'Low risk'),
+  studyYourDecision: 'This patient is your decision.',
+  studyRecorded: 'Your decision is recorded',
   studyDecisionQ: 'What do you do now?',
   studyDecisionName: (d: string): string => (d === 'CallDoctor' ? 'Call the doctor' : d === 'IncreaseMonitoring' ? 'Measure more often' : 'Continue as planned'),
   studyConfidenceQ: 'How sure are you?',

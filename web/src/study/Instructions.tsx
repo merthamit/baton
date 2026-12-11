@@ -10,7 +10,7 @@ export function Instructions({ withAi, onDone }: { withAi: boolean; onDone: () =
   const { t } = useT();
   return (
     <article className="study-case">
-      <Split title={t.studyHowTitle} art={<Syringe />}>
+      <Split title={t.studyHowTitle} art={<Syringe from={0.3} to={0} />}>
         <ul className="study-how">
           <li>{t.studyHowNews2}</li>
           <li>{t.studyHowConcern}</li>

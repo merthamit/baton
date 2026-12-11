@@ -157,7 +157,7 @@
 }
 
 .study-plate > .syringe,
-.study-plate > .case-squares {
+.study-plate > .case-squares:only-of-type {
   margin-top: auto;
 }
 
@@ -191,6 +191,10 @@
 .syringe-outline {
   stroke-width: 1.3;
   stroke-dasharray: 4 2;
+}
+
+.syringe-plunger {
+  transform: translateY(var(--to));
 }
 
 .syringe-empty {
@@ -289,7 +293,7 @@
   grid-template-columns: repeat(12, 1fr);
   width: 100%;
   max-width: 300px;
-  padding-top: 120px;
+  padding-top: 24px;
 }
 
 .study-plate .case-squares span[data-gap] {
@@ -514,8 +518,126 @@
   font-size: 0.9rem;
 }
 
+/* Where the nurse decides: the one dark, heavy part of a case, the same on every screen. Its own tokens, so everything in
+   it follows. */
 .study-answer {
-  gap: 24px;
+  --panel: #1a1b27;
+  --ink: var(--plate-ink);
+  --muted: var(--plate-muted);
+  --line: #43475c;
+  --accent: #a198ff;
+  --accent-hover: #bdb7ff;
+  --accent-soft: #3a3290;
+  --confirm: var(--accent);
+  --confirm-hover: var(--accent-hover);
+  --on-solid: #0d0d12;
+  --bad: #ffa3a3;
+  gap: 26px;
+  background: var(--plate) radial-gradient(rgb(164 172 185 / 16%) 1px, transparent 1px) 0 0 / 18px 18px;
+  color: var(--ink);
+}
+
+.answer-steps {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.answer-steps span {
+  height: 4px;
+  background: linear-gradient(var(--accent), var(--accent)) no-repeat 0 0 / 0 100% var(--line);
+}
+
+.answer-steps span[data-on] {
+  background-size: 100% 100%;
+}
+
+.answer-lead {
+  color: var(--muted);
+}
+
+.decision legend {
+  font-size: 2rem;
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  margin-bottom: 14px;
+}
+
+.answer-lead + .decision {
+  margin-top: -20px;
+}
+
+.decision .choices {
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+.decision .choice > span {
+  min-height: 64px;
+  font-size: 1.2rem;
+  font-weight: 600;
+}
+
+.decision .choice input:checked + span {
+  box-shadow: 0 0 0 4px var(--accent-soft);
+}
+
+.choice[data-filled] > span {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.study-answer .study-actions .btn {
+  min-height: 60px;
+  font-size: 1.1rem;
+}
+
+.study-answer .study-actions .btn:disabled {
+  opacity: 1;
+  background: var(--panel);
+  border-color: var(--line);
+  color: var(--muted);
+}
+
+/* Between two cases. */
+.study-recorded {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 18px;
+  min-height: min(70vh, 640px);
+  padding: 32px 20px;
+  border-radius: 6px;
+  background: var(--plate) radial-gradient(rgb(164 172 185 / 16%) 1px, transparent 1px) 0 0 / 18px 18px;
+  color: var(--plate-ink);
+}
+
+.study-recorded .syringe {
+  width: 240px;
+}
+
+.study-recorded strong {
+  font-size: clamp(1.8rem, 1.2rem + 1.8vw, 2.6rem);
+  font-weight: 400;
+  letter-spacing: -0.02em;
+}
+
+.study-recorded .case-squares {
+  justify-content: center;
+}
+
+.study-recorded .case-squares span {
+  border-color: var(--pixel-2);
+}
+
+.study-recorded .case-squares span[data-on] {
+  background: var(--pixel-2);
+}
+
+.stat-row .case-squares {
+  margin-top: 14px;
+  max-width: 357px;
 }
 
 /* The narrow answer column: the long scale in two rows, the confidence words small enough for five across. */
@@ -1194,8 +1316,17 @@
 
 @media (max-width: 720px) {
   .choices-3,
-  .choices-5 {
+  .study-body .choices-5 {
     grid-template-columns: 1fr;
+  }
+
+  .case-side .choices-5 {
+    gap: 6px;
+  }
+
+  .case-side .choice > .choice-stack {
+    padding-inline: 1px;
+    font-size: 0.75rem;
   }
 
   .study-body .choices-7 {
@@ -1228,19 +1359,20 @@
   }
 }
 
-/* Motion plays once when a page or the report opens. Nothing moves on a case: its time is measured. */
+/* Motion. Pages and charts move once when they open; on a case nothing moves until something is pressed, because the time
+   to the decision is measured. */
 @media (prefers-reduced-motion: no-preference) {
   .syringe-plunger {
-    animation: plunge 2.6s 0.5s cubic-bezier(0.45, 0, 0.2, 1) backwards;
+    animation: plunge 2.4s 0.4s cubic-bezier(0.45, 0, 0.2, 1) backwards;
   }
 
   .syringe-fluid,
   .syringe-side {
-    animation: run-lines 3.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+    animation: run-lines 3.4s cubic-bezier(0.2, 0.7, 0.2, 1);
   }
 
-  .syringe-drop {
-    animation: drop 2.4s 1.9s ease-in backwards;
+  .syringe-drop[data-falls] {
+    animation: drop 2.2s 1.7s ease-in backwards;
   }
 
   .syringe-squares rect {
@@ -1263,29 +1395,134 @@
     animation-delay: 0.6s;
   }
 
-  .line {
-    stroke-dasharray: 1;
-    animation: draw-line 1.1s cubic-bezier(0.3, 0, 0.1, 1);
+  /* Pages outside the cases and the report: each part follows the one above it. */
+  .study-plate > h2,
+  .study-plate > p,
+  .study-body > *,
+  .study-report > *,
+  .study-end > p {
+    animation: rise 0.6s cubic-bezier(0.16, 1, 0.3, 1) backwards;
   }
 
-  .bar,
-  .effect-range {
-    animation: grow 0.8s cubic-bezier(0.2, 0.8, 0.2, 1);
+  .study-plate > p,
+  .study-body > :nth-child(2),
+  .study-report > :nth-child(2) {
+    animation-delay: 0.08s;
+  }
+
+  .study-body > :nth-child(n + 3),
+  .study-report > :nth-child(n + 3),
+  .study-end > p {
+    animation-delay: 0.16s;
+  }
+
+  .study-plate .case-squares span[data-on],
+  .stat-row .case-squares span[data-on] {
+    animation: pop 0.35s calc(0.3s + var(--i) * 35ms) cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+
+  .line {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+  }
+
+  .line-chart[data-seen] .line {
+    stroke-dashoffset: 0;
+    transition: stroke-dashoffset 1.6s cubic-bezier(0.3, 0, 0.1, 1);
+  }
+
+  .line-chart[data-seen] [data-line='B'] .line {
+    transition-delay: 0.15s;
+  }
+
+  .line-chart[data-seen] [data-line='C'] .line {
+    transition-delay: 0.3s;
+  }
+
+  .bar {
+    transform: scaleX(0);
     transform-origin: left;
   }
 
+  .bars[data-seen] .bar {
+    transform: none;
+    transition: transform 0.9s calc(var(--i) * 90ms) cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .effects li {
+    animation: rise 0.5s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+
   .effect-range {
-    transform-origin: center;
+    animation: grow 0.9s 0.15s cubic-bezier(0.16, 1, 0.3, 1) backwards;
   }
 
   .analysis-busy::after {
     animation: sweep 1.2s ease-in-out infinite alternate;
   }
+
+  /* On a case: only the answer to a press. */
+  .study .btn,
+  .choice > span,
+  .rank {
+    transition:
+      background-color 0.18s,
+      border-color 0.18s,
+      color 0.18s,
+      box-shadow 0.3s cubic-bezier(0.16, 1, 0.3, 1),
+      transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .study .btn:not(:disabled):active,
+  .choice:active > span,
+  .rank:active {
+    transform: scale(0.97);
+  }
+
+  .choice[data-filled] > span {
+    animation: fill 0.3s calc(var(--i) * 28ms) ease-out backwards;
+  }
+
+  .answer-steps span {
+    transition: background-size 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .study-recorded {
+    animation: appear 0.2s;
+  }
+
+  .study-recorded p {
+    animation: rise 0.5s 0.15s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+
+  .study-recorded .syringe-plunger {
+    animation: plunge 0.7s 0.15s cubic-bezier(0.45, 0, 0.2, 1) backwards;
+  }
+
+  .study-recorded .syringe-fluid,
+  .study-recorded .syringe-side,
+  .study-recorded .syringe-squares rect {
+    animation: none;
+  }
+
+  .study-recorded .syringe-drop {
+    animation: drip 0.6s 0.6s ease-in both;
+  }
+}
+
+@media print {
+  .bar {
+    transform: none;
+  }
+
+  .line {
+    stroke-dashoffset: 0;
+  }
 }
 
 @keyframes plunge {
   from {
-    transform: translateY(-42px);
+    transform: translateY(var(--from));
   }
 }
 
@@ -1318,6 +1555,23 @@
   }
 }
 
+@keyframes drip {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+
+  40% {
+    opacity: 1;
+    transform: none;
+  }
+
+  to {
+    opacity: 0;
+    transform: translateY(22px);
+  }
+}
+
 @keyframes settle {
   from {
     opacity: 0;
@@ -1325,9 +1579,30 @@
   }
 }
 
-@keyframes draw-line {
+@keyframes rise {
   from {
-    stroke-dashoffset: 1;
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+}
+
+@keyframes fill {
+  from {
+    background: var(--panel);
+    border-color: var(--line);
+  }
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
   }
 }
 
