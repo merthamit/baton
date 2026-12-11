@@ -56,7 +56,7 @@ high (≥44 px for the main actions on touch).
 - The answer part of a case is the one dark, heavy surface on it: a large question, full-width decisions, a worry scale
   that fills up, three lines that light as each question is answered. It is the same for every kind of screen.
 - Motion plays once when a page, a chart or the report comes into view, and not at all with reduced motion. On a case
-  only the cue's filled blocks glow, slowly, until the decision is pressed; its decision time is measured. A short "recorded" moment sits between two
+  only the cue moves until the decision is pressed: its filled blocks glow and two lights follow its edge; its decision time is measured. A short "recorded" moment sits between two
   cases, outside both times, and the syringe empties by one step.
 - Report: one colour per kind of screen in the line charts (checked for colour blindness in both themes), one colour for
   bars, every value also in text or a table.

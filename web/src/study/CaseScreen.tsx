@@ -34,6 +34,17 @@ function Strength({ filled }: { filled: number }) {
   );
 }
 
+/** Two lights that leave opposite corners and follow the edge of a cue, each with a fading tail. The same for both cues. */
+function EdgeLight() {
+  return (
+    <svg className="edge-light" aria-hidden="true" focusable="false">
+      {['edge', 'tail', 'body', 'head'].map((part) => (
+        <rect key={part} className={part} pathLength={100} />
+      ))}
+    </svg>
+  );
+}
+
 /**
  * One study case: the patient, every set scored by the engine, the cue of this trial's condition (if any), then the
  * decision, how worried (0–10) and how sure. Decision time runs from the first paint to the last decision press, in whole
@@ -140,6 +151,7 @@ export function CaseScreen({ view, glossary = noTerms, heading, note, nextLabel,
         <div className="case-side" data-deciding={decision === null || undefined}>
           {view.concern && (
             <section className="case-cell cue" aria-label={t.studyConcernTitle}>
+              <EdgeLight />
               <h3>{t.studyConcernTitle}</h3>
               <p className="cue-level">
                 <Strength filled={view.concern.level} />
@@ -152,6 +164,7 @@ export function CaseScreen({ view, glossary = noTerms, heading, note, nextLabel,
 
           {view.aiAlert && (
             <section className="case-cell cue" aria-label={t.studyAiTitle}>
+              <EdgeLight />
               <h3>{t.studyAiTitle}</h3>
               <p className="cue-level">
                 <Strength filled={{ Low: 1, Medium: 2, High: 3 }[view.aiAlert.level]} />
