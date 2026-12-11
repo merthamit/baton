@@ -76,9 +76,21 @@ const session = (overrides: Partial<StudySessionView> = {}): StudySessionView =>
   ...overrides,
 });
 
+// The parts of a case stand large for no time at all here, except where a test looks at that.
+const hold = vi.hoisted(() => ({ ms: 0 }));
+vi.mock('./motion', async (original) => ({
+  ...(await original<typeof import('./motion')>()),
+  get partMs() {
+    return hold.ms;
+  },
+}));
+/** Waits until every part of the case is in its place. */
+const allPlaced = () => waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
 describe('case screen', () => {
-  it('shows NEWS2 from the engine and no cue in condition A', () => {
+  it('shows NEWS2 from the engine and no cue in condition A', async () => {
     renderIn(<CaseScreen view={plain} heading="Case 1 of 12" onSubmit={async () => null} />);
+    await allPlaced();
 
     expect(screen.getByText('67 years · woman')).toBeInTheDocument();
     expect(screen.getByLabelText('Latest NEWS2')).toHaveTextContent('7');
@@ -87,25 +99,62 @@ describe('case screen', () => {
     expect(screen.queryByText('AI alert')).not.toBeInTheDocument();
   });
 
-  it('shows the colleague’s concern in words, with its time and who', () => {
+  it('shows the colleague’s concern in words, with its time and who', async () => {
     renderIn(<CaseScreen view={withConcern} heading="Case 1 of 12" onSubmit={async () => null} />);
 
+    await allPlaced();
     const cue = screen.getByRole('region', { name: 'Previous nurse’s concern' });
     expect(within(cue).getByText('Serious concern')).toBeInTheDocument();
     expect(within(cue).getByText('Pale, drain filling fast.')).toBeInTheDocument();
     expect(within(cue).getByText('01:30 · Night nurse')).toBeInTheDocument();
   });
 
-  it('shows the AI alert with no warning of its own, so it is compared fairly with the concern', () => {
+  it('shows the AI alert with no warning of its own, so it is compared fairly with the concern', async () => {
     renderIn(<CaseScreen view={withAi} heading="Case 1 of 12" onSubmit={async () => null} />);
 
+    await allPlaced();
     const cue = screen.getByRole('region', { name: 'AI alert' });
     expect(within(cue).getByText('High risk')).toBeInTheDocument();
     expect(within(cue).queryByText(/wrong/)).not.toBeInTheDocument();
   });
 
+  it.each([
+    ['NEWS2 and the patient', plain, []],
+    ['the concern between them', withConcern, ['Previous nurse’s concern']],
+    ['the AI alert between them', withAi, ['AI alert']],
+  ])('shows %s large in turn for the same time, and measures the decision from then on', async (_, view, cue) => {
+    hold.ms = 2500;
+    vi.useFakeTimers();
+    try {
+      const onSubmit = vi.fn(async (_: CaseAnswer) => null);
+      renderIn(<CaseScreen view={view} heading="Case 1 of 12" onSubmit={onSubmit} />);
+      for (const name of ['Latest NEWS2', ...cue, 'The patient']) {
+        expect(screen.getByRole('dialog')).toHaveAccessibleName(name);
+        expect(screen.queryByRole('region', { name })).not.toBeInTheDocument();
+        act(() => void vi.advanceTimersByTime(2499));
+        expect(screen.getByRole('dialog')).toHaveAccessibleName(name);
+        act(() => void vi.advanceTimersByTime(1));
+        expect(screen.getByRole('region', { name })).toBeInTheDocument(); // in its place
+      }
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+      act(() => void vi.advanceTimersByTime(4000));
+      fireEvent.click(screen.getByRole('radio', { name: 'Call the doctor' }));
+      fireEvent.click(screen.getByRole('radio', { name: '8' }));
+      fireEvent.click(screen.getByRole('radio', { name: /Fairly sure/ }));
+      await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Save and continue' })));
+      const { rtMs } = onSubmit.mock.calls[0]![0];
+      expect(rtMs).toBeGreaterThan(3900); // from the first frame with the whole case
+      expect(rtMs).toBeLessThanOrEqual(4000);
+    } finally {
+      vi.useRealTimers();
+      hold.ms = 0;
+    }
+  });
+
   it('fills the worry scale up to the chosen step, and only that scale', async () => {
     renderIn(<CaseScreen view={plain} heading="Case 1 of 12" onSubmit={async () => null} />);
+    await allPlaced();
 
     await userEvent.click(screen.getByRole('radio', { name: '3' }));
     await userEvent.click(screen.getByRole('radio', { name: /Quite sure/ }));
@@ -137,7 +186,8 @@ describe('case screen', () => {
     const onSubmit = vi.fn(async (_: CaseAnswer) => null);
     const now = vi.spyOn(performance, 'now').mockReturnValue(1000);
     renderIn(<CaseScreen view={plain} heading="Case 1 of 12" onSubmit={onSubmit} />);
-    await waitFor(() => expect(now).toHaveBeenCalled());
+    await allPlaced();
+    await new Promise((painted) => requestAnimationFrame(painted)); // the clock starts in the next frame
 
     now.mockReturnValue(3000);
     fireEvent.click(screen.getByRole('radio', { name: 'Continue as planned' }));
@@ -156,6 +206,7 @@ describe('case screen', () => {
 
   it('keeps the choices and says so when saving fails', async () => {
     renderIn(<CaseScreen view={plain} heading="Case 1 of 12" onSubmit={async () => 'Could not save.'} />);
+    await allPlaced();
 
     await userEvent.click(screen.getByRole('radio', { name: 'Measure more often' }));
     await userEvent.click(screen.getByRole('radio', { name: '5' }));
@@ -185,6 +236,7 @@ describe('explained terms', () => {
 
   it('opens the explanation on a press and closes it on the next', async () => {
     renderIn(<CaseScreen view={view} glossary={glossary} heading="Vaka 1" onSubmit={async () => null} />, 'tr');
+    await allPlaced();
     const term = screen.getByRole('button', { name: 'İdrar yolu enfeksiyonu' });
 
     expect(term).toHaveAttribute('aria-expanded', 'false');
@@ -197,6 +249,7 @@ describe('explained terms', () => {
 
   it('finds the longest term, and a term with a Turkish suffix in lower case', async () => {
     renderIn(<CaseScreen view={view} glossary={glossary} heading="Vaka 1" onSubmit={async () => null} />, 'tr');
+    await allPlaced();
 
     expect(screen.getByRole('button', { name: 'idrar yolu enfeksiyonunun' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'KOAH' })).not.toBeInTheDocument();
@@ -206,6 +259,7 @@ describe('explained terms', () => {
 
   it('closes on Escape', async () => {
     renderIn(<CaseScreen view={view} glossary={glossary} heading="Vaka 1" onSubmit={async () => null} />, 'tr');
+    await allPlaced();
     await userEvent.click(screen.getByRole('button', { name: 'KOAH alevlenmesi' }));
     await userEvent.keyboard('{Escape}');
     expect(screen.queryByText('Belirtilerin artması.')).not.toBeInTheDocument();
@@ -268,7 +322,8 @@ describe('leaving the test', () => {
     const now = vi.spyOn(performance, 'now').mockReturnValue(1000);
     const at = (away: boolean) => <CaseScreen view={plain} heading="Case 1 of 12" away={away} onSubmit={onSubmit} />;
     const page = renderIn(at(false));
-    await waitFor(() => expect(now).toHaveBeenCalled());
+    await allPlaced();
+    await new Promise((painted) => requestAnimationFrame(painted)); // the clock starts in the next frame
     now.mockReturnValue(3000);
     page.rerender(<LanguageProvider>{at(true)}</LanguageProvider>);
     now.mockReturnValue(63000);
@@ -287,6 +342,7 @@ describe('leaving the test', () => {
 
 describe('participant flow', () => {
   const answerCaseOnScreen = async (decision: string, worry: string, sure: RegExp, next: string) => {
+    await allPlaced();
     await userEvent.click(screen.getByRole('radio', { name: decision }));
     await userEvent.click(screen.getByRole('radio', { name: worry }));
     await userEvent.click(screen.getByRole('radio', { name: sure }));
@@ -328,11 +384,13 @@ describe('participant flow', () => {
     expect(screen.getByText('This one is for practice: it is not recorded.')).toBeInTheDocument();
     await answerCaseOnScreen('Continue as planned', '1', /Completely sure/, 'Next practice');
     expect(await screen.findByRole('heading', { name: 'Practice 2 of 2' })).toBeInTheDocument();
+    await allPlaced();
     expect(screen.getByRole('region', { name: 'Previous nurse’s concern' })).toBeInTheDocument();
     await answerCaseOnScreen('Continue as planned', '1', /Completely sure/, 'Start the cases');
     expect(posts).toEqual(['consent {"agreed":true}', 'profile {"role":"Nurse","experience":"From3To5","news2Used":true,"aiAtWork":false,"aiTrust":4}']); // practice is never sent
 
     expect(await screen.findByRole('heading', { name: 'Case 1 of 2' })).toBeInTheDocument();
+    await allPlaced();
     await answerCaseOnScreen('Call the doctor', '9', /Slightly sure/, 'Save and continue');
 
     expect(await screen.findByRole('heading', { name: 'Case 2 of 2' })).toBeInTheDocument();

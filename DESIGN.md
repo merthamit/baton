@@ -52,6 +52,8 @@ high (≥44 px for the main actions on touch).
   the risk tiers. The concern and the AI alert share one plain cell; neither may look stronger than the other.
   It is a tinted cell with one quiet violet for the level, its three blocks and the lights on its edge; the colour
   does not change with the level.
+- The parts of a case arrive one at a time, large over a darkened case for 1.2 seconds, and move to their place by
+  themselves: NEWS2, the cue if there is one, the patient. One size, one time and one movement for all.
 - Pages outside the cases join a dark plate with a large heading to a light content panel. The plate carries a syringe
   drawn in dashed lines.
 - The answer part of a case is the one dark, heavy surface on it: a large question, full-width decisions, a worry scale

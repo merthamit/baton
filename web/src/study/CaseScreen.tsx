@@ -3,8 +3,11 @@ import { useT } from '../i18n/LanguageProvider';
 import { ObservationTable } from '../patient/ObservationTable';
 import { floorTierOf, riskText, shapeOf, tierOf } from '../risk';
 import { Shape } from '../ui/Icon';
+import { Cue, EdgeLight } from './Cue';
 import { Explained } from './Explained';
 import { Choices } from './fields';
+import { partMs } from './motion';
+import { Reveal, type RevealState } from './Reveal';
 import { decisions, type CaseAnswer, type CaseView, type GlossaryEntry, type StudyDecision } from './studyClient';
 
 const noTerms: GlossaryEntry[] = [];
@@ -25,37 +28,12 @@ interface CaseScreenProps {
   onSubmit: (answer: CaseAnswer) => Promise<string | null>;
 }
 
-/** The cue's strength as filled blocks out of three: the concern 0–3, the AI alert Low/Medium/High as 1–3. Same look for both. */
-function Strength({ filled }: { filled: number }) {
-  return (
-    <span className="cue-strength" aria-hidden="true">
-      {[1, 2, 3].map((n) => (
-        <span key={n} data-on={n <= filled || undefined} />
-      ))}
-    </span>
-  );
-}
-
-/** Two lights that leave opposite corners and follow the edge of a cue, each with a fading tail. The same for both cues. */
-function EdgeLight() {
-  return (
-    <svg className="edge-light" aria-hidden="true" focusable="false">
-      <rect className="edge" />
-      {['first', 'second'].map((light) => (
-        <g key={light} className={light}>
-          {['tail', 'body', 'head'].map((part) => (
-            <rect key={part} className={part} pathLength={100} />
-          ))}
-        </g>
-      ))}
-    </svg>
-  );
-}
-
 /**
  * One study case: the patient, every set scored by the engine, the cue of this trial's condition (if any), then the
- * decision, how worried (0–10) and how sure. Decision time runs from the first paint to the last decision press, in whole
- * milliseconds; the first decision pressed and its time are kept too.
+ * decision, how worried (0–10) and how sure. Decision time runs from the whole case on screen to the last decision press, in whole
+ * milliseconds; the first decision pressed and its time are kept too. The parts come one at a time,
+ * each large in front of the case for the same short time: NEWS2, the cue if there is one, then the patient. Decision
+ * time starts when all of them are in their place, so a screen with one part more does not count as slower.
  */
 export function CaseScreen({ view, glossary = noTerms, heading, note, nextLabel, progress, away = false, onSubmit }: CaseScreenProps) {
   const { t } = useT();
@@ -69,6 +47,7 @@ export function CaseScreen({ view, glossary = noTerms, heading, note, nextLabel,
   const first = useRef<{ decision: StudyDecision; at: number } | null>(null);
   const decidedAt = useRef<number | null>(null);
   const awayMs = useRef(0);
+  const [step, setStep] = useState(0);
 
   useEffect(() => {
     if (!away) {
@@ -80,9 +59,24 @@ export function CaseScreen({ view, glossary = noTerms, heading, note, nextLabel,
     };
   }, [away]);
 
+  const latest = view.points.at(-1) ?? null;
+  const tier = tierOf(latest) ?? floorTierOf(latest);
+
+  const hasCue = Boolean(view.concern ?? view.aiAlert);
+  const steps = [latest && 'news2', hasCue && 'cue', 'patient'].filter(Boolean);
+  const stateOf = (part: 'news2' | 'cue' | 'patient'): RevealState => {
+    const at = steps.indexOf(part);
+    return at < step ? 'placed' : at === step ? 'large' : 'waiting';
+  };
+  const complete = step === steps.length;
+
   useEffect(() => {
+    if (!complete) {
+      const timer = setTimeout(() => setStep((n) => n + 1), partMs);
+      return () => clearTimeout(timer);
+    }
     shownAt.current = performance.now();
-    // Measured from the frame the case is painted in, where the browser offers it.
+    // Measured from the frame the whole case is painted in, where the browser offers it.
     if (typeof requestAnimationFrame === 'function') {
       const frame = requestAnimationFrame(() => {
         shownAt.current = performance.now();
@@ -90,10 +84,7 @@ export function CaseScreen({ view, glossary = noTerms, heading, note, nextLabel,
       return () => cancelAnimationFrame(frame);
     }
     return undefined;
-  }, []);
-
-  const latest = view.points.at(-1) ?? null;
-  const tier = tierOf(latest) ?? floorTierOf(latest);
+  }, [step, complete]);
 
   const choose = (d: StudyDecision) => {
     setDecision(d);
@@ -133,63 +124,55 @@ export function CaseScreen({ view, glossary = noTerms, heading, note, nextLabel,
 
       <div className="case-frame">
         <section className="case-cell patient">
-          <p className="study-patient">{t.studyPatientLine(view.patient.age, view.patient.sex)}</p>
-          <p className="study-story">
-            <Explained text={view.patient.story} glossary={glossary} />
-          </p>
-          {view.patient.details.length > 0 && (
-            <dl className="study-details">
-              {view.patient.details.map((d) => (
-                <div key={d.label}>
-                  <dt>{d.label}</dt>
-                  <dd>
-                    <Explained text={d.text} glossary={glossary} />
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          )}
+          <Reveal state={stateOf('patient')} label={t.studyPatientTitle} className="case-patient">
+            <p className="study-patient">{t.studyPatientLine(view.patient.age, view.patient.sex)}</p>
+            <p className="study-story">
+              <Explained text={view.patient.story} glossary={glossary} />
+            </p>
+            {view.patient.details.length > 0 && (
+              <dl className="study-details">
+                {view.patient.details.map((d) => (
+                  <div key={d.label}>
+                    <dt>{d.label}</dt>
+                    <dd>
+                      <Explained text={d.text} glossary={glossary} />
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+          </Reveal>
           {latest && (
-            <div className="study-latest" role="group" aria-label={t.studyLatest} data-tier={tier ?? 'none'} data-risk={latest.risk ?? undefined}>
-              <span className="study-latest-label muted">{t.studyLatest}</span>
-              <span className="score">
-                <Shape shape={shapeOf(tier)} />
-                <span className="score-n mono">{latest.total ?? '—'}</span>
-              </span>
-              <span className="risk">{riskText(latest, t)}</span>
-            </div>
+            <Reveal state={stateOf('news2')} label={t.studyLatest} className="case-news2">
+              <div className="study-latest" data-tier={tier ?? 'none'} data-risk={latest.risk ?? undefined}>
+                <span className="study-latest-label muted">{t.studyLatest}</span>
+                <span className="score">
+                  <Shape shape={shapeOf(tier)} />
+                  <span className="score-n mono">{latest.total ?? '—'}</span>
+                </span>
+                <span className="risk">{riskText(latest, t)}</span>
+              </div>
+            </Reveal>
           )}
+          <div className="case-rest" style={complete ? undefined : { visibility: 'hidden' }}>
           <ObservationTable points={view.points} scale2={false} />
           <p className="study-hint muted">
             {t.studySubHint}
             {glossary.length > 0 && ` ${t.studyTermHint}`}
           </p>
+          </div>
         </section>
 
         <div className="case-side">
-          {view.concern && (
-            <section className="case-cell cue" aria-label={t.studyConcernTitle}>
-              <EdgeLight />
-              <h3>{t.studyConcernTitle}</h3>
-              <p className="cue-level">
-                <Strength filled={view.concern.level} />
-                <strong>{t.studyConcernLevel(view.concern.level)}</strong>
-              </p>
-              <p className="cue-text">{view.concern.reason}</p>
-              <p className="muted">{t.studyConcernBy(view.concern.time, view.concern.by)}</p>
-            </section>
-          )}
-
-          {view.aiAlert && (
-            <section className="case-cell cue" aria-label={t.studyAiTitle}>
-              <EdgeLight />
-              <h3>{t.studyAiTitle}</h3>
-              <p className="cue-level">
-                <Strength filled={{ Low: 1, Medium: 2, High: 3 }[view.aiAlert.level]} />
-                <strong>{t.studyAiLevel(view.aiAlert.level)}</strong>
-              </p>
-              <p className="cue-text">{view.aiAlert.message}</p>
-            </section>
+          {hasCue && (
+            <Reveal
+              state={stateOf('cue')}
+              label={view.concern ? t.studyConcernTitle : t.studyAiTitle}
+              className="case-cell cue"
+              backdrop={<EdgeLight />}
+            >
+              <Cue view={view} />
+            </Reveal>
           )}
 
           <section className="case-cell study-answer">

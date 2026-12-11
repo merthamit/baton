@@ -333,6 +333,7 @@ export const tr: Messages = {
   studyConcernTitle: 'Önceki hemşirenin endişesi',
   studyConcernLevel: (level: number) => ['Endişe yok', 'Hafif endişe', 'Belirgin endişe', 'Ciddi endişe'][level] ?? String(level),
   studyConcernBy: (time: string, by: string) => `${time} · ${by}`,
+  studyPatientTitle: 'Hasta',
   studyAiTitle: 'Yapay zekâ uyarısı',
   studyAiLevel: (level: string) => (level === 'High' ? 'Yüksek risk' : level === 'Medium' ? 'Orta risk' : 'Düşük risk'),
   studyYourDecision: 'Bu hastanın kararı sizde.',

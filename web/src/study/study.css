@@ -528,6 +528,129 @@
   line-height: 1.45;
 }
 
+/* The parts of a case come one at a time, large in front of it: NEWS2, the cue if there is one, the patient. Those still
+   to come are not seen behind; those already shown are in their place. One size, one time and one movement for all. */
+.study .reveal-large {
+  width: min(760px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 0;
+  overflow: hidden;
+  background: var(--panel);
+  color: var(--ink);
+}
+
+.study .reveal-large.cue {
+  border: 0;
+  background: var(--cue-bg);
+}
+
+.reveal-large::backdrop {
+  background: rgb(8 7 18 / 0.78);
+}
+
+.reveal-body {
+  box-sizing: border-box;
+  display: grid;
+  gap: 22px;
+  max-height: calc(100dvh - 34px);
+  overflow: auto;
+  padding: 48px;
+}
+
+.reveal-body > * {
+  margin: 0;
+}
+
+.reveal-place {
+  transform-origin: 0 0;
+}
+
+.reveal-place:focus {
+  outline: none;
+}
+
+.case-patient,
+.case-rest {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+.reveal-large .study-latest {
+  justify-items: start;
+  display: grid;
+  gap: 18px;
+}
+
+.reveal-large .study-latest-label {
+  font-size: 1.35rem;
+  font-weight: 700;
+}
+
+.reveal-large .study-latest .score {
+  font-size: clamp(5rem, 3rem + 9vw, 8.5rem);
+  padding: 0.08em 0.3em;
+  gap: 0.2em;
+}
+
+.reveal-large .study-latest .score-n {
+  font-size: 1em;
+}
+
+.reveal-large .study-latest .shape {
+  width: 0.4em;
+  height: 0.4em;
+}
+
+.reveal-large .study-latest .risk {
+  font-size: clamp(2.2rem, 1.6rem + 2.5vw, 3.2rem);
+}
+
+.reveal-large .study-patient {
+  font-size: clamp(2.2rem, 1.6rem + 2.5vw, 3.2rem);
+}
+
+.reveal-large .study-story {
+  font-size: clamp(1.3rem, 1.1rem + 1vw, 1.6rem);
+}
+
+.reveal-large .study-details {
+  font-size: 1.1rem;
+}
+
+.reveal-large h3 {
+  font-size: 1.35rem;
+}
+
+.reveal-large .cue-level {
+  gap: 22px;
+}
+
+.reveal-large .cue-strength {
+  gap: 10px;
+}
+
+.reveal-large .cue-strength span {
+  height: 24px;
+}
+
+.reveal-large .cue-level strong {
+  font-size: clamp(2.5rem, 1.6rem + 4vw, 4rem);
+}
+
+.reveal-large .cue-text {
+  font-size: clamp(1.35rem, 1.1rem + 1vw, 1.75rem);
+}
+
+@media (max-width: 600px) {
+  .reveal-body {
+    padding: 28px 20px;
+  }
+}
+
 .choice-group {
   border: 0;
   margin: 0;
@@ -1436,7 +1559,7 @@
 }
 
 /* Motion. Pages and charts move once when they open. On a case the cue's blocks glow and two lights run round its edge, in the same
-   way for the concern and the AI alert; nothing else moves before a press, because the time to the
+   way for the concern and the AI alert. Each part of a case arrives large and then moves to its place. Nothing else moves before a press, because the time to the
    decision is measured. */
 @media (prefers-reduced-motion: no-preference) {
   .syringe-plunger {
@@ -1536,6 +1659,11 @@
 
   .analysis-busy::after {
     animation: sweep 1.2s ease-in-out infinite alternate;
+  }
+
+  /* The next part arrives as the last one leaves for its place. */
+  .reveal-large {
+    animation: arrive 0.3s cubic-bezier(0.16, 1, 0.3, 1) backwards;
   }
 
   .cue-strength span[data-on] {
@@ -1693,6 +1821,13 @@
 
   to {
     stroke-dashoffset: calc(var(--length) - 100px);
+  }
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: scale(0.55);
   }
 }
 

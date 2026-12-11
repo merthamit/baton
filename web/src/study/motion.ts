@@ -3,6 +3,9 @@ import { useEffect, useRef, useState } from 'react';
 /** True when the browser allows motion; where it cannot say (tests), there is none. */
 export const motionAllowed = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: no-preference)').matches;
 
+/** How long each part of a case stands large: 0.3 s to arrive, 1.2 s to stand. The same for everyone. */
+export const partMs = 1500;
+
 /** True once the element has been on screen, so a chart far down the page draws itself when it is reached. */
 export function useSeen<T extends Element>() {
   const ref = useRef<T>(null);

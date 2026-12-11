@@ -333,6 +333,7 @@ export const en = {
   studyConcernTitle: 'Previous nurse’s concern',
   studyConcernLevel: (level: number) => ['No concern', 'Mild concern', 'Clear concern', 'Serious concern'][level] ?? String(level),
   studyConcernBy: (time: string, by: string) => `${time} · ${by}`,
+  studyPatientTitle: 'The patient',
   studyAiTitle: 'AI alert',
   studyAiLevel: (level: string): string => (level === 'High' ? 'High risk' : level === 'Medium' ? 'Medium risk' : 'Low risk'),
   studyYourDecision: 'This patient is your decision.',
