@@ -529,7 +529,7 @@
 }
 
 /* The parts of a case come one at a time, large in front of it: NEWS2, the cue if there is one, the patient. Those still
-   to come are not seen behind; those already shown are in their place. One size, one time and one movement for all. */
+   to come are not seen behind; those already shown are in their place. One time and one movement for all. */
 .study .reveal-large {
   width: min(760px, calc(100vw - 32px));
   max-height: calc(100dvh - 32px);
@@ -547,6 +547,11 @@
   background: var(--cue-bg);
 }
 
+/* Wide enough for the whole table of measurements. */
+.study .reveal-large.case-news2 {
+  width: min(960px, calc(100vw - 32px));
+}
+
 .reveal-large::backdrop {
   background: rgb(8 7 18 / 0.78);
 }
@@ -554,6 +559,7 @@
 .reveal-body {
   box-sizing: border-box;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 22px;
   max-height: calc(100dvh - 34px);
   overflow: auto;
@@ -573,25 +579,25 @@
 }
 
 .case-patient,
-.case-rest {
+.case-news2 {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
   min-width: 0;
 }
 
 .reveal-large .study-latest {
-  justify-items: start;
-  display: grid;
-  gap: 18px;
+  gap: 14px 28px;
 }
 
 .reveal-large .study-latest-label {
+  flex-basis: 100%;
   font-size: 1.35rem;
   font-weight: 700;
 }
 
 .reveal-large .study-latest .score {
-  font-size: clamp(5rem, 3rem + 9vw, 8.5rem);
+  font-size: clamp(4.2rem, 3rem + 6vw, 7rem);
   padding: 0.08em 0.3em;
   gap: 0.2em;
 }

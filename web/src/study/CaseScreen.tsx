@@ -152,15 +152,13 @@ export function CaseScreen({ view, glossary = noTerms, heading, note, nextLabel,
                 </span>
                 <span className="risk">{riskText(latest, t)}</span>
               </div>
+              <ObservationTable points={view.points} scale2={false} />
+              <p className="study-hint muted">
+                {t.studySubHint}
+                {glossary.length > 0 && ` ${t.studyTermHint}`}
+              </p>
             </Reveal>
           )}
-          <div className="case-rest" style={complete ? undefined : { visibility: 'hidden' }}>
-          <ObservationTable points={view.points} scale2={false} />
-          <p className="study-hint muted">
-            {t.studySubHint}
-            {glossary.length > 0 && ` ${t.studyTermHint}`}
-          </p>
-          </div>
         </section>
 
         <div className="case-side">
