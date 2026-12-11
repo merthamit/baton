@@ -182,7 +182,7 @@ cue is wrong? It is a research prototype for an ethics application, not a valida
   warning of their own, so the two are compared fairly. Each case shows the patient, every set scored by the NEWS2 engine
   and only the cue of its condition; the participant never sees the condition letter, the expert answer or whether the cue was right. Answers
   are taken in order and cannot be changed. Decision time is measured on the screen in milliseconds; the first decision pressed
-  and its time are kept too. The parts of a case come one at a time, each large for the same 1.2 seconds: NEWS2, the cue
+  and its time are kept too. The parts of a case come one at a time, each large for the same 0.75 seconds: NEWS2, the cue
   if there is one, then the patient. Decision time starts when all are in their place.
 - **Assignment:** case *i* is in group *i* mod *k*; participant *n* sees group *g* in condition (*g* + *n*) mod *k*, so
   over *k* participants every case meets every condition once. The order is a shuffle seeded from the study id and the
