@@ -60,7 +60,7 @@ public sealed record StudyOverview(string StudyId, string Version, int CaseCount
 public static class StudyEndpoints
 {
     private static readonly HashSet<string> Conflicts =
-        ["code-taken", "not-consented", "no-profile", "profile-given", "already-answered", "out-of-order", "finished", "cases-left", "questionnaires-left", "consent-given", "withdrawn"];
+        ["analysis-off", "too-few", "code-taken", "not-consented", "no-profile", "profile-given", "already-answered", "out-of-order", "finished", "cases-left", "questionnaires-left", "consent-given", "withdrawn"];
 
     public static string AppVersion { get; } =
         typeof(StudyEndpoints).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "0.0.0";
@@ -141,6 +141,15 @@ public static class StudyEndpoints
 
         app.MapDelete("/api/study/sessions/{id}", (string id, StudyStore store) =>
             store.Delete(id) ? Results.NoContent() : Refused(new("unknown-session", "Unknown or deleted session.")));
+
+        app.MapGet("/api/study/report", (StudyDefinition study, StudyStore store, StudyAnalyst analyst) =>
+            Results.Ok(StudyReport.Of(study, store.Sessions, analyst.Available)));
+
+        app.MapPost("/api/study/analysis", async (StudyDefinition study, StudyStore store, StudyAnalyst analyst, CancellationToken cancel) =>
+        {
+            var result = await analyst.Run(study, store.Sessions, cancel);
+            return result.Analysis is { } analysis ? Results.Ok(analysis) : Refused(result.Refusal!);
+        });
 
         app.MapGet("/api/study/export.csv", (StudyDefinition study, StudyStore store, TimeProvider time) =>
         {

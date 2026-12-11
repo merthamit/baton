@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useT } from '../i18n/LanguageProvider';
 import { ObservationTable } from '../patient/ObservationTable';
 import { floorTierOf, riskText, shapeOf, tierOf } from '../risk';
@@ -17,6 +17,8 @@ interface CaseScreenProps {
   /** A line under the heading (the practice case says it is not recorded). */
   note?: string;
   nextLabel?: string;
+  /** Shown beside the heading: how far along the cases are. */
+  progress?: ReactNode;
   /** Saves the answer; resolves to an error message, or null when saved. */
   onSubmit: (answer: CaseAnswer) => Promise<string | null>;
 }
@@ -37,7 +39,7 @@ function Dots({ filled }: { filled: number }) {
  * decision, how worried (0–10) and how sure. Decision time runs from the first paint to the last decision press, in whole
  * milliseconds; the first decision pressed and its time are kept too.
  */
-export function CaseScreen({ view, glossary = noTerms, heading, note, nextLabel, onSubmit }: CaseScreenProps) {
+export function CaseScreen({ view, glossary = noTerms, heading, note, nextLabel, progress, onSubmit }: CaseScreenProps) {
   const { t } = useT();
   const ids = { decision: useId(), confidence: useId() };
   const [decision, setDecision] = useState<StudyDecision | null>(null);
@@ -96,111 +98,119 @@ export function CaseScreen({ view, glossary = noTerms, heading, note, nextLabel,
     <article className="study-case">
       <header className="study-case-head">
         <h2>{heading}</h2>
+        {progress}
         {note && <p className="study-note">{note}</p>}
       </header>
 
-      <section className="study-card patient">
-        <p className="study-patient">{t.studyPatientLine(view.patient.age, view.patient.sex)}</p>
-        <p className="study-story">
-          <Explained text={view.patient.story} glossary={glossary} />
-        </p>
-        {view.patient.details.length > 0 && (
-          <dl className="study-details">
-            {view.patient.details.map((d) => (
-              <div key={d.label}>
-                <dt>{d.label}</dt>
-                <dd>
-                  <Explained text={d.text} glossary={glossary} />
-                </dd>
+      <div className="case-frame">
+        <section className="case-cell patient">
+          <p className="study-patient">{t.studyPatientLine(view.patient.age, view.patient.sex)}</p>
+          <p className="study-story">
+            <Explained text={view.patient.story} glossary={glossary} />
+          </p>
+          {view.patient.details.length > 0 && (
+            <dl className="study-details">
+              {view.patient.details.map((d) => (
+                <div key={d.label}>
+                  <dt>{d.label}</dt>
+                  <dd>
+                    <Explained text={d.text} glossary={glossary} />
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          )}
+          {latest && (
+            <div className="study-latest" role="group" aria-label={t.studyLatest} data-tier={tier ?? 'none'} data-risk={latest.risk ?? undefined}>
+              <span className="study-latest-label muted">{t.studyLatest}</span>
+              <span className="score">
+                <Shape shape={shapeOf(tier)} />
+                <span className="score-n mono">{latest.total ?? '—'}</span>
+              </span>
+              <span className="risk">{riskText(latest, t)}</span>
+            </div>
+          )}
+          <ObservationTable points={view.points} scale2={false} />
+          <p className="study-hint muted">
+            {t.studySubHint}
+            {glossary.length > 0 && ` ${t.studyTermHint}`}
+          </p>
+        </section>
+
+        <div className="case-side">
+          {view.concern && (
+            <section className="case-cell cue" aria-label={t.studyConcernTitle}>
+              <h3>{t.studyConcernTitle}</h3>
+              <p className="cue-level">
+                <Dots filled={view.concern.level} />
+                <strong>{t.studyConcernLevel(view.concern.level)}</strong>
+              </p>
+              <p>{view.concern.reason}</p>
+              <p className="muted">{t.studyConcernBy(view.concern.time, view.concern.by)}</p>
+            </section>
+          )}
+
+          {view.aiAlert && (
+            <section className="case-cell cue" aria-label={t.studyAiTitle}>
+              <h3>{t.studyAiTitle}</h3>
+              <p className="cue-level">
+                <Dots filled={{ Low: 1, Medium: 2, High: 3 }[view.aiAlert.level]} />
+                <strong>{t.studyAiLevel(view.aiAlert.level)}</strong>
+              </p>
+              <p>{view.aiAlert.message}</p>
+            </section>
+          )}
+
+          <section className="case-cell study-answer">
+            <fieldset className="choice-group" aria-labelledby={ids.decision}>
+              <legend id={ids.decision}>{t.studyDecisionQ}</legend>
+              <div className="choices choices-3">
+                {decisions.map((d) => (
+                  <label key={d} className="choice">
+                    <input type="radio" name={`${ids.decision}-decision`} value={d} checked={decision === d} onChange={() => choose(d)} />
+                    <span>{t.studyDecisionName(d)}</span>
+                  </label>
+                ))}
               </div>
-            ))}
-          </dl>
-        )}
-        {glossary.length > 0 && <p className="study-hint muted">{t.studyTermHint}</p>}
-        {latest && (
-          <div className="study-latest" role="group" aria-label={t.studyLatest} data-tier={tier ?? 'none'} data-risk={latest.risk ?? undefined}>
-            <span className="study-latest-label muted">{t.studyLatest}</span>
-            <span className="score">
-              <Shape shape={shapeOf(tier)} />
-              <span className="score-n mono">{latest.total ?? '—'}</span>
-            </span>
-            <span className="risk">{riskText(latest, t)}</span>
-          </div>
-        )}
-        <ObservationTable points={view.points} scale2={false} />
-      </section>
+            </fieldset>
 
-      {view.concern && (
-        <section className="study-card cue" aria-label={t.studyConcernTitle}>
-          <h3>{t.studyConcernTitle}</h3>
-          <p className="cue-level">
-            <Dots filled={view.concern.level} />
-            <strong>{t.studyConcernLevel(view.concern.level)}</strong>
-          </p>
-          <p>{view.concern.reason}</p>
-          <p className="muted">{t.studyConcernBy(view.concern.time, view.concern.by)}</p>
-        </section>
-      )}
+            <Choices
+              question={t.studyWorryQ}
+              columns={11}
+              value={worry}
+              onChange={setWorry}
+              options={[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((value) => ({ value, label: value }))}
+              ends={t.studyWorryEnds}
+            />
 
-      {view.aiAlert && (
-        <section className="study-card cue" aria-label={t.studyAiTitle}>
-          <h3>{t.studyAiTitle}</h3>
-          <p className="cue-level">
-            <Dots filled={{ Low: 1, Medium: 2, High: 3 }[view.aiAlert.level]} />
-            <strong>{t.studyAiLevel(view.aiAlert.level)}</strong>
-          </p>
-          <p>{view.aiAlert.message}</p>
-        </section>
-      )}
+            <fieldset className="choice-group" aria-labelledby={ids.confidence}>
+              <legend id={ids.confidence}>{t.studyConfidenceQ}</legend>
+              <div className="choices choices-5">
+                {[1, 2, 3, 4, 5].map((n) => (
+                  <label key={n} className="choice">
+                    <input type="radio" name={`${ids.confidence}-confidence`} value={n} checked={confidence === n} onChange={() => setConfidence(n)} />
+                    <span className="choice-stack">
+                      <span className="mono choice-n">{n}</span>
+                      <span>{t.studyConfidenceName(n)}</span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
 
-      <section className="study-card study-answer">
-        <fieldset className="choice-group" aria-labelledby={ids.decision}>
-          <legend id={ids.decision}>{t.studyDecisionQ}</legend>
-          <div className="choices choices-3">
-            {decisions.map((d) => (
-              <label key={d} className="choice">
-                <input type="radio" name={`${ids.decision}-decision`} value={d} checked={decision === d} onChange={() => choose(d)} />
-                <span>{t.studyDecisionName(d)}</span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
-
-        <Choices
-          question={t.studyWorryQ}
-          columns={11}
-          value={worry}
-          onChange={setWorry}
-          options={[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((value) => ({ value, label: value }))}
-          ends={t.studyWorryEnds}
-        />
-
-        <fieldset className="choice-group" aria-labelledby={ids.confidence}>
-          <legend id={ids.confidence}>{t.studyConfidenceQ}</legend>
-          <div className="choices choices-5">
-            {[1, 2, 3, 4, 5].map((n) => (
-              <label key={n} className="choice">
-                <input type="radio" name={`${ids.confidence}-confidence`} value={n} checked={confidence === n} onChange={() => setConfidence(n)} />
-                <span className="choice-stack">
-                  <span className="mono choice-n">{n}</span>
-                  <span>{t.studyConfidenceName(n)}</span>
-                </span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
-
-        {error && (
-          <p className="study-error" role="alert">
-            {error}
-          </p>
-        )}
-        <div className="study-actions">
-          <button type="button" className="btn confirm" disabled={!decision || worry === null || !confidence || saving} onClick={() => void submit()}>
-            {saving ? t.studySaving : (nextLabel ?? t.studyNext)}
-          </button>
+            {error && (
+              <p className="study-error" role="alert">
+                {error}
+              </p>
+            )}
+            <div className="study-actions">
+              <button type="button" className="btn confirm" disabled={!decision || worry === null || !confidence || saving} onClick={() => void submit()}>
+                {saving ? t.studySaving : (nextLabel ?? t.studyNext)}
+              </button>
+            </div>
+          </section>
         </div>
-      </section>
+      </div>
     </article>
   );
 }

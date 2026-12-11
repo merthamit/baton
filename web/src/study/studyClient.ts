@@ -125,4 +125,79 @@ export const sendQuestionnaires = (id: string, sus: number[], tlx: Record<string
 
 export const deleteStudySession = (id: string) => send<void>(`/api/study/sessions/${encodeURIComponent(id)}`, { method: 'DELETE' });
 
+export interface ReportScreen {
+  condition: StudyCondition;
+  answers: number;
+  correct: number;
+  rightCueAnswers: number;
+  rightCueCorrect: number;
+  wrongCueAnswers: number;
+  wrongCueCorrect: number;
+  wrongCueFollowed: number;
+  medianSeconds: number;
+  meanWorry: number;
+  meanConfidence: number;
+  /** How many participants put this screen first. */
+  mostUseful: number;
+  fastest: number;
+  preferred: number;
+}
+
+/** Completed sessions only. Averages are null while nobody has answered. */
+export interface StudyReport {
+  completed: number;
+  inProgress: number;
+  withdrawn: number;
+  plan: { participants: number; power: { participants: number; rightCue: number; wrongCue: number }[] | null } | null;
+  screens: ReportScreen[];
+  sus: number | null;
+  tlx: number | null;
+  concernSeemedRight: number | null;
+  aiSeemedRight: number | null;
+  nurses: number;
+  students: number;
+  usedNews2: number;
+  usedAi: number;
+  aiTrust: number | null;
+  /** Completed participants in the order they finished. */
+  people: { participant: string; finishedAt: string; screens: ReportTally[] }[];
+  /** The cases in the order they were seen, a few at a time, over everyone. */
+  stretches: { from: number; to: number; screens: ReportTally[] }[];
+  canAnalyse: boolean;
+  analysisNeeds: number;
+}
+
+export interface ReportTally {
+  condition: StudyCondition;
+  answers: number;
+  correct: number;
+}
+
+/** One cue against the NEWS2 only screen: odds of a correct decision (1 is no difference) and how many times longer it took. */
+export interface StudyEffect {
+  /** "B-correct", "B-wrong", "C-correct" or "C-wrong". */
+  term: string;
+  oddsRatio: number;
+  ciLow: number;
+  ciHigh: number;
+  pValue: number;
+  timeRatio: number | null;
+  timeCiLow: number | null;
+  timeCiHigh: number | null;
+}
+
+export interface StudyAnalysis {
+  participants: number;
+  ranAt: string;
+  effects: StudyEffect[];
+  notes: string;
+}
+
+export const runAnalysis = () => send<StudyAnalysis>('/api/study/analysis', { method: 'POST' });
+
+export const fetchReport = (signal?: AbortSignal) => send<StudyReport>('/api/study/report', { signal });
+
+/** The kind of screen behind a condition letter. */
+export const screenOf = (condition: StudyCondition): StudyScreen => (condition === 'A' ? 'News2' : condition === 'B' ? 'Concern' : 'Ai');
+
 export const exportUrl = '/api/study/export.csv';

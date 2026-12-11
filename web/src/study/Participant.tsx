@@ -6,6 +6,8 @@ import { Closing } from './Closing';
 import { Instructions } from './Instructions';
 import { ProfileForm } from './ProfileForm';
 import { Questionnaires } from './Questionnaires';
+import { CaseSquares, Split } from './Split';
+import { Syringe } from './Syringe';
 import {
   answerCase,
   fetchStudySession,
@@ -72,6 +74,7 @@ export function Participant({ sessionId }: { sessionId: string }) {
   if (view.status === 'Completed') {
     return (
       <div className="study-end">
+        <Syringe />
         <p>
           <strong>{t.studyThanks}</strong>
         </p>
@@ -96,8 +99,7 @@ export function Participant({ sessionId }: { sessionId: string }) {
     };
     return (
       <article className="study-case">
-        <section className="study-card">
-          <h2>{t.studyConsentTitle}</h2>
+        <Split title={t.studyConsentTitle} art={<Syringe />}>
           <p className="study-consent">{view.consent}</p>
           {consentError && (
             <p className="study-error" role="alert">
@@ -112,7 +114,7 @@ export function Participant({ sessionId }: { sessionId: string }) {
               {t.studyAgree}
             </button>
           </div>
-        </section>
+        </Split>
       </article>
     );
   }
@@ -170,8 +172,7 @@ export function Participant({ sessionId }: { sessionId: string }) {
   if (view.answered === view.breakAfter && !rested) {
     return (
       <article className="study-case">
-        <section className="study-card">
-          <h2>{t.studyBreakTitle}</h2>
+        <Split title={t.studyBreakTitle} art={<CaseSquares done={view.answered} total={view.total} breakAfter={view.breakAfter} />}>
           <p>{t.studyBreakText(view.answered, view.total)}</p>
           <p className="study-note">{t.studyBreakLater}</p>
           <div className="study-actions">
@@ -179,7 +180,7 @@ export function Participant({ sessionId }: { sessionId: string }) {
               {t.studyBreakDone}
             </button>
           </div>
-        </section>
+        </Split>
       </article>
     );
   }
@@ -192,6 +193,7 @@ export function Participant({ sessionId }: { sessionId: string }) {
         view={trial.case}
         glossary={view.glossary}
         heading={t.studyProgress(trial.index + 1, view.total)}
+        progress={<CaseSquares done={view.answered} total={view.total} breakAfter={view.breakAfter} />}
         onSubmit={(answer) => save(() => answerCase(sessionId, { trialIndex: trial.index, ...answer }), { answered: view.answered + 1 })}
       />
     );

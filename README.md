@@ -168,6 +168,12 @@ cue is wrong? It is a research prototype for an ethics application, not a valida
 
 - **Researcher screen** (`/study`): enter a participant code (H01, never a name) and the conditions (A + B, or
   A + B + C when every case has an AI alert), see the sessions so far, delete one (withdrawal), download the CSV.
+- **Report** (second tab): recomputed from the completed sessions each time it opens. Line charts of correct decisions as
+  participants are added and as the cases go on, every participant's score by code, right and wrong cues apart, times,
+  questionnaires, and the planned sample with its power (optional `plan` in the case file). *Run the analysis* runs the R
+  model of [`research/analysis/`](research/analysis/README.md) on the same export and draws each odds ratio with its 95%
+  interval. It needs R on the server (`Baton:Rscript` and `Baton:AnalysisPath`, full paths) and at least six completed
+  participants, and it says so when the planned number is not reached: an interim look must not decide when to stop.
 - **Participant flow** (`/study?session=…`): consent → five questions about the participant (role, experience as a range,
   NEWS2 and AI use, trust in AI alerts; never the ward or exact age) → instructions → one practice case per kind of
   screen (not recorded) → every case once → SUS and raw NASA-TLX → a comparison of the screens (ranks, how often each

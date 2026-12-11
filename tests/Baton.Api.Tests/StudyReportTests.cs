@@ -1,0 +1,195 @@
+using System.Net.Http.Json;
+using System.Text.Json;
+using Baton.Api.Study;
+using Microsoft.AspNetCore.Mvc.Testing;
+
+namespace Baton.Api.Tests;
+
+// The report tab: plain counts and averages over completed sessions, so the researcher sees the results without R.
+public class StudyReportTests(WebApplicationFactory<Program> factory) : IClassFixture<WebApplicationFactory<Program>>
+{
+    private static readonly DateTimeOffset At = new(2027, 3, 1, 9, 0, 0, TimeSpan.Zero);
+
+    /// <summary>Four cases whose concern is right, right, wrong, wrong; the expert always says IncreaseMonitoring.</summary>
+    private static StudyDefinition Study
+    {
+        get
+        {
+            var study = StudySamples.WithCases(4);
+            var cases = study.Cases.Select((c, i) => c with
+            {
+                ExpertDecision = StudyDecision.IncreaseMonitoring,
+                Concern = c.Concern! with { Correct = i < 2, Suggests = i < 2 ? StudyDecision.IncreaseMonitoring : StudyDecision.CallDoctor },
+            });
+            return study with { Cases = cases.ToList() };
+        }
+    }
+
+    private static StudySession Session(StudyDefinition study, string code, params (StudyCondition Condition, StudyDecision Decision, int Seconds)[] answers)
+    {
+        var trials = study.Cases.Select((c, i) => new StudyTrial(i, c.Id, answers[i].Condition)).ToList();
+        var session = new StudySession(code, code, [StudyCondition.A, StudyCondition.B], trials, At) { Profile = StudySamples.Profile };
+        for (var i = 0; i < answers.Length; i++)
+        {
+            session.Answers[i] = new(answers[i].Decision, 4, answers[i].Seconds * 1000, At, 6, answers[i].Decision, 1000);
+        }
+
+        session.Sus = [5, 1, 5, 1, 5, 1, 5, 1, 5, 1];
+        session.Tlx = StudyDefinition.TlxKeys.ToDictionary(k => k, _ => 30);
+        session.Closing = StudySamples.ClosingAB;
+        session.FinishedAt = At;
+        return session;
+    }
+
+    private static StudySession Full(StudyDefinition study) => Session(study, "H01",
+        (StudyCondition.A, StudyDecision.IncreaseMonitoring, 10),
+        (StudyCondition.B, StudyDecision.IncreaseMonitoring, 20),
+        (StudyCondition.A, StudyDecision.ContinueRoutine, 30),
+        (StudyCondition.B, StudyDecision.CallDoctor, 60));
+
+    [Fact]
+    public void Each_screen_counts_right_decisions_apart_for_right_and_wrong_cues()
+    {
+        var study = Study;
+
+        var report = StudyReport.Of(study, [Full(study)]);
+
+        var a = Assert.Single(report.Screens, s => s.Condition == StudyCondition.A);
+        Assert.Equal((2, 1, 0, 0), (a.Answers, a.Correct, a.RightCueAnswers, a.WrongCueAnswers));
+        Assert.Equal(20, a.MedianSeconds);
+        var b = Assert.Single(report.Screens, s => s.Condition == StudyCondition.B);
+        Assert.Equal((2, 1), (b.Answers, b.Correct));
+        Assert.Equal((1, 1), (b.RightCueAnswers, b.RightCueCorrect));
+        Assert.Equal((1, 0, 1), (b.WrongCueAnswers, b.WrongCueCorrect, b.WrongCueFollowed));
+        Assert.Equal((40, 6, 4), (b.MedianSeconds, b.MeanWorry, b.MeanConfidence));
+        Assert.Equal(1, report.Screens.Sum(s => s.MostUseful));
+        Assert.DoesNotContain(report.Screens, s => s.Condition == StudyCondition.C);
+    }
+
+    [Fact]
+    public void The_questionnaires_are_averaged_and_the_profile_is_counted()
+    {
+        var study = Study;
+
+        var report = StudyReport.Of(study, [Full(study)]);
+
+        Assert.Equal((100, 30), (report.Sus, report.Tlx));
+        Assert.Equal(StudySamples.ClosingAB.ConcernRight, report.ConcernSeemedRight);
+        Assert.Null(report.AiSeemedRight);
+        Assert.Equal((1, 0, 1, 0, 4), (report.Nurses, report.Students, report.UsedNews2, report.UsedAi, report.AiTrust));
+    }
+
+    [Fact]
+    public void Only_completed_sessions_enter_the_results()
+    {
+        var study = Study;
+        var open = Full(study);
+        open.FinishedAt = null;
+        var withdrawn = Full(study);
+        withdrawn.WithdrawnAt = At;
+
+        var report = StudyReport.Of(study, [open, withdrawn]);
+
+        Assert.Equal((0, 1, 1), (report.Completed, report.InProgress, report.Withdrawn));
+        Assert.Empty(report.Screens);
+        Assert.Null(report.Sus);
+    }
+
+    [Fact]
+    public void People_come_in_the_order_they_finished_each_with_their_own_score()
+    {
+        var study = Study;
+        var late = Session(study, "H02",
+            (StudyCondition.B, StudyDecision.IncreaseMonitoring, 10), (StudyCondition.A, StudyDecision.IncreaseMonitoring, 10),
+            (StudyCondition.B, StudyDecision.IncreaseMonitoring, 10), (StudyCondition.A, StudyDecision.IncreaseMonitoring, 10));
+        late.FinishedAt = At.AddDays(1);
+
+        var report = StudyReport.Of(study, [late, Full(study)]);
+
+        Assert.Equal(["H01", "H02"], report.People.Select(p => p.Participant));
+        Assert.Equal([new StudyTally(StudyCondition.A, 2, 1), new StudyTally(StudyCondition.B, 2, 1)], report.People[0].Screens);
+        Assert.Equal([new StudyTally(StudyCondition.A, 2, 2), new StudyTally(StudyCondition.B, 2, 2)], report.People[1].Screens);
+        Assert.Equal([1, 2, 3, 4], report.Stretches.Select(s => s.From)); // four cases: one stretch each
+        Assert.Equal([new StudyTally(StudyCondition.A, 1, 1), new StudyTally(StudyCondition.B, 1, 1)], report.Stretches[0].Screens);
+        Assert.Equal([new StudyTally(StudyCondition.A, 1, 1), new StudyTally(StudyCondition.B, 1, 0)], report.Stretches[3].Screens);
+    }
+
+    [Fact]
+    public void Twenty_four_cases_are_drawn_in_six_stretches_of_four()
+    {
+        var study = StudySamples.WithCases(24);
+        var session = new StudySession("x", "H01", [StudyCondition.A, StudyCondition.B],
+            study.Cases.Select((c, i) => new StudyTrial(i, c.Id, StudyCondition.A)).ToList(), At) { FinishedAt = At };
+
+        var stretches = StudyReport.Of(study, [session]).Stretches;
+
+        Assert.Equal([(1, 4), (5, 8), (9, 12), (13, 16), (17, 20), (21, 24)], stretches.Select(s => (s.From, s.To)));
+    }
+
+    [Fact]
+    public void The_analysis_tables_written_by_R_are_read_without_the_intercept()
+    {
+        var folder = StudySamples.TempFolder();
+        File.WriteAllLines(Path.Combine(folder, "models.csv"),
+        [
+            "\"term\",\"estimate\",\"std_error\",\"odds_ratio\",\"ci_low\",\"ci_high\",\"p_value\",\"notes\"",
+            "\"A (intercept)\",0.5,0.3,1.8,0.9,3.4,0.07,\"singular fit: a \"\"variance\"\", is 0\"",
+            "\"B-correct\",0.8,0.4,2.33,1.1,6.1,0.03,\"\"",
+            "\"B-wrong\",-0.6,0.4,0.54,0.22,Inf,0.18,\"\"",
+        ]);
+        File.WriteAllLines(Path.Combine(folder, "rt.csv"),
+        [
+            "\"arm\",\"trials\",\"median_s\",\"q1_s\",\"q3_s\",\"time_ratio\",\"ci_low\",\"ci_high\",\"notes\"",
+            "\"A\",80,40,29,55,NA,NA,NA,NA",
+            "\"B-correct\",39,43,24,56,0.96,0.83,1.12,\"\"",
+        ]);
+
+        var effect = Assert.Single(StudyAnalyst.Read(folder, out var notes)); // an endless interval is not drawn
+
+        Assert.Equal(new StudyEffect("B-correct", 2.33, 1.1, 6.1, 0.03, 0.96, 0.83, 1.12), effect);
+        Assert.Equal("singular fit: a \"variance\", is 0", notes);
+    }
+
+    [Fact]
+    public async Task The_analysis_is_refused_without_R_and_with_too_few_participants()
+    {
+        using var off = new StudyAnalyst(null, null, TimeProvider.System);
+        Assert.False(off.Available);
+        Assert.Equal("analysis-off", (await off.Run(Study, [], CancellationToken.None)).Refusal!.Code);
+
+        var folder = StudySamples.TempFolder();
+        File.WriteAllText(Path.Combine(folder, "run.R"), string.Empty);
+        using var on = new StudyAnalyst(Environment.ProcessPath, folder, TimeProvider.System);
+        Assert.True(on.Available);
+        Assert.Equal("too-few", (await on.Run(Study, [Full(Study)], CancellationToken.None)).Refusal!.Code);
+    }
+
+    [Fact]
+    public void The_plan_in_the_case_file_is_checked()
+    {
+        var good = StudyDefinition.Parse(StudySamples.Edited(r => r["plan"] = System.Text.Json.Nodes.JsonNode.Parse("""{"participants":48,"power":[{"participants":48,"rightCue":84,"wrongCue":91}]}""")));
+        Assert.Equal(48, good.Plan!.Participants);
+        Assert.Equal(91, Assert.Single(good.Plan.Power!).WrongCue);
+
+        var bad = StudySamples.Edited(r => r["plan"] = System.Text.Json.Nodes.JsonNode.Parse("""{"participants":0,"power":[{"participants":48,"rightCue":184,"wrongCue":91}]}"""));
+        Assert.Contains("plan", Assert.Throws<InvalidDataException>(() => StudyDefinition.Parse(bad)).Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task The_report_is_served_empty_before_the_first_participant_finishes()
+    {
+        var client = factory.WithWebHostBuilder(b =>
+        {
+            b.UseSetting("Baton:Source", "InMemory");
+            b.UseSetting("Baton:StudyDataPath", StudySamples.TempFolder());
+        }).CreateClient();
+
+        var report = await client.GetFromJsonAsync<JsonElement>("/api/study/report");
+
+        Assert.Equal(0, report.GetProperty("completed").GetInt32());
+        Assert.Equal(0, report.GetProperty("screens").GetArrayLength());
+        Assert.Equal(JsonValueKind.Null, report.GetProperty("plan").ValueKind);
+        Assert.False(report.GetProperty("canAnalyse").GetBoolean());
+        Assert.Equal(System.Net.HttpStatusCode.Conflict, (await client.PostAsync("/api/study/analysis", null)).StatusCode);
+    }
+}

@@ -43,3 +43,16 @@ sometimes on a phone at the bedside. Precision and restraint, not decoration.
 Defined in `web/src/styles/tokens.css` (light and `[data-theme='dark']`). Type: Atkinson Hyperlegible for text,
 IBM Plex Mono with tabular numerals for clinical numbers. Cards 12 px radius, one border (no shadow), buttons ≥38 px
 high (≥44 px for the main actions on touch).
+
+## Study mode
+
+`web/src/study/study.css` sets its own tokens on pages that hold `.study`; the ward board is not affected.
+
+- Violet is the only accent: buttons, selection, progress. It is not a NEWS2 colour, so nothing on a case competes with
+  the risk tiers. The concern and the AI alert share one plain cell; neither may look stronger than the other.
+- Pages outside the cases join a dark plate with a large heading to a light content panel. The plate carries a syringe
+  drawn in dashed lines.
+- Motion plays once, when a page or the report opens, and not at all with reduced motion. Nothing moves on a case: its
+  decision time is measured.
+- Report: one colour per kind of screen in the line charts (checked for colour blindness in both themes), one colour for
+  bars, every value also in text or a table.

@@ -66,6 +66,11 @@ builder.Services.AddSingleton(sp =>
         : Path.Combine(sp.GetRequiredService<IHostEnvironment>().ContentRootPath, options.StudyDataPath);
     return new Baton.Api.Study.StudyStore(folder, sp.GetRequiredService<Baton.Api.Study.StudyDefinition>(), sp.GetRequiredService<TimeProvider>());
 });
+builder.Services.AddSingleton(sp =>
+{
+    var options = sp.GetRequiredService<IOptions<BatonOptions>>().Value;
+    return new Baton.Api.Study.StudyAnalyst(options.Rscript, options.AnalysisPath, sp.GetRequiredService<TimeProvider>());
+});
 builder.Services.AddSingleton(sp => new Baton.Api.Handover.HandoverService(
     sp.GetRequiredService<WardService>(),
     sp.GetRequiredService<IVitalSignsSource>(),
@@ -469,6 +474,12 @@ public sealed class BatonOptions
 
     /// <summary>Study mode: the folder for session files (one JSON-lines file per participant), relative to the content root.</summary>
     public string StudyDataPath { get; set; } = "study-data";
+
+    /// <summary>Study mode: the full path of Rscript. With <see cref="AnalysisPath"/> it turns on the report's analysis button.</summary>
+    public string? Rscript { get; set; }
+
+    /// <summary>Study mode: the full path of research/analysis (the folder with run.R).</summary>
+    public string? AnalysisPath { get; set; }
 
     /// <summary>
     /// HAPI source: where the FHIR server calls back when subscribed resources change (live board). Empty: no

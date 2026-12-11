@@ -64,6 +64,12 @@ public sealed record StudyCase(
 
 public sealed record StudyTlxItem(string Key, StudyText Label, StudyText Low, StudyText High);
 
+/// <summary>From the power simulation: the chance (%) to find the assumed effect of a right and of a wrong cue.</summary>
+public sealed record StudyPower(int Participants, int RightCue, int WrongCue);
+
+/// <summary>How many participants the study aims for and why; shown on the researcher's report, never to a participant.</summary>
+public sealed record StudyPlan(int Participants, IReadOnlyList<StudyPower>? Power = null);
+
 /// <param name="Practice">One practice case per kind of screen, in order: NEWS2 only, with a concern, with an AI alert.</param>
 /// <param name="BreakHalfway">
 /// A rest after half of the cases. The two halves of the file are then shown as two blocks, so balance each half.
@@ -77,7 +83,8 @@ public sealed record StudyDefinition(
     IReadOnlyList<StudyText> Sus,
     IReadOnlyList<StudyTlxItem> Tlx,
     IReadOnlyList<StudyTerm>? Glossary = null,
-    bool BreakHalfway = false)
+    bool BreakHalfway = false,
+    StudyPlan? Plan = null)
 {
     public static readonly IReadOnlyList<string> TlxKeys = ["mental", "physical", "temporal", "performance", "effort", "frustration"];
 
@@ -154,6 +161,11 @@ public sealed record StudyDefinition(
         if (BreakHalfway && Cases.Count % 2 != 0)
         {
             yield return "A break halfway needs an even number of cases.";
+        }
+
+        if (Plan is { } plan && (plan.Participants < 1 || (plan.Power ?? []).Any(p => p.Participants < 1 || p.RightCue is < 0 or > 100 || p.WrongCue is < 0 or > 100)))
+        {
+            yield return "The plan needs a positive number of participants and percentages from 0 to 100.";
         }
 
         var kinds = Cases.Count > 0 && OffersAi ? 3 : 2;

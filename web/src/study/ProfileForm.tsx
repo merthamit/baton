@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useT } from '../i18n/LanguageProvider';
 import { Choices, StepActions } from './fields';
+import { Split } from './Split';
 import { experiences, roles, type StudyExperience, type StudyProfile, type StudyRole } from './studyClient';
 
 /** Five questions after consent. Ward and exact age are left out: in a small group they could point to one person. */
@@ -32,9 +33,7 @@ export function ProfileForm({ onSubmit }: { onSubmit: (profile: StudyProfile) =>
   ];
   return (
     <article className="study-case">
-      <section className="study-card study-answer">
-        <h2>{t.studyProfileTitle}</h2>
-        <p className="study-note">{t.studyProfileIntro}</p>
+      <Split title={t.studyProfileTitle} note={t.studyProfileIntro}>
         <Choices question={t.studyRoleQ} columns={2} value={role} onChange={setRole} options={roles.map((value) => ({ value, label: t.studyRoleName(value) }))} />
         <Choices
           question={t.studyExperienceQ}
@@ -54,7 +53,7 @@ export function ProfileForm({ onSubmit }: { onSubmit: (profile: StudyProfile) =>
           ends={t.studyAiTrustEnds}
         />
         <StepActions error={error} saving={saving} label={t.studyNext} onPress={() => void save()} />
-      </section>
+      </Split>
     </article>
   );
 }

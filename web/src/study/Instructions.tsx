@@ -1,4 +1,6 @@
 import { useT } from '../i18n/LanguageProvider';
+import { Split } from './Split';
+import { Syringe } from './Syringe';
 
 /**
  * What the screens show, before practice. That cues can be wrong is said here once for both, so neither card carries a
@@ -8,8 +10,7 @@ export function Instructions({ withAi, onDone }: { withAi: boolean; onDone: () =
   const { t } = useT();
   return (
     <article className="study-case">
-      <section className="study-card">
-        <h2>{t.studyHowTitle}</h2>
+      <Split title={t.studyHowTitle} art={<Syringe />}>
         <ul className="study-how">
           <li>{t.studyHowNews2}</li>
           <li>{t.studyHowConcern}</li>
@@ -25,7 +26,7 @@ export function Instructions({ withAi, onDone }: { withAi: boolean; onDone: () =
             {t.studyHowDone}
           </button>
         </div>
-      </section>
+      </Split>
     </article>
   );
 }

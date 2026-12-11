@@ -1,6 +1,7 @@
 import { useId, useState } from 'react';
 import { useT } from '../i18n/LanguageProvider';
 import { Slider, StepActions } from './fields';
+import { Split } from './Split';
 import type { StudyClosing, StudyScreen } from './studyClient';
 
 const maxText = 2000;
@@ -92,20 +93,12 @@ export function Closing({ screens, onSubmit }: ClosingProps) {
   const percent = { low: t.studyPercent(0), high: t.studyPercent(100), format: t.studyPercent };
   return (
     <article className="study-case">
-      <section className="study-card study-answer">
-        <h2>{t.studyClosingTitle}</h2>
-        <p className="study-note">{t.studyClosingIntro(screens.length)}</p>
+      <Split title={t.studyClosingTitle} note={t.studyClosingIntro(screens.length)}>
         <Ranking question={t.studyRankUseful} screens={screens} value={useful} onChange={setUseful} />
         <Ranking question={t.studyRankFastest} screens={screens} value={fastest} onChange={setFastest} />
         <Ranking question={t.studyRankPreferred} screens={screens} value={preferred} onChange={setPreferred} />
-      </section>
-
-      <section className="study-card">
         {sawConcern && <Slider label={t.studyConcernRightQ} {...percent} value={concernRight} onChange={setConcernRight} />}
         {sawAi && <Slider label={t.studyAiRightQ} {...percent} value={aiRight} onChange={setAiRight} />}
-      </section>
-
-      <section className="study-card">
         <p className="study-note">{t.studyTextNote}</p>
         <label htmlFor={ids.how} className="study-label">
           {t.studyHowUsedQ}
@@ -123,7 +116,7 @@ export function Closing({ screens, onSubmit }: ClosingProps) {
           onChange={(e) => setComments(e.target.value)}
         />
         <StepActions error={error} saving={saving} label={t.studyFinish} onPress={() => void finish()} />
-      </section>
+      </Split>
     </article>
   );
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderIn } from '../test/render';
 import { point } from '../fixtures';
@@ -455,6 +455,109 @@ describe('researcher screen', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Start session' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('This code is already used.');
+  });
+
+  const emptyReport = {
+    completed: 0, inProgress: 1, withdrawn: 0, plan: { participants: 48, power: [{ participants: 48, rightCue: 84, wrongCue: 91 }] }, screens: [],
+    sus: null, tlx: null, concernSeemedRight: null, aiSeemedRight: null, nurses: 0, students: 0, usedNews2: 0, usedAi: 0, aiTrust: null,
+    people: [], stretches: [], canAnalyse: true, analysisNeeds: 6,
+  };
+  const counted = { medianSeconds: 41.5, meanWorry: 5, meanConfidence: 3.5, mostUseful: 1, fastest: 0, preferred: 1 };
+
+  it('shows the results in the report tab, right and wrong cues apart', async () => {
+    const full = {
+      ...emptyReport, completed: 2, sus: 72.5, nurses: 2,
+      screens: [
+        { ...counted, condition: 'A', answers: 16, correct: 8, rightCueAnswers: 0, rightCueCorrect: 0, wrongCueAnswers: 0, wrongCueCorrect: 0, wrongCueFollowed: 0 },
+        { ...counted, condition: 'B', answers: 16, correct: 10, rightCueAnswers: 8, rightCueCorrect: 8, wrongCueAnswers: 8, wrongCueCorrect: 2, wrongCueFollowed: 4 },
+      ],
+    };
+    route({ '/api/study': () => respond(200, overview), '/api/study/report': () => respond(200, full) });
+    renderIn(<Researcher onOpen={() => {}} />);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Report' }));
+
+    const section = (await screen.findByRole('heading', { name: 'Correct decisions' })).closest('section')!;
+    expect(within(section).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      'NEWS2 only50%8 / 16',
+      'NEWS2 and a colleague’s concernwhen the cue was right100%8 / 8',
+      'NEWS2 and a colleague’s concernwhen the cue was wrong25%2 / 8',
+    ]);
+    expect(section).toHaveTextContent('50% of the wrong cues were followed.');
+    expect(screen.getByText('72.5 / 100')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Participant code')).not.toBeInTheDocument();
+  });
+
+  const tally = (condition: string, correct: number) => ({ condition, answers: 8, correct });
+  const withPeople = (completed: number) => ({
+    ...emptyReport, completed,
+    screens: ['A', 'B'].map((condition) => (
+      { ...counted, condition, answers: 8 * completed, correct: 8, rightCueAnswers: 4, rightCueCorrect: 4, wrongCueAnswers: 4, wrongCueCorrect: 1, wrongCueFollowed: 1 }
+    )),
+    people: [
+      { participant: 'H01', finishedAt: '2026-12-01T08:00:00Z', screens: [tally('A', 2), tally('B', 4)] },
+      { participant: 'H02', finishedAt: '2026-12-02T08:00:00Z', screens: [tally('A', 6), tally('B', 8)] },
+    ],
+    stretches: [{ from: 1, to: 4, screens: [tally('A', 4)] }, { from: 5, to: 8, screens: [tally('A', 2), tally('B', 8)] }],
+  });
+
+  it('draws the share so far as participants are added, newest participant first in the table', async () => {
+    route({ '/api/study': () => respond(200, overview), '/api/study/report': () => respond(200, withPeople(2)) });
+    renderIn(<Researcher onOpen={() => {}} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Report' }));
+
+    const chart = await screen.findByRole('img', { name: 'As participants are added' });
+    const section = chart.closest('section')!;
+    const legend = () => within(section).getAllByRole('listitem').map((li) => li.textContent);
+    expect(legend()).toEqual(['NEWS2 only50%', 'NEWS2 and a colleague’s concern75%']); // 8 of 16, 12 of 16
+
+    act(() => chart.focus());
+    await userEvent.keyboard('{ArrowLeft}');
+    expect(legend()).toEqual(['NEWS2 only25%', 'NEWS2 and a colleague’s concern50%']); // the first participant alone
+
+    const rows = within(screen.getByRole('heading', { name: 'Correct decisions by participant' }).closest('section')!).getAllByRole('row');
+    expect(rows.slice(1).map((r) => r.textContent)).toEqual(['H02newest6 / 88 / 8', 'H012 / 84 / 8']);
+  });
+
+  it('runs the analysis on request and says what each interval means', async () => {
+    const effect = { pValue: 0.0002, timeRatio: 1.1, timeCiLow: 0.9, timeCiHigh: 1.3 };
+    route({
+      '/api/study': () => respond(200, overview),
+      '/api/study/report': () => respond(200, withPeople(6)),
+      '/api/study/analysis': () => respond(200, {
+        participants: 6, ranAt: '2026-12-02T09:00:00Z', notes: '',
+        effects: [
+          { ...effect, term: 'B-correct', oddsRatio: 2.5, ciLow: 1.2, ciHigh: 5 },
+          { ...effect, term: 'B-wrong', oddsRatio: 0.8, ciLow: 0.4, ciHigh: 1.6 },
+        ],
+      }),
+    });
+    renderIn(<Researcher onOpen={() => {}} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Report' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Run the analysis' }));
+
+    expect((await screen.findByText('More correct decisions')).closest('li')).toHaveTextContent('when the cue was right');
+    expect(screen.getByText('No clear difference').closest('li')).toHaveTextContent('when the cue was wrong');
+    expect(screen.getByText(/6 of the planned 48 people/)).toBeInTheDocument();
+  });
+
+  it('keeps the analysis off until enough people have finished', async () => {
+    route({ '/api/study': () => respond(200, overview), '/api/study/report': () => respond(200, withPeople(2)) });
+    renderIn(<Researcher onOpen={() => {}} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Report' }));
+
+    expect(await screen.findByRole('button', { name: 'Run the analysis' })).toBeDisabled();
+    expect(screen.getByText('At least 6 people must finish first. Now: 2.')).toBeInTheDocument();
+  });
+
+  it('says so when nobody has finished, and still shows the target', async () => {
+    route({ '/api/study': () => respond(200, overview), '/api/study/report': () => respond(200, emptyReport) });
+    renderIn(<Researcher onOpen={() => {}} />);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Report' }));
+
+    expect(await screen.findByRole('heading', { name: 'No results yet' })).toBeInTheDocument();
+    expect(screen.getByRole('row', { name: /48\s*target/ })).toHaveTextContent('84%');
   });
 
   it('offers the CSV download', async () => {

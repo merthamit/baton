@@ -1,6 +1,7 @@
 import { useId, useState } from 'react';
 import { useT } from '../i18n/LanguageProvider';
 import { Slider, StepActions } from './fields';
+import { Split } from './Split';
 import type { StudySessionView } from './studyClient';
 
 interface QuestionnairesProps {
@@ -34,9 +35,7 @@ export function Questionnaires({ sus, tlx, onSubmit }: QuestionnairesProps) {
 
   return (
     <article className="study-case">
-      <section className="study-card">
-        <h2>{t.studySusTitle}</h2>
-        <p className="study-note">{t.studySusIntro}</p>
+      <Split title={t.studySusTitle} note={t.studySusIntro}>
         <ol className="sus-list">
           {sus.map((text, i) => (
             <li key={i}>
@@ -61,11 +60,9 @@ export function Questionnaires({ sus, tlx, onSubmit }: QuestionnairesProps) {
             </li>
           ))}
         </ol>
-      </section>
+      </Split>
 
-      <section className="study-card">
-        <h2>{t.studyTlxTitle}</h2>
-        <p className="study-note">{t.studyTlxIntro}</p>
+      <Split title={t.studyTlxTitle} note={t.studyTlxIntro}>
         {tlx.map((item) => (
           <Slider
             key={item.key}
@@ -76,11 +73,8 @@ export function Questionnaires({ sus, tlx, onSubmit }: QuestionnairesProps) {
             onChange={(value) => setTlx((all) => ({ ...all, [item.key]: value }))}
           />
         ))}
-      </section>
-
-      <section className="study-card study-answer">
         <StepActions error={error} saving={saving} label={t.studyNext} onPress={() => void finish()} />
-      </section>
+      </Split>
     </article>
   );
 }
