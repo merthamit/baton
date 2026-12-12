@@ -91,17 +91,21 @@ p < 0.05 in the right direction; the `_raw` columns are without the correction).
 `R/power.R`: accuracy in arm A 65 %, odds ratio 2 for a right cue and 0.5 for a wrong one, participant SD 0.5 and case SD
 0.8 on the logit scale, half of the cues wrong, conditions rotated across cases. These are planning guesses, not findings.
 
-24 cases (1000 simulated studies a row). **These numbers are of the `decision` model, the primary test until December 2026**;
-those of the present one will replace them:
+24 cases, 1000 simulated studies a row, each cell a right cue / a wrong cue. Holm covers two comparisons with two screens and
+four with three. In the last column the cue's effect also differs from case to case (`cue_sd` 0.5), which costs power:
 
-| Screens | Participants | Right cue, Holm (raw) | Wrong cue, Holm (raw) |
+| Screens | Participants | Same effect in every case | Effect differs between cases |
 |---|---|---|---|
-| A + B | 28 | 75 % (77 %) | 82 % (84 %) |
-| A + B | 32 | 82 % (84 %) | 87 % (88 %) |
-| A + B + C | 30 | 55 % (67 %) | 59 % (73 %) |
-| A + B + C | 36 | 67 % (76 %) | 71 % (79 %) |
-| A + B + C | 48 | 79 % (85 %) | 86 % (90 %) |
-| A + B + C | 60 | 89 % (91 %) | 91 % (94 %) |
+| A + B + C | 48 | 74 % / 80 % | |
+| **A + B + C** | **60** | **85 % / 89 %** | **67 % / 74 %** |
+| A + B + C | 72 | 91 % / 95 % | |
+| A + B | 32 | 81 % / 84 % | |
+| A + B | 36 | 84 % / 87 % | 72 % / 74 % |
+| A + B | 40 | 88 % / 93 % | |
+| A + B | 48 | 94 % / 95 % | 80 % / 83 % |
+
+The draft plan aims for 60 people on three screens. If 60 volunteers cannot be found, it changes to A + B with 36 people,
+before the first participant and never after.
 
 ## False alarms
 
