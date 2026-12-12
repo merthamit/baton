@@ -1,4 +1,4 @@
-# Power by simulation: how often a study of n participants finds each effect (Holm-corrected p < alpha, right direction).
+# Power by simulation: how often the primary test finds each effect with n participants (Holm-corrected p < alpha, right direction).
 # The _raw columns are the same without the correction. With an AI alert the columns describe the concern; the alert has the
 # same assumed effects.
 
@@ -12,15 +12,13 @@ power_sim <- function(n = c(16, 20, 30, 40), nsim = 200, conditions = c("A", "B"
                             participant_sd, case_sd, seed = seed + 1000 * participants + s)
       path <- write_study_csv(sim, tempfile(fileext = ".csv"))
       on.exit(unlink(path))
-      table <- primary_model(read_study(path)$trials)$table
-      table <- table[table$term != "A (intercept)", ]
-      table$p_holm <- stats::p.adjust(table$p_value, "holm")
-      row <- function(term) table[table$term == term, ]
-      right <- row(paste0(cue, "-correct")); wrong <- row(paste0(cue, "-wrong"))
-      found <- function(r, p, up) nrow(r) == 1 && r[[p]] < alpha && (r$odds_ratio > 1) == up
+      rows <- run_tests(read_study(path), Filter(function(t) t$label == "primary", TESTS))
+      row <- function(kind) rows[rows$contrast == paste0(cue, "|A") & rows$part == kind, ]
+      right <- row("right"); wrong <- row("wrong")
+      found <- function(r, p, up) nrow(r) == 1 && isTRUE(r[[p]] < alpha && (r$estimate > 1) == up)
       c(correct = found(right, "p_holm", TRUE), wrong = found(wrong, "p_holm", FALSE),
-        correct_raw = found(right, "p_value", TRUE), wrong_raw = found(wrong, "p_value", FALSE),
-        notes = any(nzchar(table$notes)))
+        correct_raw = found(right, "p_raw", TRUE), wrong_raw = found(wrong, "p_raw", FALSE),
+        notes = any(nzchar(rows$detail)))
     }, logical(5))
     data.frame(participants = participants, simulations = nsim,
                power_correct_cue = mean(hits["correct", ]), power_wrong_cue = mean(hits["wrong", ]),
@@ -33,7 +31,7 @@ power_sim <- function(n = c(16, 20, 30, 40), nsim = 200, conditions = c("A", "B"
 
 # False alarms: how often a test finds at least one effect (Holm-corrected p < alpha) in studies where no cue does anything.
 # `...` goes to simulate_study: case_gap and cue_sd make the cases less kind to the models than the models assume.
-false_alarms <- function(n = 28, nsim = 200, conditions = c("A", "B"), cases = 24, tests = c("decision", "case_type", "following"),
+false_alarms <- function(n = 28, nsim = 200, conditions = c("A", "B"), cases = 24, tests = c("main", "decision", "case_type", "following"),
                          alpha = 0.05, seed = 42, ...) {
   specs <- Filter(function(t) t$id %in% tests, TESTS)
   hits <- vapply(seq_len(nsim), function(s) {

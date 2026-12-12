@@ -63,10 +63,10 @@ export function Analysis({ report }: { report: StudyReport }) {
   };
 
   const tests = result?.tests ?? [];
-  const main = tests.filter((r) => r.test === 'decision' && r.part === '').filter(isEstimated);
+  const main = tests.filter((r) => r.test === 'main').filter(isEstimated);
   const name = (r: StudyTest) => {
-    const [condition, cue] = r.contrast.replace(/\|.*/, '').split('-');
-    return { screen: t.studyScreenName(screenOf(condition as StudyCondition)), cue: cue === 'correct' ? t.reportCueRight : t.reportCueWrong };
+    const condition = r.contrast.replace(/\|.*/, '') as StudyCondition;
+    return { screen: t.studyScreenName(screenOf(condition)), cue: r.part === 'right' ? t.reportCueRight : t.reportCueWrong };
   };
   const verdict = (r: StudyTest) => {
     const way = direction(r);
@@ -110,7 +110,7 @@ export function Analysis({ report }: { report: StudyReport }) {
             <>
               <ul className="effects">
                 {main.map((e) => (
-                  <li key={e.contrast}>
+                  <li key={`${e.part}/${e.contrast}`}>
                     <span className="bar-name">
                       {name(e).screen}
                       <small>{name(e).cue}</small>

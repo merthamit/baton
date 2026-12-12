@@ -1,4 +1,4 @@
-# The study's analysis: descriptive tables, the preregistered mixed-effects model and the secondary outcomes.
+# The study's analysis: descriptive tables, the primary model's coefficients and every test of the plan.
 # Every output is aggregate; no row names a participant.
 
 accuracy_table <- function(trials) {
@@ -26,8 +26,7 @@ fit_with_notes <- function(expr, singular = lme4::isSingular) {
 
 fixed_table <- function(fit, notes, transform = exp) {
   s <- summary(fit)$coefficients
-  term <- sub("^arm", "", rownames(s))
-  term[term == "(Intercept)"] <- "A (intercept)"
+  term <- rownames(s)
   z <- s[, 1] / s[, 2]
   data.frame(term = term, estimate = s[, 1], std_error = s[, 2],
              odds_ratio = transform(s[, 1]), ci_low = transform(s[, 1] - 1.96 * s[, 2]),
@@ -35,12 +34,16 @@ fixed_table <- function(fit, notes, transform = exp) {
              notes = notes, row.names = NULL, stringsAsFactors = FALSE)
 }
 
-# Preregistered: is_correct ~ arm + (1 | participant) + (1 | case), A as the reference arm.
-primary_model <- function(trials) {
-  trials$arm <- droplevels(trials$arm)
-  result <- fit_with_notes(lme4::glmer(is_correct ~ arm + (1 | participant) + (1 | case_id), data = trials,
-                                       family = stats::binomial, control = lme4::glmerControl(optimizer = "bobyqa")))
-  list(fit = result$fit, table = fixed_table(result$fit, result$notes))
+# The primary model's coefficients, one model per cue (main_model in tests.R). The intercept is screen A on cases whose cue is
+# wrong. A cue whose model cannot be fitted is left out here; tests.csv says why.
+primary_table <- function(trials) {
+  tables <- list()
+  by_case_type(trials, function(part, screen, kinds) {
+    result <- main_model(part, screen, kinds)
+    tables[[screen]] <<- cbind(screen = screen, fixed_table(result$fit, result$notes))
+    rows_of("")
+  })
+  do.call(rbind, unname(tables))
 }
 
 wrong_cue_table <- function(trials) {
@@ -138,12 +141,12 @@ analyse <- function(path, out, include_incomplete = FALSE) {
   data <- read_study(path, include_incomplete)
   trials <- data$trials
   write <- function(table, name) utils::write.csv(table, file.path(out, name), row.names = FALSE, fileEncoding = "UTF-8")
-  coefficients <- c("term", "estimate", "std_error", "odds_ratio", "ci_low", "ci_high", "p_value", "notes")
+  coefficients <- c("screen", "term", "estimate", "std_error", "odds_ratio", "ci_low", "ci_high", "p_value", "notes")
 
   tests <- run_tests(data)
   write(tests, "tests.csv")
   write(or_empty(accuracy_table(trials), c("arm", "trials", "correct", "accuracy", "mean_confidence")), "accuracy.csv")
-  write(or_empty(primary_model(trials)$table, coefficients), "models.csv")
+  write(or_empty(primary_table(trials), coefficients), "models.csv")
   write(or_empty(wrong_cue_table(trials), c("cue", "trials", "followed", "follow_rate")), "wrong_cue.csv")
   write(or_empty(rt_table(trials), c("arm", "trials", "median_s", "q1_s", "q3_s")), "rt.csv")
   write(or_empty(worry_table(trials), c("arm", "trials", "mean_worry", "sd_worry", "changed_rate")), "worry.csv")

@@ -180,7 +180,8 @@ cue is wrong? It is a research prototype for an ethics application, not a valida
 - **Participant flow** (`/study?session=…`): consent → five questions about the participant (role, experience as a range,
   NEWS2 and AI use, trust in AI alerts; never the ward or exact age) → instructions → one practice case per kind of
   screen (not recorded) → every case once → SUS and raw NASA-TLX → a comparison of the screens (ranks, how often each
-  cue seemed right, how it was used) → thank you. On every case: the decision, worry about the patient (0–10), and
+  cue seemed right, how it was used) → thank you, with the case file's `debrief`: what the consent text left unsaid, sent
+  only once the session is completed. On every case: the decision, worry about the patient (0–10), and
   confidence. The instructions say that a concern and an AI alert can both be wrong, not how often; the cards carry no
   warning of their own, so the two are compared fairly. Each case shows the patient, every set scored by the NEWS2 engine
   and only the cue of its condition; the participant never sees the condition letter, the expert answer or whether the cue was right. Answers
@@ -194,7 +195,7 @@ cue is wrong? It is a research prototype for an ethics application, not a valida
   second half of the file then stay on their own side of the break (balance each half), and which half comes first
   alternates, so recruit in multiples of four for A + B, and of six for A + B + C. The next case appears, and its time starts, only when the
   participant goes on; they can also return on another day through the same link.
-- **Case file** (`Baton:StudyFile`, JSON): consent text, three practice cases (NEWS2 only, a concern, an AI alert; two
+- **Case file** (`Baton:StudyFile`, JSON): consent text, debrief (optional), three practice cases (NEWS2 only, a concern, an AI alert; two
   without AI alerts), cases (patient, chart notes, observation sets, a graded
   concern 0–3 and an AI alert, each with whether it is correct and which action it points to, and the expert answer),
   10 SUS and 6 NASA-TLX items, in Turkish and English. The bundled `src/Baton.Api/Study/sample-study.json` has three
@@ -223,7 +224,7 @@ credentialed data never enters this repository; the code is tested on a syntheti
 ## Study analysis
 
 [`research/analysis/`](research/analysis/README.md) turns the study mode's CSV export into the result tables: a
-mixed-effects logistic regression as the one main result, with secondary, robustness and exploratory tests beside it
+mixed-effects logistic regression as the one main result (each cue against NEWS2 alone, on cases of the same kind), with secondary, robustness and exploratory tests beside it
 (R; `lme4`, `lmerTest`, `emmeans`, `glmmTMB`, `ordinal`, `DHARMa`). It also simulates the power of a study before anyone is
 asked to take part (`Rscript run.R power`).
 

@@ -160,7 +160,9 @@ public class StudyApiTests(WebApplicationFactory<Program> factory) : IClassFixtu
             tlx = new { mental = 50, physical = 5, temporal = 40, performance = 25, effort = 45, frustration = 15 },
         });
         Assert.Equal(HttpStatusCode.NoContent, done.StatusCode);
-        Assert.True((await Json(await client.GetAsync($"/api/study/sessions/{id}"))).GetProperty("questionnairesDone").GetBoolean());
+        var nearlyDone = await Json(await client.GetAsync($"/api/study/sessions/{id}"));
+        Assert.True(nearlyDone.GetProperty("questionnairesDone").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, nearlyDone.GetProperty("debrief").ValueKind); // knowing it earlier could change the answers
         var closing = await client.PostAsJsonAsync($"/api/study/sessions/{id}/closing", new
         {
             useful = new[] { "Concern", "News2" },
@@ -177,7 +179,9 @@ public class StudyApiTests(WebApplicationFactory<Program> factory) : IClassFixtu
         var lines = (await csv.Content.ReadAsStringAsync()).Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
         Assert.Equal(1 + 5 + 3 + 11 + 7 + 8, lines.Length); // header, profile, 3 cases, 10 SUS + score, 6 TLX + raw, 3 × 2 ranks + percent + how used
         Assert.All(lines.Skip(1), l => Assert.Contains(",H01,AB,completed,", l, StringComparison.Ordinal));
-        Assert.Equal("Completed", (await Json(await client.GetAsync($"/api/study/sessions/{id}"))).GetProperty("status").GetString());
+        var ended = await Json(await client.GetAsync($"/api/study/sessions/{id}?lang=en"));
+        Assert.Equal("Completed", ended.GetProperty("status").GetString());
+        Assert.Contains("wrong on purpose", ended.GetProperty("debrief").GetString(), StringComparison.Ordinal);
     }
 
     [Fact]

@@ -16,6 +16,7 @@ import {
   sendClosing,
   sendProfile,
   sendQuestionnaires,
+  type StudyClosing,
   type StudyScreen,
   type StudySessionView,
 } from './studyClient';
@@ -25,7 +26,7 @@ const recordedMs = 1300;
 
 /**
  * The participant's whole session: consent → five questions → instructions → a practice case per kind of screen (never
- * sent) → every case in order → SUS and NASA-TLX → comparing the screens → thank you.
+ * sent) → every case in order → SUS and NASA-TLX → comparing the screens → thank you, with what was not said before.
  * After a reload it continues at the next unanswered case; an answer, once saved, cannot be changed.
  */
 export function Participant({ sessionId, away, onOver }: { sessionId: string; away?: boolean; onOver?: (over: boolean) => void }) {
@@ -87,6 +88,7 @@ export function Participant({ sessionId, away, onOver }: { sessionId: string; aw
         <p>
           <strong>{t.studyThanks}</strong>
         </p>
+        {view.debrief && <p className="study-debrief">{view.debrief}</p>}
         <p>{t.studyThanksNote}</p>
       </div>
     );
@@ -252,5 +254,13 @@ export function Participant({ sessionId, away, onOver }: { sessionId: string; aw
     );
   }
 
-  return <Closing screens={screens} onSubmit={(closing) => save(() => sendClosing(sessionId, closing), { status: 'Completed' })} />;
+  // The explanation at the end is given only for a completed session, so the finished session is fetched again.
+  const finish = async (closing: StudyClosing) => {
+    const problem = await save(() => sendClosing(sessionId, closing), {});
+    if (problem === null) {
+      await load();
+    }
+    return problem;
+  };
+  return <Closing screens={screens} onSubmit={finish} />;
 }

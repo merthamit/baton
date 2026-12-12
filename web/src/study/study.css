@@ -980,6 +980,13 @@
   font-size: 1.15rem;
 }
 
+.study-debrief {
+  max-width: 62ch;
+  font-size: 1.05rem;
+  line-height: 1.6;
+  text-align: start;
+}
+
 .study-end strong {
   font-size: clamp(1.7rem, 1.2rem + 1.6vw, 2.4rem);
   font-weight: 400;

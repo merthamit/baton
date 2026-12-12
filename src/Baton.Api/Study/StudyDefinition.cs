@@ -74,6 +74,9 @@ public sealed record StudyPlan(int Participants, IReadOnlyList<StudyPower>? Powe
 /// <param name="BreakHalfway">
 /// A rest after half of the cases. The two halves of the file are then shown as two blocks, so balance each half.
 /// </param>
+/// <param name="Debrief">
+/// What the consent text did not say because knowing it could change the answers. Shown after the last page, never earlier.
+/// </param>
 public sealed record StudyDefinition(
     string StudyId,
     string Version,
@@ -84,7 +87,8 @@ public sealed record StudyDefinition(
     IReadOnlyList<StudyTlxItem> Tlx,
     IReadOnlyList<StudyTerm>? Glossary = null,
     bool BreakHalfway = false,
-    StudyPlan? Plan = null)
+    StudyPlan? Plan = null,
+    StudyText? Debrief = null)
 {
     public static readonly IReadOnlyList<string> TlxKeys = ["mental", "physical", "temporal", "performance", "effort", "frustration"];
 

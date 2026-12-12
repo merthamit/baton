@@ -8,20 +8,55 @@ pick <- function(rows, test, contrast, part = "") rows[rows$test == test & rows$
 
 test_that("known effects are found in the right direction", {
   data <- made_up(40, c("A", "B"), cases = 24, or_correct_cue = 4, or_wrong_cue = 0.25, follow_wrong = 0.95, time_ratio = 1.5, seed = 11)
-  rows <- run_tests(data, only("decision", "case_type", "order", "time", "following", "confidence"))
+  rows <- run_tests(data, only("main", "decision", "case_type", "order", "time", "following", "confidence"))
   expect_true(all(rows$status == "ok"))
-  for (test in c("decision", "order")) {
-    right <- pick(rows, test, "B-correct|A"); wrong <- pick(rows, test, "B-wrong|A")
+  for (test in c("main", "decision", "case_type", "order")) {
+    own <- test == "decision"  # its arms carry the kind of cue in their names
+    right <- if (own) pick(rows, test, "B-correct|A") else pick(rows, test, "B|A", "right")
+    wrong <- if (own) pick(rows, test, "B-wrong|A") else pick(rows, test, "B|A", "wrong")
     expect_gt(right$ci_low, 1); expect_lt(right$p_holm, 0.05)
     expect_lt(wrong$ci_high, 1); expect_lt(wrong$p_holm, 0.05)
   }
-  expect_gt(pick(rows, "case_type", "B|A", "right")$ci_low, 1)
-  expect_lt(pick(rows, "case_type", "B|A", "wrong")$ci_high, 1)
   expect_gt(pick(rows, "following", "B|A")$ci_low, 1)
   expect_lt(pick(rows, "decision", "overall", "overall")$p_raw, 0.05)
   slower <- pick(rows, "time", "B-correct|A", "last")
   expect_true(slower$ci_low < 1.5 && slower$ci_high > 1.5 && slower$ci_low > 1)
   expect_lt(pick(rows, "confidence", "B-wrong|A")$estimate, 1)  # in the made-up data, right answers are given with more confidence
+})
+
+test_that("the primary test is the model of the plan, one per cue, with Holm over both", {
+  data <- made_up(16, c("A", "B", "C"), cases = 24, cue_sd = 0.5, seed = 24)
+  expect_equal(vapply(Filter(function(t) t$label == "primary", TESTS), `[[`, "", "id"), "main")
+  rows <- run_tests(data, only("main"))
+  expect_equal(paste(rows$contrast, rows$part), c("B|A right", "B|A wrong", "C|A right", "C|A wrong"))
+  expect_equal(rows$p_holm, p.adjust(rows$p_raw, "holm"))
+
+  x <- data$trials[data$trials$condition %in% c("A", "C"), ]
+  x$right <- x$ai_correct
+  x$g <- as.numeric(x$condition == "C")
+  x$g_right <- x$g * x$right
+  x$g_wrong <- x$g * (1 - x$right)
+  by_hand <- suppressMessages(lme4::glmer(is_correct ~ right + g_right + g_wrong + (1 | participant) + (1 | case_id) + (0 + g | case_id),
+                                          data = x, family = binomial, control = lme4::glmerControl(optimizer = "bobyqa")))
+  expect_equal(log(rows$estimate[3:4]), unname(lme4::fixef(by_hand)[c("g_right", "g_wrong")]), tolerance = 1e-4)
+  expect_equal(rows$answers[3], nrow(x))
+})
+
+test_that("a cue whose model fails still counts in the Holm correction of the other", {
+  data <- made_up(12, c("A", "B", "C"), cases = 24, seed = 25)
+  whole <- run_tests(data, only("main"))
+  data$trials$is_correct[data$trials$condition == "C"] <- 1L  # with every answer right, the AI alert has no finite effect
+  rows <- run_tests(data, only("main"))
+  expect_equal(rows$reason[3:4], rep("no_variation", 2))
+  expect_equal(rows$p_raw[1:2], whole$p_raw[1:2])
+  expect_equal(min(rows$p_holm, na.rm = TRUE), min(1, 4 * min(rows$p_raw, na.rm = TRUE)))
+})
+
+test_that("a study with one kind of cue only is compared on that kind", {
+  data <- made_up(12, c("A", "B"), cases = 24, seed = 26)
+  data$trials <- data$trials[data$trials$concern_correct == 0, ]
+  rows <- run_tests(data, only("main"))
+  expect_equal(paste(rows$part, rows$status), "wrong ok")
 })
 
 test_that("with three screens the two cues are compared with each other", {
@@ -96,7 +131,7 @@ test_that("a missing package or a broken model stops one test only", {
   expect_equal(rows$reason[rows$test == "worry"], "no_package")
   expect_equal(rows$detail[rows$test == "worry"], "glmmTMB")
   expect_true(all(rows$status[rows$test == "ranking"] == "ok"))
-  broken <- list(id = "decision", label = "primary", packages = character(0), run = function(data) stop("no\nluck"))
+  broken <- list(id = "main", label = "primary", packages = character(0), run = function(data) stop("no\nluck"))
   row <- run_test(broken, data)
   expect_equal(c(row$status, row$reason, row$detail), c("failed", "not_fitted", "no luck"))
 })
@@ -105,6 +140,7 @@ test_that("every answer right leaves the model uncomputed, not wrong", {
   data <- made_up(8, c("A", "B"), cases = 12, seed = 20)
   data$trials$is_correct <- 1L
   expect_equal(run_tests(data, only("decision"))$reason, "no_variation")
+  expect_equal(run_tests(data, only("main"))$reason, rep("no_variation", 2))
   data$trials$is_correct <- as.integer(data$trials$arm == "B-correct" | seq_len(nrow(data$trials)) %% 2 == 0)
   rows <- run_tests(data, only("decision"))  # one arm is right every time: its odds ratio has no finite estimate
   expect_equal(pick(rows, "decision", "B-correct|A")$reason, "no_variation")
@@ -138,7 +174,7 @@ test_that("made-up data is marked", {
 
 # A light check of the false-alarm rate on every run of the suite; the README has the larger one.
 test_that("without an effect the tests seldom find one", {
-  result <- false_alarms(n = 16, nsim = 30, tests = c("decision", "following"), seed = 400)
-  expect_equal(result$test, c("decision", "following"))
+  result <- false_alarms(n = 16, nsim = 30, tests = c("main", "following"), seed = 400)
+  expect_equal(result$test, c("main", "following"))
   expect_lte(max(result$false_alarms), 6 / 30)  # a true 5 % rate breaks this bound less than once in 1000 runs
 })

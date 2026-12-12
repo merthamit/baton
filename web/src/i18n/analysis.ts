@@ -45,12 +45,17 @@ const tr: AnalysisText = {
     described: { title: 'Yalnız özet', note: 'Bunlara test yapılmaz; sayılar olduğu gibi verilir.' },
   },
   tests: {
-    decision: { asks: 'Uyarı, doğru kararı değiştiriyor mu?', how: 'Karma etkili lojistik regresyon', up: 'Doğru karar daha sıktı.', down: 'Doğru karar daha seyrekti.' },
+    main: {
+      asks: 'Uyarı, doğru kararı değiştiriyor mu?',
+      how: 'Karma etkili lojistik regresyon. Aynı tür vakalar karşılaştırılır; uyarının etkisi vakadan vakaya değişebilir',
+      up: 'Doğru karar daha sıktı.',
+      down: 'Doğru karar daha seyrekti.',
+    },
     worry: { asks: 'Uyarı, hemşirenin 0–10 endişesini değiştiriyor mu?', how: 'Karma etkili sıralı beta regresyon', up: 'Endişe daha yüksekti.', down: 'Endişe daha düşüktü.' },
     time: { asks: 'Uyarı, karar süresini değiştiriyor mu?', how: 'Karma etkili doğrusal regresyon (log süre)', up: 'Karar daha uzun sürdü.', down: 'Karar daha kısa sürdü.' },
     cues: {
       asks: 'Meslektaş endişesi ile yapay zekâ uyarısı farklı mı etkiliyor?',
-      how: 'Ana modelden karşılaştırma',
+      how: 'Vaka türlerini ayırmayan modelden karşılaştırma',
       up: 'Endişeyle doğru karar daha sıktı.',
       down: 'Yapay zekâyla doğru karar daha sıktı.',
     },
@@ -68,7 +73,13 @@ const tr: AnalysisText = {
       up: 'Olduğundan daha isabetli sanıldı.',
       down: 'Olduğundan daha az isabetli sanıldı.',
     },
-    case_type: { asks: 'Aynı tür vakalara bakınca ana sonuç değişiyor mu?', how: 'Ana model, vaka türleri ayrı. İki türün zorluğu farklıysa ana sonuçtan daha güvenilirdir', up: 'Doğru karar daha sıktı.', down: 'Doğru karar daha seyrekti.' },
+    decision: {
+      asks: 'Bütün vakalara birlikte bakınca?',
+      how: 'Karma etkili lojistik regresyon, vaka türleri ayrılmadan. Bir tür daha kolaysa olmayan etkiyi var gösterebilir',
+      up: 'Doğru karar daha sıktı.',
+      down: 'Doğru karar daha seyrekti.',
+    },
+    case_type: { asks: 'Uyarının etkisi her vakada aynı sayılınca?', how: 'Ana model, etkinin vakadan vakaya değişmesine izin vermeden', up: 'Doğru karar daha sıktı.', down: 'Doğru karar daha seyrekti.' },
     order: { asks: 'Vaka sırası ve önceki ekran hesaba katılınca?', how: 'Ana model, sıra eklenerek', up: 'Doğru karar daha sıktı.', down: 'Doğru karar daha seyrekti.' },
     long: { asks: '5 dakikadan uzun süren cevaplar çıkarılınca?', how: 'Ana model, uzun cevaplar olmadan', up: 'Doğru karar daha sıktı.', down: 'Doğru karar daha seyrekti.' },
     people: {
@@ -80,13 +91,13 @@ const tr: AnalysisText = {
     residuals: { asks: 'Ana model verilere uyuyor mu?', how: 'Benzetimle artık kontrolü (DHARMa)', up: '', down: '' },
     experience: {
       asks: '10 yıldan deneyimli olanlarda uyarının etkisi farklı mı?',
-      how: 'Ana model, deneyim etkileşimiyle',
+      how: 'Vaka türlerini ayırmayan model, deneyim etkileşimiyle',
       up: 'Deneyimlilerde etki doğru karar yönünde daha güçlüydü.',
       down: 'Deneyimlilerde etki doğru karar yönünde daha zayıftı.',
     },
     trust: {
       asks: 'Yapay zekâya güven, uyarının etkisini değiştiriyor mu?',
-      how: 'Ana model, güven etkileşimiyle (her 1 puan için)',
+      how: 'Vaka türlerini ayırmayan model, güven etkileşimiyle (her 1 puan için)',
       up: 'Güven arttıkça etki doğru karar yönünde güçlendi.',
       down: 'Güven arttıkça etki doğru karar yönünde zayıfladı.',
     },
@@ -123,6 +134,8 @@ const tr: AnalysisText = {
     preferred: 'En çok istenen',
     right: 'Uyarısı doğru vakalar',
     wrong: 'Uyarısı yanlış vakalar',
+    B: 'Endişe modeli',
+    C: 'Yapay zekâ modeli',
     model: 'Model',
   },
   effects: {
@@ -177,12 +190,17 @@ const en: AnalysisText = {
     described: { title: 'Summaries only', note: 'These are not tested; the numbers are given as they are.' },
   },
   tests: {
-    decision: { asks: 'Does a cue change correct decisions?', how: 'Mixed-effects logistic regression', up: 'Correct decisions were more frequent.', down: 'Correct decisions were less frequent.' },
+    main: {
+      asks: 'Does a cue change correct decisions?',
+      how: 'Mixed-effects logistic regression. Cases of the same kind are compared; the cue’s effect may differ from case to case',
+      up: 'Correct decisions were more frequent.',
+      down: 'Correct decisions were less frequent.',
+    },
     worry: { asks: 'Does a cue change the nurse’s 0–10 worry?', how: 'Mixed-effects ordered beta regression', up: 'Worry was higher.', down: 'Worry was lower.' },
     time: { asks: 'Does a cue change the time to decide?', how: 'Mixed-effects linear regression (log time)', up: 'Deciding took longer.', down: 'Deciding took less time.' },
     cues: {
       asks: 'Do a colleague’s concern and an AI alert differ?',
-      how: 'A comparison from the main model',
+      how: 'A comparison from the model that does not keep the kinds of case apart',
       up: 'Correct decisions were more frequent with the concern.',
       down: 'Correct decisions were more frequent with the AI alert.',
     },
@@ -200,9 +218,15 @@ const en: AnalysisText = {
       up: 'It seemed more accurate than it was.',
       down: 'It seemed less accurate than it was.',
     },
+    decision: {
+      asks: 'With all cases taken together?',
+      how: 'Mixed-effects logistic regression, kinds of case not kept apart. If one kind is easier it can show an effect that is not there',
+      up: 'Correct decisions were more frequent.',
+      down: 'Correct decisions were less frequent.',
+    },
     case_type: {
-      asks: 'Does the main result hold within the same kind of case?',
-      how: 'Main model, kinds of case apart. More reliable than the main result if one kind is harder',
+      asks: 'With the cue’s effect taken to be the same in every case?',
+      how: 'Main model, the effect not allowed to differ from case to case',
       up: 'Correct decisions were more frequent.',
       down: 'Correct decisions were less frequent.',
     },
@@ -217,13 +241,13 @@ const en: AnalysisText = {
     residuals: { asks: 'Does the main model fit the data?', how: 'Simulated residual check (DHARMa)', up: '', down: '' },
     experience: {
       asks: 'Is a cue’s effect different with over 10 years of experience?',
-      how: 'Main model with an experience interaction',
+      how: 'The model that does not keep the kinds of case apart, with an experience interaction',
       up: 'With experience the effect leaned more towards correct decisions.',
       down: 'With experience the effect leaned less towards correct decisions.',
     },
     trust: {
       asks: 'Does trust in AI change a cue’s effect?',
-      how: 'Main model with a trust interaction (per point)',
+      how: 'The model that does not keep the kinds of case apart, with a trust interaction (per point)',
       up: 'With more trust the effect leaned more towards correct decisions.',
       down: 'With more trust the effect leaned less towards correct decisions.',
     },
@@ -260,6 +284,8 @@ const en: AnalysisText = {
     preferred: 'Preferred',
     right: 'Cases with a right cue',
     wrong: 'Cases with a wrong cue',
+    B: 'Concern model',
+    C: 'AI alert model',
     model: 'Model',
   },
   effects: {

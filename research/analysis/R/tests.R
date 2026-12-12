@@ -95,6 +95,61 @@ failed_row <- function(e, contrast = "", part = "", family = part) {
 
 # ---- primary ---------------------------------------------------------------------------------------------------------
 
+# Each case's cue is always right or always wrong, so right and wrong cues sit on different cases, and one kind can be harder.
+# So every cued screen is compared with screen A on cases of the same kind only, one model per cue. `run` gets the rows of one
+# cue and returns one row per kind of case. The comparisons of both cues are one Holm family, whether or not a model fits.
+by_case_type <- function(trials, run) {
+  screens <- c(concern = "B", ai = "C")[intersect(c("concern", "ai"), unique(trials$cue))]
+  if (length(screens) == 0) cannot("no_comparison")
+  rows <- do.call(rbind, lapply(names(screens), function(cue) {
+    screen <- screens[[cue]]
+    contrast <- paste0(screen, "|A")
+    right <- trials[[paste0(cue, "_correct")]]
+    part <- droplevels(trials[trials$condition %in% c("A", screen) & !is.na(right), ])
+    part$kind <- ifelse(part[[paste0(cue, "_correct")]] == 1, "right", "wrong")
+    kinds <- Filter(function(k) all(c("A", screen) %in% part$condition[part$kind == k]), c("right", "wrong"))
+    if (length(kinds) == 0) return(failed_row(list(message = "", reason = "no_comparison"), contrast))
+    part <- part[part$kind %in% kinds, ]
+    tryCatch({
+      needs_both(part$is_correct)
+      out <- run(part, screen, kinds)
+      out$contrast[out$contrast == ""] <- contrast
+      out
+    }, error = function(e) do.call(rbind, lapply(kinds, function(k) failed_row(e, contrast, k))))
+  }))
+  rows$family <- "cells"
+  rows
+}
+
+# The primary model for one cue. right: the case's cue is the right kind; g: the cue was shown; g_right and g_wrong are the two
+# effects. The random slope lets the cue's effect differ from case to case; without it a few cases with a large effect look
+# like an effect in general. A singular fit is kept and said; the model is not changed after seeing the data.
+main_model <- function(part, screen, kinds, extra = NULL) {
+  part$g <- as.numeric(part$condition == screen)
+  part$right <- as.numeric(part$kind == "right")
+  for (k in kinds) part[[paste0("g_", k)]] <- part$g * (part$kind == k)
+  terms <- c(if (length(kinds) == 2) "right", paste0("g_", kinds), extra, "(1 | participant)", "(1 | case_id)", "(0 + g | case_id)")
+  logistic(stats::reformulate(terms, "is_correct"), part)
+}
+
+main_rows <- function(part, screen, kinds, extra = NULL) {
+  result <- main_model(part, screen, kinds, extra)
+  s <- summary(result$fit)$coefficients
+  rows <- do.call(rbind, lapply(kinds, function(k) {
+    at <- match(paste0("g_", k), rownames(s))
+    # A spread this large on a log scale means a group with no variation: no estimate exists.
+    if (is.na(at) || !is.finite(s[at, 2]) || s[at, 2] > 5) return(failed_row(list(message = "", reason = "no_variation"), part = k))
+    rows_of("", exp(s[at, 1]), exp(s[at, 1] - 1.96 * s[at, 2]), exp(s[at, 1] + 1.96 * s[at, 2]), s[at, 4], "odds_ratio",
+            sprintf("z = %.2f", s[at, 3]), part = k)
+  }))
+  with_note(count(rows, part), result$notes)
+}
+
+test_main <- function(data) by_case_type(data$trials, main_rows)
+
+# ---- robustness: the same question without the primary model's two precautions -----------------------------------------
+
+# All cases together: the kinds of case are not kept apart.
 test_decision <- function(data) {
   d <- droplevels(data$trials)
   needs_both(d$is_correct)
@@ -252,31 +307,16 @@ test_confidence <- function(data) {
 
 # ---- robustness: beside the primary result, never instead of it ---------------------------------------------------------
 
-# Each case's cue is always right or always wrong, so right and wrong cues sit on different cases. Here a screen is compared
-# with screen A on cases of the same kind only.
+# The primary model without the random slope: the cue's effect is taken to be the same in every case of a kind.
 test_case_type <- function(data) {
-  d <- data$trials
-  screens <- c(concern = "B", ai = "C")[intersect(c("concern", "ai"), unique(d$cue))]
-  if (length(screens) == 0) cannot("no_comparison")
-  rows <- do.call(rbind, lapply(names(screens), function(cue) {
-    screen <- screens[[cue]]
-    contrast <- paste0(screen, "|A")
-    tryCatch({
-      part <- droplevels(d[d$condition %in% c("A", screen) & !is.na(d[[paste0(cue, "_correct")]]), ])
-      needs_both(part$is_correct)
-      kind <- ifelse(part[[paste0(cue, "_correct")]] == 1, "right", "wrong")
-      part$cell <- factor(paste(part$condition, kind, sep = "_"))
-      kinds <- Filter(function(k) all(paste(c("A", screen), k, sep = "_") %in% levels(part$cell)), c("right", "wrong"))
-      if (length(kinds) == 0) cannot("no_comparison")
-      fit <- logistic(is_correct ~ cell + (1 | participant) + (1 | case_id), part)
-      out <- pairs_of(fit$fit, "cell", sprintf("%s_%s|A_%s", screen, kinds, kinds), part, "odds_ratio")
-      out$part <- kinds
-      out$contrast <- contrast
-      with_note(count(out, part), fit$notes)
-    }, error = function(e) failed_row(e, contrast))
-  }))
-  rows$family <- "cells"
-  rows
+  by_case_type(data$trials, function(part, screen, kinds) {
+    part$cell <- factor(paste(part$condition, part$kind, sep = "_"))
+    fit <- logistic(is_correct ~ cell + (1 | participant) + (1 | case_id), part)
+    out <- pairs_of(fit$fit, "cell", sprintf("%s_%s|A_%s", screen, kinds, kinds), part, "odds_ratio")
+    out$part <- kinds
+    out$contrast <- ""
+    with_note(count(out, part), fit$notes)
+  })
 }
 
 test_order <- function(data) {
@@ -284,22 +324,16 @@ test_order <- function(data) {
   d$previous <- unlist(lapply(split(as.character(d$condition), d$participant, drop = TRUE), function(x) c("none", x[-length(x)])), use.names = FALSE)
   d$previous <- factor(d$previous)
   d$position <- (d$trial_index - mean(d$trial_index)) / 10
-  d <- droplevels(d)
-  needs_both(d$is_correct)
-  if (length(cued_arms(d)) == 0 || !"A" %in% d$arm) cannot("no_comparison")
-  fit <- logistic(is_correct ~ arm + position + previous + (1 | participant) + (1 | case_id), d)
-  with_note(count(pairs_of(fit$fit, "arm", paste0(cued_arms(d), "|A"), d, "odds_ratio"), d), fit$notes)
+  by_case_type(d, function(part, screen, kinds) main_rows(part, screen, kinds, c("position", "previous")))
 }
 
 test_long <- function(data) {
   d <- droplevels(data$trials[data$trials$rt_ms <= LONG_ANSWER_MS, ])
   removed <- nrow(data$trials) - nrow(d)
   if (removed == 0) cannot("none_removed")
-  needs_both(d$is_correct)
-  if (length(cued_arms(d)) == 0 || !"A" %in% d$arm) cannot("no_comparison")
-  fit <- logistic(is_correct ~ arm + (1 | participant) + (1 | case_id), d)
-  rows <- count(pairs_of(fit$fit, "arm", paste0(cued_arms(d), "|A"), d, "odds_ratio"), d)
-  with_note(rows, trimws(paste(sprintf("%d answers removed.", removed), fit$notes)))
+  rows <- by_case_type(d, main_rows)
+  rows$detail <- trimws(paste(sprintf("%d answers removed.", removed), rows$detail))
+  rows
 }
 
 test_people <- function(data) {
@@ -310,17 +344,19 @@ test_people <- function(data) {
   do.call(rbind, lapply(screens, function(s) signed_rank_row(share[, s] - share[, "A"], paste0(s, "|A"), family = "screens")))
 }
 
-# Simulated residuals of the primary model. Here a small p is a warning about the model, not a finding.
+# Simulated residuals of the primary model, one per cue. Here a small p is a warning about the model, not a finding.
 test_residuals <- function(data) {
-  d <- droplevels(data$trials)
-  needs_both(d$is_correct)
-  fit <- logistic(is_correct ~ arm + (1 | participant) + (1 | case_id), d)
-  residuals <- DHARMa::simulateResiduals(fit$fit, n = 500, seed = 1)
-  uniform <- suppressWarnings(DHARMa::testUniformity(residuals, plot = FALSE))
-  spread <- DHARMa::testDispersion(residuals, plot = FALSE)
-  rows <- rows_of(c("uniformity", "dispersion"), c(NA, unname(spread$statistic)), p_raw = c(uniform$p.value, spread$p.value),
-                  effect = "check", statistic = c(sprintf("D = %.3f", uniform$statistic), ""), family = c("uniformity", "dispersion"))
-  with_note(count(rows, d), fit$notes)
+  rows <- by_case_type(data$trials, function(part, screen, kinds) {
+    fit <- main_model(part, screen, kinds)
+    residuals <- DHARMa::simulateResiduals(fit$fit, n = 500, seed = 1)
+    uniform <- suppressWarnings(DHARMa::testUniformity(residuals, plot = FALSE))
+    spread <- DHARMa::testDispersion(residuals, plot = FALSE)
+    out <- rows_of(c("uniformity", "dispersion"), c(NA, unname(spread$statistic)), p_raw = c(uniform$p.value, spread$p.value),
+                   effect = "check", statistic = c(sprintf("D = %.3f", uniform$statistic), ""), part = screen)
+    with_note(count(out, part), fit$notes)
+  })
+  rows$family <- paste(rows$part, rows$contrast)  # two checks of two models: none makes another milder
+  rows
 }
 
 # ---- exploratory -------------------------------------------------------------------------------------------------------
@@ -384,7 +420,7 @@ describe_changes <- function(data) {
 # ---- the plan ----------------------------------------------------------------------------------------------------------
 
 TESTS <- list(
-  list(id = "decision", label = "primary", run = test_decision, packages = c("lme4", "emmeans")),
+  list(id = "main", label = "primary", run = test_main, packages = "lme4"),
   list(id = "worry", label = "secondary", run = test_worry, packages = c("glmmTMB", "emmeans")),
   list(id = "time", label = "secondary", run = test_time, packages = c("lmerTest", "emmeans")),
   list(id = "cues", label = "secondary", run = test_cues, packages = c("lme4", "emmeans")),
@@ -392,9 +428,10 @@ TESTS <- list(
   list(id = "confidence", label = "secondary", run = test_confidence, packages = c("ordinal", "emmeans")),
   list(id = "ranking", label = "secondary", run = test_ranking, packages = character(0)),
   list(id = "perceived", label = "secondary", run = test_perceived, packages = character(0)),
+  list(id = "decision", label = "robustness", run = test_decision, packages = c("lme4", "emmeans")),
   list(id = "case_type", label = "robustness", run = test_case_type, packages = c("lme4", "emmeans")),
-  list(id = "order", label = "robustness", run = test_order, packages = c("lme4", "emmeans")),
-  list(id = "long", label = "robustness", run = test_long, packages = c("lme4", "emmeans")),
+  list(id = "order", label = "robustness", run = test_order, packages = "lme4"),
+  list(id = "long", label = "robustness", run = test_long, packages = "lme4"),
   list(id = "people", label = "robustness", run = test_people, packages = character(0)),
   list(id = "residuals", label = "robustness", run = test_residuals, packages = c("lme4", "DHARMa")),
   list(id = "experience", label = "exploratory", run = test_experience, packages = "lme4"),

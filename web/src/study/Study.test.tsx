@@ -67,6 +67,7 @@ const session = (overrides: Partial<StudySessionView> = {}): StudySessionView =>
   ],
   glossary: [],
   breakAfter: null,
+  debrief: null,
   trials: [
     { index: 0, case: withConcern },
     { index: 1, case: plain },
@@ -446,14 +447,16 @@ describe('participant flow', () => {
     expect(await screen.findByRole('heading', { name: 'Case 4 of 4' })).toBeInTheDocument();
   });
 
-  it('after the questionnaires asks to compare the screens, then thanks', async () => {
+  it('after the questionnaires asks to compare the screens, then thanks and says what was not said before', async () => {
     const posts: string[] = [];
+    let view = session({ consented: true, profiled: true, answered: 2, questionnairesDone: true });
     route({
       '/api/study/sessions/s1/closing': (_, init) => {
         posts.push(String(init?.body));
+        view = { ...view, status: 'Completed', debrief: 'Some alerts were wrong on purpose.' };
         return respond(204);
       },
-      '/api/study/sessions/s1': () => respond(200, session({ consented: true, profiled: true, answered: 2, questionnairesDone: true })),
+      '/api/study/sessions/s1': () => respond(200, view),
     });
     renderIn(<Participant sessionId="s1" />);
 
@@ -466,6 +469,7 @@ describe('participant flow', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Finish' }));
 
     expect(await screen.findByText('Thank you. You have finished.')).toBeInTheDocument();
+    expect(screen.getByText('Some alerts were wrong on purpose.')).toBeInTheDocument();
     const order = '["Concern","News2"]';
     expect(posts).toEqual([`{"useful":${order},"fastest":${order},"preferred":${order},"concernRight":60,"aiRight":null,"howUsed":"Read it last","comments":null}`]);
   });
@@ -690,7 +694,7 @@ describe('researcher screen', () => {
   });
 
   const tested = {
-    test: 'decision', label: 'primary', part: '', contrast: 'B-correct|A', effect: 'odds_ratio', estimate: 2.5, ciLow: 1.2, ciHigh: 5,
+    test: 'main', label: 'primary', part: 'right', contrast: 'B|A', effect: 'odds_ratio', estimate: 2.5, ciLow: 1.2, ciHigh: 5,
     statistic: 'z = 2.50', p: 0.012, pHolm: 0.024, people: 12, answers: 288, sd: null, computed: true, reason: '', detail: '',
   };
   const openAnalysis = async (tests: object[], report = {}) => {
@@ -708,16 +712,20 @@ describe('researcher screen', () => {
 
   it('runs every test on request and says what each comparison means', async () => {
     await openAnalysis([
-      { ...tested, contrast: 'overall', part: 'overall', effect: 'overall', estimate: null, ciLow: null, ciHigh: null, p: 0.2, pHolm: 0.2, statistic: 'chi2(2) = 3.2' },
       tested,
-      { ...tested, contrast: 'B-wrong|A', estimate: 0.5, ciLow: 0.26, ciHigh: 0.97, p: 0.04, pHolm: 0.08, statistic: '' },
+      { ...tested, part: 'wrong', estimate: 0.5, ciLow: 0.26, ciHigh: 0.97, p: 0.04, pHolm: 0.08, statistic: '' },
+      { ...tested, test: 'decision', label: 'robustness', contrast: 'overall', part: 'overall', effect: 'overall', estimate: null, ciLow: null, ciHigh: null, p: 0.2, pHolm: 0.2, statistic: 'chi2(2) = 3.2' },
+      { ...tested, test: 'decision', label: 'robustness', contrast: 'B-correct|A', part: '' },
       { ...tested, test: 'ranking', label: 'secondary', part: 'useful', contrast: 'C|A', effect: 'ranks', estimate: -1, ciLow: -1.5, ciHigh: -0.00001, p: 0.0001, pHolm: 0.0003, statistic: '' },
     ]);
 
     expect(await rowsOf('Does a cue change correct decisions?')).toEqual([
+      'concern ↔ NEWS2 onlyCases with a right cueOR 2.50 (1.20 – 5.00)z = 2.500.0120.024Correct decisions were more frequent.',
+      'concern ↔ NEWS2 onlyCases with a wrong cueOR 0.50 (0.26 – 0.97)0.0400.080Unclear. It does not mean there is no difference.', // the corrected p decides
+    ]);
+    expect(await rowsOf('With all cases taken together?')).toEqual([
       'All screens together–chi2(2) = 3.20.2000.200Unclear. It does not mean there is no difference.',
       'right concern ↔ NEWS2 onlyOR 2.50 (1.20 – 5.00)z = 2.500.0120.024Correct decisions were more frequent.',
-      'wrong concern ↔ NEWS2 onlyOR 0.50 (0.26 – 0.97)0.0400.080Unclear. It does not mean there is no difference.', // the corrected p decides
     ]);
     expect(await rowsOf('Which screen did people put first?')).toEqual(['AI alert ↔ NEWS2 onlyMost useful-1.0 ranks (-1.5 – 0.0)< 0.001< 0.001It was placed higher.']);
     expect(screen.getByText('More correct decisions').closest('li')).toHaveTextContent('when the cue was right');
@@ -727,12 +735,12 @@ describe('researcher screen', () => {
   });
 
   it('says why a test was not computed and still shows the others', async () => {
-    const failed = { ...tested, contrast: '', effect: '', estimate: null, ciLow: null, ciHigh: null, p: null, pHolm: null, people: null, answers: null, computed: false };
+    const failed = { ...tested, part: '', contrast: '', effect: '', estimate: null, ciLow: null, ciHigh: null, p: null, pHolm: null, people: null, answers: null, computed: false };
     await openAnalysis([
       { ...failed, reason: 'few_people', detail: '2 of 6' },
       { ...failed, test: 'worry', label: 'secondary', reason: 'no_package', detail: 'glmmTMB' },
       { ...failed, test: 'cues', label: 'secondary', reason: 'no_ai' },
-      { ...tested, test: 'forms', label: 'described', contrast: 'sus_score', effect: 'mean', estimate: 72.5, ciLow: null, ciHigh: null, statistic: '', p: null, pHolm: null, people: 2, answers: null, sd: 3.5 },
+      { ...tested, test: 'forms', label: 'described', part: '', contrast: 'sus_score', effect: 'mean', estimate: 72.5, ciLow: null, ciHigh: null, statistic: '', p: null, pHolm: null, people: 2, answers: null, sd: 3.5 },
     ]);
 
     expect(await screen.findByText('Not computed: at least 6 people must finish first.')).toBeInTheDocument();

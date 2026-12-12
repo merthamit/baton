@@ -543,7 +543,7 @@ public class StudyCsvTests
         var none = rows.Single(r => r["row_type"] == "trial" && r["trial_index"] == "1");
         var ai = rows.Single(r => r["row_type"] == "trial" && r["trial_index"] == "2");
 
-        Assert.Equal(("baton-sample", "sample-4", "1.0.0", "H01", "ABC", "completed"), (concern["study_id"], concern["study_version"], concern["app_version"], concern["participant"], concern["condition_set"], concern["status"]));
+        Assert.Equal(("baton-sample", "sample-5", "1.0.0", "H01", "ABC", "completed"), (concern["study_id"], concern["study_version"], concern["app_version"], concern["participant"], concern["condition_set"], concern["status"]));
         Assert.Equal(("S02", "B", "concern", "2", "0", "CallDoctor"), (concern["case_id"], concern["condition"], concern["cue"], concern["cue_level"], concern["cue_correct"], concern["cue_suggests"]));
         Assert.Equal(("2", "CallDoctor", "ContinueRoutine", "0", "1"), (concern["news2_total"], concern["decision"], concern["expert_decision"], concern["is_correct"], concern["followed_cue"]));
         Assert.Equal(("4", "1500", "2027-03-01T09:01:00Z"), (concern["confidence"], concern["rt_ms"], concern["answered_at_utc"]));

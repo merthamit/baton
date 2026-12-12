@@ -68,6 +68,8 @@ export interface StudySessionView {
   glossary: GlossaryEntry[];
   /** A rest is offered once this many cases are answered; null when there is none. */
   breakAfter: number | null;
+  /** What was not said before the session; null until it is completed, or when the case file has none. */
+  debrief: string | null;
 }
 
 export interface CaseAnswer {
@@ -176,7 +178,7 @@ export interface ReportTally {
 
 /** The tests of research/analysis/R/tests.R. */
 export type StudyTestId =
-  | 'decision' | 'worry' | 'time' | 'cues' | 'following' | 'confidence' | 'ranking' | 'perceived' | 'case_type' | 'order' | 'long' | 'people'
+  | 'main' | 'decision' | 'worry' | 'time' | 'cues' | 'following' | 'confidence' | 'ranking' | 'perceived' | 'case_type' | 'order' | 'long' | 'people'
   | 'residuals' | 'experience' | 'trust' | 'forms' | 'changes';
 export type StudyTestLabel = 'primary' | 'secondary' | 'robustness' | 'exploratory' | 'described';
 export type StudyEffectKind =

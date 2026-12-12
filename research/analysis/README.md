@@ -31,22 +31,27 @@ exports stay off the repository: they are pseudonymous (participant codes) but s
 
 | Label | `test` | Question | Test |
 |---|---|---|---|
-| Primary | `decision` | Does a cue change correct decisions? | `glmer`: `is_correct ~ arm + (1 \| participant) + (1 \| case)`; likelihood-ratio test of the arm, each cued arm against A, spread of people and cases, marginal and conditional R² |
+| Primary | `main` | Does a cue change correct decisions? | `glmer`, one model per cue: `right + g_right + g_wrong + (1 \| participant) + (1 \| case) + (0 + g \| case)`, see below |
 | Secondary | `worry` | …the 0–10 worry, for each expert decision? | Ordered beta regression (`glmmTMB`), `arm * expert decision` |
 | | `time` | …the time to the first and the last decision? | `lmer` on log time, Satterthwaite F and t |
-| | `cues` | Do the concern and the AI alert differ (A + B + C)? | Contrasts of the primary model |
+| | `cues` | Do the concern and the AI alert differ (A + B + C)? | Contrasts of the `decision` model |
 | | `following` | Is a wrong cue's decision chosen more when it is shown? | `glmer` on the same cases, shown against screen A |
 | | `confidence` | …how sure people are (1–5)? | Ordinal mixed model (`ordinal::clmm`) |
 | | `ranking` | Which screen came first? | Three screens: Friedman, then paired Wilcoxon. Two: exact sign test |
 | | `perceived` | Did the cues seem more accurate than they were? | Wilcoxon signed rank |
-| Robustness | `case_type` | The primary result within cases of the same kind | `glmer`, right-cue and wrong-cue cases apart |
-| | `order` | …with case order and the previous screen in the model | `glmer` |
-| | `long` | …without answers over 5 minutes | `glmer` |
+| Robustness | `decision` | …with all cases together, not kept apart by kind | `glmer`: `arm + (1 \| participant) + (1 \| case)`; likelihood-ratio test of the arm, each cued arm against A, spread of people and cases, marginal and conditional R² |
+| | `case_type` | …with a cue's effect the same in every case | The primary model without its random slope |
+| | `order` | …with case order and the previous screen in the model | The primary model plus both |
+| | `long` | …without answers over 5 minutes | The primary model |
 | | `people` | …per person | Paired Wilcoxon signed rank |
-| | `residuals` | Does the primary model fit? | Simulated residuals (`DHARMa`) |
-| Exploratory | `experience`, `trust` | Does experience (over 10 years) or trust in AI change a cue's effect? | Interaction with the arm |
+| | `residuals` | Does the primary model fit? | Simulated residuals (`DHARMa`), one model per cue |
+| Exploratory | `experience`, `trust` | Does experience (over 10 years) or trust in AI change a cue's effect? | Interaction with the arm, in the `decision` model |
 | Described | `forms`, `changes` | SUS, raw NASA-TLX, changed decisions | None: each is asked once, or is rare |
 
+- **The primary test.** Each cue has its own model, on the answers given with that cue and on screen A. `right` says whether
+  the case's cue is the right kind, `g` whether the cue was shown, `g_right = g × right`, `g_wrong = g × (1 − right)`. So a
+  cue is compared with screen A on cases of the same kind, and `(0 + g | case)` lets its effect differ from case to case. The
+  tests are `g_right` and `g_wrong`; with three screens Holm covers the four comparisons of both cues together.
 - **Following a wrong cue.** The share that followed is not enough: the nurse might have chosen that decision anyway. So
   the same cases are compared with and without the cue. An answer on screen A takes the cue its case carries from the
   rows where it was shown.
@@ -68,7 +73,7 @@ exports stay off the repository: they are pseudonymous (participant codes) but s
 | `summary.md` | Every test in readable tables, with the R and package versions |
 | `tests.csv` | One row per comparison: label, effect, interval, statistic, raw and Holm p, or why it was not computed |
 | `accuracy.csv` | Answers, correct, accuracy and mean confidence by arm |
-| `models.csv` | Primary model's coefficients, intercept included |
+| `models.csv` | Coefficients of the primary model of each cue, intercept included |
 | `wrong_cue.csv` | Wrong-cue answers and how many followed the cue, by cue type |
 | `rt.csv` | Decision time median and quartiles by arm |
 | `worry.csv` | Mean worry and the share of changed decisions by arm |
@@ -81,12 +86,13 @@ No output names a participant.
 
 ## Power simulation
 
-`power` repeats "simulate a study, fit the primary model" and counts how often each effect is found (Holm-corrected
+`power` repeats "simulate a study, run the primary test" and counts how often each effect is found (Holm-corrected
 p < 0.05 in the right direction; the `_raw` columns are without the correction). The assumptions can be changed in
 `R/power.R`: accuracy in arm A 65 %, odds ratio 2 for a right cue and 0.5 for a wrong one, participant SD 0.5 and case SD
 0.8 on the logit scale, half of the cues wrong, conditions rotated across cases. These are planning guesses, not findings.
 
-24 cases (1000 simulated studies a row):
+24 cases (1000 simulated studies a row). **These numbers are of the `decision` model, the primary test until December 2026**;
+those of the present one will replace them:
 
 | Screens | Participants | Right cue, Holm (raw) | Wrong cue, Holm (raw) |
 |---|---|---|---|
@@ -100,16 +106,19 @@ p < 0.05 in the right direction; the `_raw` columns are without the correction).
 ## False alarms
 
 `alarms` simulates studies in which no cue does anything and counts how often a test still finds an effect after Holm. It
-should stay near 5 %. A + B, 28 participants, 24 cases, 500 studies a row:
+should stay near 5 %.
 
-| The cases | `decision` | `case_type` | `following` |
+Each case's cue is always right or always wrong. When the two kinds of case are not equally hard, `decision` puts part of that
+difference down to the cue; `case_type` does not, because it compares cases of one kind only. When the cue's effect differs
+from case to case, both find effects too often, because a few cases can carry one. This is why `main` does both: it keeps the
+kinds apart and gives the effect a random slope over cases. At least one false alarm, A + B, 36 participants, 24 cases, 1000
+studies a row:
+
+| The cases | `decision` | `case_type` | `main` |
 |---|---|---|---|
-| As the models assume | 5 % | 5 % | 4 % |
-| The cue's effect differs between cases (SD 0.5) | 9 % | 9 % | 7 % |
-| Right-cue cases easier by 0.75 on the logit scale | 10 % | 5 % | 5 % |
-| Right-cue cases easier by 1.5 | 15 % | 4 % | 6 % |
+| As the models assume | 5.0 % | 4.8 % | 4.2 % |
+| Right-cue cases easier by 1.5 on the logit scale | 17.3 % | 6.4 % | 5.1 % |
+| The cue's effect differs between cases (SD 0.5) | 12.2 % | 12.5 % | 7.8 % |
+| Both | 19.4 % | 12.8 % | 6.9 % |
 
-Each case's cue is always right or always wrong, so when the two kinds of case are not equally hard, the primary model
-puts part of that difference down to the cue. `case_type` compares cases of one kind only and is not misled; with the
-power assumptions above it finds a right cue in 73 % and a wrong one in 80 % of studies with 28 people, against 77 % and
-84 % for `decision` (500 studies). Which of the two should be primary is to be decided before the plan is registered.
+So `main` is nearest to 5 %, though still a little above it when effects differ between cases.

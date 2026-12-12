@@ -17,18 +17,23 @@ test_that("accuracy is counted per arm", {
 
 test_that("the primary model recovers a helpful right cue and a harmful wrong cue", {
   data <- sim_data(n_participants = 60, conditions = c("A", "B"), or_correct_cue = 4, or_wrong_cue = 0.25, seed = 4)
-  fit <- primary_model(data$trials)
-  table <- fit$table
-  expect_true(all(c("term", "odds_ratio", "ci_low", "ci_high", "p_value", "notes") %in% names(table)))
-  expect_gt(table$odds_ratio[table$term == "B-correct"], 1)
-  expect_lt(table$odds_ratio[table$term == "B-wrong"], 1)
-  expect_lt(table$p_value[table$term == "B-wrong"], 0.05)
+  table <- primary_table(data$trials)
+  expect_true(all(c("screen", "term", "odds_ratio", "ci_low", "ci_high", "p_value", "notes") %in% names(table)))
+  expect_equal(unique(table$screen), "B")
+  expect_gt(table$odds_ratio[table$term == "g_right"], 1)
+  expect_lt(table$odds_ratio[table$term == "g_wrong"], 1)
+  expect_lt(table$p_value[table$term == "g_wrong"], 0.05)
+})
+
+test_that("a cue whose model cannot be fitted does not hide the other cue's coefficients", {
+  trials <- sim_data(n_participants = 12, conditions = c("A", "B", "C"), seed = 8)$trials
+  trials$is_correct[trials$condition != "B"] <- 1L  # screen C and screen A: every answer right
+  expect_equal(unique(primary_table(trials)$screen), "B")
 })
 
 test_that("a fit problem is reported, not hidden", {
   data <- sim_data(n_participants = 6, conditions = c("A", "B"), participant_sd = 0, case_sd = 0, seed = 5)
-  fit <- primary_model(data$trials)
-  expect_true(any(nzchar(fit$table$notes)))
+  expect_true(any(nzchar(primary_table(data$trials)$notes)))
 })
 
 test_that("following a wrong cue is summarised by cue type", {

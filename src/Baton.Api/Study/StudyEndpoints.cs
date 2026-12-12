@@ -50,7 +50,8 @@ public sealed record StudySessionView(
     IReadOnlyList<string> Sus,
     IReadOnlyList<TlxView> Tlx,
     IReadOnlyList<TermView> Glossary,
-    int? BreakAfter);
+    int? BreakAfter,
+    string? Debrief);
 
 public sealed record StudySessionSummary(string Id, string Participant, string ConditionSet, DateTimeOffset StartedAt, int Answered, int Total, StudyStatus Status);
 
@@ -124,7 +125,8 @@ public static class StudyEndpoints
                 study.Sus.Select(q => q.In(language)).ToList(),
                 study.Tlx.Select(q => new TlxView(q.Key, q.Label.In(language), q.Low.In(language), q.High.In(language))).ToList(),
                 (study.Glossary ?? []).Select(g => new TermView(g.Term.In(language), g.Text.In(language))).ToList(),
-                study.BreakAfter));
+                study.BreakAfter,
+                s.Status == StudyStatus.Completed ? study.Debrief?.In(language) : null));
         });
 
         app.MapPost("/api/study/sessions/{id}/consent", (string id, StudyConsentRequest body, StudyStore store) => Done(store.Consent(id, body.Agreed)));
