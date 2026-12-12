@@ -86,13 +86,16 @@ p < 0.05 in the right direction; the `_raw` columns are without the correction).
 `R/power.R`: accuracy in arm A 65 %, odds ratio 2 for a right cue and 0.5 for a wrong one, participant SD 0.5 and case SD
 0.8 on the logit scale, half of the cues wrong, conditions rotated across cases. These are planning guesses, not findings.
 
-24 cases (1000 simulated studies a row for A + B, 600 for A + B + C):
+24 cases (1000 simulated studies a row):
 
 | Screens | Participants | Right cue, Holm (raw) | Wrong cue, Holm (raw) |
 |---|---|---|---|
 | A + B | 28 | 75 % (77 %) | 82 % (84 %) |
 | A + B | 32 | 82 % (84 %) | 87 % (88 %) |
-| A + B + C | 48 | 79 % (84 %) | 86 % (90 %) |
+| A + B + C | 30 | 55 % (67 %) | 59 % (73 %) |
+| A + B + C | 36 | 67 % (76 %) | 71 % (79 %) |
+| A + B + C | 48 | 79 % (85 %) | 86 % (90 %) |
+| A + B + C | 60 | 89 % (91 %) | 91 % (94 %) |
 
 ## False alarms
 
