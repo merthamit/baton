@@ -106,9 +106,14 @@ four with three. In the last column the cue's effect also differs from case to c
 | A + B | 48 | 94 % / 95 % | 80 % / 83 % |
 
 What limits the study in the last column is the number of cases, not only of people. With 72 cases in three booklets
-(`--cases 72 --booklets 3`) everyone still answers 24, but the result rests on three times as many cases. Same assumptions,
-`cue_sd` 0.5, A + B + C, 1000 simulated studies: **72 participants find a right cue's effect in 86 % and a wrong cue's in 89 %**
-of the studies.
+(`--cases 72 --booklets 3`) everyone still answers 24, but the result rests on three times as many cases. Same
+assumptions, A + B + C, 1000 simulated studies a row:
+
+| Participants | Same effect in every case | Effect differs between cases |
+|---|---|---|
+| 60 | 86 % / 89 % | 75 % / 83 % |
+| **72** | **91 % / 95 %** | **86 % / 89 %** |
+| 84 | | 91 % / 95 % |
 
 The draft plan is this design: 72 people on three screens, 72 cases, 24 each. If they cannot be found, it changes to A + B
 with 36 people, before the first participant and never after.
@@ -131,4 +136,6 @@ studies a row:
 | The cue's effect differs between cases (SD 0.5) | 12.2 % | 12.5 % | 7.8 % |
 | Both | 19.4 % | 12.8 % | 6.9 % |
 
-So `main` is nearest to 5 %, though still a little above it when effects differ between cases.
+So `main` is nearest to 5 %, though still a little above it when effects differ between cases. In the planned design (72
+participants, A + B + C, 72 cases in three booklets) it stays there: 5.3 % as the models assume and 5.5 % when the cue's
+effect differs between cases.
