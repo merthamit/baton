@@ -30,7 +30,9 @@ export interface StudySessionSummary {
 export interface StudyOverview {
   studyId: string;
   version: string;
+  /** All cases of the file; a participant answers `casesEach` of them. */
   caseCount: number;
+  casesEach: number;
   offersAi: boolean;
   sessions: StudySessionSummary[];
 }

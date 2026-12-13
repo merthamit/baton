@@ -55,7 +55,8 @@ public sealed record StudySessionView(
 
 public sealed record StudySessionSummary(string Id, string Participant, string ConditionSet, DateTimeOffset StartedAt, int Answered, int Total, StudyStatus Status);
 
-public sealed record StudyOverview(string StudyId, string Version, int CaseCount, bool OffersAi, IReadOnlyList<StudySessionSummary> Sessions);
+/// <param name="CaseCount">All cases of the file; a participant answers <paramref name="CasesEach"/> of them.</param>
+public sealed record StudyOverview(string StudyId, string Version, int CaseCount, int CasesEach, bool OffersAi, IReadOnlyList<StudySessionSummary> Sessions);
 
 /// <summary>Study mode (WP2) endpoints under /api/study.</summary>
 public static class StudyEndpoints
@@ -92,6 +93,7 @@ public static class StudyEndpoints
             study.StudyId,
             study.Version,
             study.Cases.Count,
+            study.CasesEach,
             study.OffersAi,
             store.Sessions.Select(s => new StudySessionSummary(s.Id, s.Code, s.ConditionSet, s.StartedAt, s.Answers.Count, s.Trials.Count, s.Status)).ToList())));
 

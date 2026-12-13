@@ -93,7 +93,7 @@ export function Researcher({ onOpen }: { onOpen: (sessionId: string) => void }) 
           <section className="study-split">
             <header className="study-plate">
               <h2>{t.studyStartTitle}</h2>
-              <p>{t.studyStartNote(overview.caseCount)}</p>
+              <p>{t.studyStartNote(overview.casesEach)}</p>
               <Syringe from={0} to={0.35} />
             </header>
             <form

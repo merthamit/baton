@@ -179,7 +179,7 @@ cue is wrong? It is a research prototype for an ethics application, not a valida
   and the export are then marked as made-up data.
 - **Participant flow** (`/study?session=…`): consent → five questions about the participant (role, experience as a range,
   NEWS2 and AI use, trust in AI alerts; never the ward or exact age) → instructions → one practice case per kind of
-  screen (not recorded) → every case once → SUS and raw NASA-TLX → a comparison of the screens (ranks, how often each
+  screen (not recorded) → every case of their booklet once → SUS and raw NASA-TLX → a comparison of the screens (ranks, how often each
   cue seemed right, how it was used) → thank you, with the case file's `debrief`: what the consent text left unsaid, sent
   only once the session is completed. On every case: the decision, worry about the patient (0–10), and
   confidence. The instructions say that a concern and an AI alert can both be wrong, not how often; the cards carry no
@@ -188,12 +188,15 @@ cue is wrong? It is a research prototype for an ethics application, not a valida
   are taken in order and cannot be changed. Decision time is measured on the screen in milliseconds; the first decision pressed
   and its time are kept too. The parts of a case come one at a time, each large for the same 0.75 seconds: NEWS2, the cue
   if there is one, then the patient. Decision time starts when all are in their place.
-- **Assignment:** case *i* is in group *i* mod *k*; participant *n* sees group *g* in condition (*g* + *n*) mod *k*, so
-  over *k* participants every case meets every condition once. The order is a shuffle seeded from the study id and the
+- **Assignment:** case *i* of a booklet is in group *i* mod *k*; participant *n* sees group *g* in condition (*g* + *n*)
+  mod *k*, so over *k* participants every case of it meets every condition once. The order is a shuffle seeded from the study id and the
   code (reproducible); the same screen comes at most three times in a row.
-- **Break:** with `"breakHalfway": true` in the case file the participant rests after half of the cases. The first and
-  second half of the file then stay on their own side of the break (balance each half), and which half comes first
-  alternates, so recruit in multiples of four for A + B, and of six for A + B + C. The next case appears, and its time starts, only when the
+- **Booklets:** with `"booklets": 3` the file's cases are split, in file order, into three equal booklets and each
+  participant answers one: more cases in the study without a longer session. Every *k* participants take the next booklet,
+  so any 3*k* in a row show every case in every condition. Balance each booklet. Without the setting everyone sees every case.
+- **Break:** with `"breakHalfway": true` in the case file the participant rests after half of their cases. The first and
+  second half of the booklet then stay on their own side of the break (balance each half), and which half comes first
+  alternates, so recruit in multiples of 2*k* times the number of booklets: six for A + B + C with one booklet, 18 with three. The next case appears, and its time starts, only when the
   participant goes on; they can also return on another day through the same link.
 - **Case file** (`Baton:StudyFile`, JSON): consent text, debrief (optional), three practice cases (NEWS2 only, a concern, an AI alert; two
   without AI alerts), cases (patient, chart notes, observation sets, a graded

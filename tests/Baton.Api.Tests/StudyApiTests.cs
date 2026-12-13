@@ -44,6 +44,7 @@ public class StudyApiTests(WebApplicationFactory<Program> factory) : IClassFixtu
 
         Assert.Equal("baton-sample", study.GetProperty("studyId").GetString());
         Assert.Equal(3, study.GetProperty("caseCount").GetInt32());
+        Assert.Equal(3, study.GetProperty("casesEach").GetInt32());
         Assert.True(study.GetProperty("offersAi").GetBoolean());
         var session = Assert.Single(study.GetProperty("sessions").EnumerateArray());
         Assert.Equal("H01", session.GetProperty("participant").GetString());

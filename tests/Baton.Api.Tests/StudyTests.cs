@@ -300,6 +300,68 @@ public class StudyBreakTests
     }
 }
 
+public class StudyBookletTests
+{
+    private static readonly StudyCondition[] ABC = [StudyCondition.A, StudyCondition.B, StudyCondition.C];
+
+    private static StudyDefinition ThreeBooklets => StudySamples.WithCases(72) with { Booklets = 3, BreakHalfway = true };
+
+    private static List<IReadOnlyList<StudyTrial>> People(int count) =>
+        Enumerable.Range(1, count).Select(n => StudyAssignment.Assign(ThreeBooklets, ABC, $"H{n:00}", n)).ToList();
+
+    [Fact]
+    public void A_participant_gets_one_booklet_whole_and_nothing_of_the_others()
+    {
+        var booklets = ThreeBooklets.Cases.Select(c => c.Id).Chunk(24).ToList();
+
+        Assert.All(People(18), trials =>
+        {
+            Assert.Equal(Enumerable.Range(0, 24), trials.Select(t => t.Index));
+            Assert.Contains(booklets, b => b.Order().SequenceEqual(trials.Select(t => t.CaseId).Order()));
+            Assert.All(ABC, c => Assert.Equal(8, trials.Count(t => t.Condition == c)));
+        });
+    }
+
+    [Fact]
+    public void Seventy_two_participants_answer_every_case_equally_often_on_every_screen()
+    {
+        var cells = People(72).SelectMany(t => t).GroupBy(t => (t.CaseId, t.Condition)).ToList();
+
+        Assert.Equal(72 * 3, cells.Count);
+        Assert.All(cells, c => Assert.Equal(8, c.Count()));
+    }
+
+    [Fact]
+    public void Nine_participants_in_a_row_already_show_every_case_on_every_screen()
+    {
+        var cells = People(9).SelectMany(t => t).GroupBy(t => (t.CaseId, t.Condition)).ToList();
+
+        Assert.Equal(72 * 3, cells.Count);
+    }
+
+    [Fact]
+    public void Each_half_of_a_booklet_stays_on_one_side_of_the_break_and_comes_first_as_often_as_the_other()
+    {
+        var halves = ThreeBooklets.Cases.Select(c => c.Id).Chunk(12).ToList();
+
+        var first = People(18).Select(trials => halves.FindIndex(h => h.Order().SequenceEqual(trials.Take(12).Select(t => t.CaseId).Order()))).ToList();
+
+        Assert.Equal(12, ThreeBooklets.BreakAfter);
+        Assert.Equal(24, ThreeBooklets.CasesEach);
+        Assert.Equal([0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 4, 5, 5, 5], first.Order());
+    }
+
+    [Theory]
+    [InlineData(0, "at least one")]
+    [InlineData(2, "same number of cases")]
+    public void Booklets_that_do_not_divide_the_cases_are_refused(int booklets, string problem)
+    {
+        var json = StudySamples.Edited(root => root["booklets"] = booklets); // the sample has three cases
+
+        Assert.Contains(problem, Assert.Throws<InvalidDataException>(() => StudyDefinition.Parse(json)).Message, StringComparison.Ordinal);
+    }
+}
+
 public class StudyStoreTests
 {
     private sealed class FakeTime : TimeProvider

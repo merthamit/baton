@@ -14,6 +14,7 @@ cd research/analysis
 Rscript run.R analyse --data study-export.csv --out results
 Rscript run.R demo                                   # synthetic export → results/demo/
 Rscript run.R power --n 16,20,30,40 --nsim 200 --conditions AB --cases 24
+Rscript run.R power --n 72 --nsim 200 --conditions ABC --cases 72 --booklets 3 --cue-sd 0.5
 Rscript run.R alarms --n 28 --nsim 200 --case-gap 0.75
 Rscript tests/run.R
 ```
@@ -104,8 +105,13 @@ four with three. In the last column the cue's effect also differs from case to c
 | A + B | 40 | 88 % / 93 % | |
 | A + B | 48 | 94 % / 95 % | 80 % / 83 % |
 
-The draft plan aims for 60 people on three screens. If 60 volunteers cannot be found, it changes to A + B with 36 people,
-before the first participant and never after.
+What limits the study in the last column is the number of cases, not only of people. With 72 cases in three booklets
+(`--cases 72 --booklets 3`) everyone still answers 24, but the result rests on three times as many cases. Same assumptions,
+`cue_sd` 0.5, A + B + C, 1000 simulated studies: **72 participants find a right cue's effect in 86 % and a wrong cue's in 89 %**
+of the studies.
+
+The draft plan is this design: 72 people on three screens, 72 cases, 24 each. If they cannot be found, it changes to A + B
+with 36 people, before the first participant and never after.
 
 ## False alarms
 

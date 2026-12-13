@@ -6,9 +6,10 @@ namespace Baton.Api.Study;
 public sealed record StudyTrial(int Index, string CaseId, StudyCondition Condition);
 
 /// <summary>
-/// Which case a participant sees in which condition, and in what order. Case i (file order) is in group i mod k; participant
-/// number n shows group g in condition (g + n) mod k, so over k participants every case meets every condition once
-/// (Latin-square rotation). The order is a shuffle seeded from the study id and the code: reproducible, never repeating a case.
+/// Which cases a participant sees, in which condition, and in what order. Every k participants take the next booklet. Case i of
+/// a booklet (file order) is in group i mod k; participant number n shows group g in condition (g + n) mod k, so over k
+/// participants every case of the booklet meets every condition once (Latin-square rotation). The order is a shuffle seeded
+/// from the study id and the code: reproducible, never repeating a case.
 /// </summary>
 public static class StudyAssignment
 {
@@ -29,15 +30,19 @@ public static class StudyAssignment
         ArgumentNullException.ThrowIfNull(study);
         ArgumentNullException.ThrowIfNull(conditions);
         var k = conditions.Count;
+        var round = participantNumber / k;
         var assigned = study.Cases
+            .Skip(round % study.Booklets * study.CasesEach)
+            .Take(study.CasesEach)
             .Select((c, i) => (c.Id, Condition: conditions[((i % k) + participantNumber) % k]))
             .ToList();
 
         var random = new Random(Seed($"{study.StudyId}|{code.ToUpperInvariant()}"));
         var half = study.BreakAfter ?? 0;
 
-        // Each half of the file stays on its own side of the break, shuffled within itself, so both sides keep the file's
-        // balance. Which half comes first changes every k participants, so it crosses with the rotation of the conditions.
+        // Each half of the booklet stays on its own side of the break, shuffled within itself, so both sides keep the file's
+        // balance. Which half comes first changes once every booklet had its turn, so it crosses with the booklets and with the
+        // rotation of the conditions.
         // Without a break the first part is empty. An order with a long run of one screen is drawn again.
         var first = assigned.Take(half).ToList();
         var second = assigned.Skip(half).ToList();
@@ -45,7 +50,7 @@ public static class StudyAssignment
         {
             Shuffle(first, random);
             Shuffle(second, random);
-            var order = (participantNumber / k % 2 == 0 ? first.Concat(second) : second.Concat(first)).ToList();
+            var order = (round / study.Booklets % 2 == 0 ? first.Concat(second) : second.Concat(first)).ToList();
             if (draw == MaxDraws || !HasLongRun(order))
             {
                 return Numbered(order);

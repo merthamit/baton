@@ -8,15 +8,18 @@ EXPORT_COLUMNS <- c("study_id", "study_version", "app_version", "participant", "
 
 # Effects are on the logit scale except accuracy_a (a probability), the odds ratios and time_ratio (a cued screen's time
 # against screen A). cue_sd lets the cue's effect differ from case to case; case_gap makes the cases with a right cue easier
-# (by this much, on the logit scale) than those with a wrong one, whatever the screen.
+# (by this much, on the logit scale) than those with a wrong one, whatever the screen. With `booklets` the cases are split into
+# equal booklets, half right cues in each, and a participant answers one (every k people the next, as Baton assigns them).
 simulate_study <- function(n_participants, conditions = c("A", "B", "C"), cases = 12, accuracy_a = 0.65,
                            or_correct_cue = 2, or_wrong_cue = 0.5, participant_sd = 0.5, case_sd = 0.8,
-                           follow_wrong = 0.6, time_ratio = 1, cue_sd = 0, case_gap = 0, seed = 1) {
+                           follow_wrong = 0.6, time_ratio = 1, cue_sd = 0, case_gap = 0, booklets = 1, seed = 1) {
+  stopifnot(cases %% booklets == 0)
   set.seed(seed)
   case_ids <- sprintf("S%02d", seq_len(cases))
   expert <- sample(DECISIONS, cases, replace = TRUE)
   case_effect <- stats::rnorm(cases, 0, case_sd)
-  cue_correct <- rep(c(1L, 0L), length.out = cases)[sample(cases)]
+  each <- cases / booklets
+  cue_correct <- unlist(lapply(seq_len(booklets), function(b) rep(c(1L, 0L), length.out = each)[sample(each)]))
   wrong_suggestion <- vapply(expert, function(e) sample(setdiff(DECISIONS, e), 1), "")
   case_effect <- case_effect + case_gap * (cue_correct - 0.5)
   cue_effect <- if (cue_sd > 0) stats::rnorm(cases, 0, cue_sd) else rep(0, cases)
@@ -27,7 +30,7 @@ simulate_study <- function(n_participants, conditions = c("A", "B", "C"), cases 
     code <- sprintf("H%02d", i)
     person <- stats::rnorm(1, 0, participant_sd)
     speed <- stats::rnorm(1, 0, 0.25)
-    order <- sample(cases)
+    order <- each * (((i - 1) %/% k) %% booklets) + sample(each)
     for (position in seq_along(order)) {
       j <- order[position]
       condition <- conditions[((j + i) %% k) + 1]  # rotation: every case is seen in every condition across people

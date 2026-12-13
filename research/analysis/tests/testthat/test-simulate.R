@@ -38,3 +38,13 @@ test_that("the simulated export has every item of the real one", {
   expect_true(all(as.numeric(trials$worry) %in% 0:10))
   expect_true(all(as.numeric(trials$first_rt_ms) <= as.numeric(trials$rt_ms)))
 })
+
+test_that("with booklets a participant answers one of them, and the whole file is covered on every screen", {
+  sim <- simulate_study(n_participants = 9, conditions = c("A", "B", "C"), cases = 36, booklets = 3, seed = 5)
+  trials <- sim[sim$row_type == "trial", ]
+  expect_true(all(table(trials$participant) == 12))
+  expect_true(all(tapply(trials$case_id, trials$participant, function(x) length(unique(x))) == 12))
+  expect_equal(nrow(unique(trials[, c("case_id", "condition")])), 36 * 3)
+  cued <- unique(trials[trials$condition == "B", c("case_id", "cue_correct")])
+  expect_equal(unname(c(table((as.integer(sub("S", "", cued$case_id)) - 1) %/% 12, cued$cue_correct))), rep(6, 6))
+})

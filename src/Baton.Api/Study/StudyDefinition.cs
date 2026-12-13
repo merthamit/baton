@@ -72,7 +72,11 @@ public sealed record StudyPlan(int Participants, IReadOnlyList<StudyPower>? Powe
 
 /// <param name="Practice">One practice case per kind of screen, in order: NEWS2 only, with a concern, with an AI alert.</param>
 /// <param name="BreakHalfway">
-/// A rest after half of the cases. The two halves of the file are then shown as two blocks, so balance each half.
+/// A rest after half of a participant's cases. The two halves of the booklet are then shown as two blocks, so balance each half.
+/// </param>
+/// <param name="Booklets">
+/// The cases in file order are split into this many equal booklets and each participant answers one: more cases in the study
+/// without a longer session. Balance each booklet.
 /// </param>
 /// <param name="Debrief">
 /// What the consent text did not say because knowing it could change the answers. Shown after the last page, never earlier.
@@ -88,7 +92,8 @@ public sealed record StudyDefinition(
     IReadOnlyList<StudyTerm>? Glossary = null,
     bool BreakHalfway = false,
     StudyPlan? Plan = null,
-    StudyText? Debrief = null)
+    StudyText? Debrief = null,
+    int Booklets = 1)
 {
     public static readonly IReadOnlyList<string> TlxKeys = ["mental", "physical", "temporal", "performance", "effort", "frustration"];
 
@@ -102,8 +107,11 @@ public sealed record StudyDefinition(
     /// <summary>Condition C is offered only when every case has an AI alert.</summary>
     public bool OffersAi => Cases.All(c => c.AiAlert is not null);
 
+    /// <summary>How many cases one participant answers: a booklet.</summary>
+    public int CasesEach => Cases.Count / Booklets;
+
     /// <summary>How many cases come before the break; null without one.</summary>
-    public int? BreakAfter => BreakHalfway ? Cases.Count / 2 : null;
+    public int? BreakAfter => BreakHalfway ? CasesEach / 2 : null;
 
     public StudyCase? Case(string id) => Cases.FirstOrDefault(c => c.Id == id);
 
@@ -162,7 +170,15 @@ public sealed record StudyDefinition(
             yield return $"Duplicate case id '{id.Key}'.";
         }
 
-        if (BreakHalfway && Cases.Count % 2 != 0)
+        if (Booklets < 1)
+        {
+            yield return "A study needs at least one booklet.";
+        }
+        else if (Cases.Count % Booklets != 0)
+        {
+            yield return $"{Cases.Count} cases cannot be split into {Booklets} booklets with the same number of cases.";
+        }
+        else if (BreakHalfway && CasesEach % 2 != 0)
         {
             yield return "A break halfway needs an even number of cases.";
         }

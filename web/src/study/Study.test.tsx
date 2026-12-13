@@ -47,7 +47,8 @@ const withAi: CaseView = { ...plain, id: 'S03', aiAlert: { level: 'High', messag
 const overview: StudyOverview = {
   studyId: 'baton-sample',
   version: 'sample-1',
-  caseCount: 3,
+  caseCount: 9,
+  casesEach: 3,
   offersAi: true,
   sessions: [{ id: 'old', participant: 'H01', conditionSet: 'AB', startedAt: '2027-03-01T09:00:00Z', answered: 3, total: 3, status: 'Completed' }],
 };
@@ -608,7 +609,8 @@ describe('researcher screen', () => {
     const onOpen = vi.fn();
     renderIn(<Researcher onOpen={onOpen} />);
 
-    expect(await screen.findByText('Case file baton-sample · version sample-1 · 3 cases')).toBeInTheDocument();
+    expect(await screen.findByText('Case file baton-sample · version sample-1 · 9 cases')).toBeInTheDocument();
+    expect(screen.getByText(/ 3 cases follow/)).toBeInTheDocument(); // one booklet, not the whole file
     expect(screen.getByRole('row', { name: /H01/ })).toHaveTextContent('Completed');
     await userEvent.type(screen.getByLabelText('Participant code'), 'H02');
     await userEvent.click(screen.getByRole('button', { name: 'A + B + C' }));
