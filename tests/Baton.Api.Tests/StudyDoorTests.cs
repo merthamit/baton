@@ -12,16 +12,17 @@ public sealed class StudyDoorTests(WebApplicationFactory<Program> factory) : ICl
 {
     private const string Password = "a-long-test-password";
 
-    private HttpClient Client(string? password = Password) => factory.WithWebHostBuilder(b =>
+    private HttpClient Client(string? password = Password, bool ask = false) => factory.WithWebHostBuilder(b =>
     {
         b.UseSetting("Baton:Source", "InMemory");
         b.UseSetting("Baton:StudyDataPath", StudySamples.TempFolder());
         b.UseSetting("Baton:Password", password);
+        b.UseSetting("Baton:AskPassword", ask ? "true" : "false");
     }).CreateClient(new() { AllowAutoRedirect = false, HandleCookies = false });
 
-    private static async Task<string> SignIn(HttpClient client)
+    private static async Task<string> SignIn(HttpClient client, string? name = null, string password = Password)
     {
-        var answer = await client.PostAsJsonAsync("/api/study/sign-in", new { password = Password });
+        var answer = await client.PostAsJsonAsync("/api/study/sign-in", new { name, password });
         Assert.Equal(HttpStatusCode.NoContent, answer.StatusCode);
         var cookie = Assert.Single(answer.Headers.GetValues("Set-Cookie"));
         Assert.Contains("httponly", cookie, StringComparison.OrdinalIgnoreCase);
@@ -43,9 +44,21 @@ public sealed class StudyDoorTests(WebApplicationFactory<Program> factory) : ICl
     [InlineData("POST", "/api/study/analysis")]
     [InlineData("GET", "/api/study/analysis/progress")]
     [InlineData("GET", "/api/study/analysis/tables.zip")]
+    [InlineData("GET", "/api/study/members")]
+    [InlineData("DELETE", "/api/study/members/x")]
+    [InlineData("POST", "/api/study/sessions")]
+    [InlineData("POST", "/api/study/sessions/x/edit")]
+    [InlineData("GET", "/api/study/sessions/x/export.csv")]
+    [InlineData("POST", "/api/study/sessions/many")]
     public async Task The_researchers_side_asks_for_the_password(string method, string path)
     {
-        var answer = await Client().SendAsync(new HttpRequestMessage(new(method), path));
+        using var request = new HttpRequestMessage(new(method), path) { Content = method == "POST" ? JsonContent.Create(new { }) : null };
+        if (path == "/api/study/backup")
+        {
+            request.Content!.Headers.ContentType = new("application/zip");
+        }
+
+        var answer = await Client().SendAsync(request);
 
         Assert.Equal(HttpStatusCode.Unauthorized, answer.StatusCode);
         Assert.Contains("sign-in", await answer.Content.ReadAsStringAsync(), StringComparison.Ordinal);
@@ -79,6 +92,85 @@ public sealed class StudyDoorTests(WebApplicationFactory<Program> factory) : ICl
         var id = (await client.GetFromJsonAsync<JsonElement>($"/api/study/join/{code}")).GetProperty("sessionId").GetString();
         (await client.PostAsJsonAsync($"/api/study/sessions/{id}/consent", new { agreed = true })).EnsureSuccessStatusCode();
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/api/study/join/ZZZZZZ")).StatusCode);
+    }
+
+    private static async Task<HttpStatusCode> Ask(HttpClient client, string cookie, string path, HttpMethod? method = null, object? body = null)
+    {
+        using var request = new HttpRequestMessage(method ?? HttpMethod.Get, path) { Content = body is null ? null : JsonContent.Create(body) };
+        request.Headers.Add("Cookie", cookie);
+        return (await client.SendAsync(request)).StatusCode;
+    }
+
+    [Fact]
+    public async Task Somebody_new_sees_nothing_until_the_admin_gives_a_role()
+    {
+        const string Own = "my-own-password";
+        var client = Client();
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/study/register", new { name = "Xe", password = Own })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/study/register", new { name = "Some One", password = "short" })).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await client.PostAsJsonAsync("/api/study/register", new { name = "Some  One", password = Own })).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsJsonAsync("/api/study/register", new { name = "some one", password = Own })).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsJsonAsync("/api/study/register", new { name = "Admin", password = Own })).StatusCode);
+
+        var waiting = await client.PostAsJsonAsync("/api/study/sign-in", new { name = "Some One", password = Own });
+        Assert.Equal(HttpStatusCode.Conflict, waiting.StatusCode);
+        Assert.False(waiting.Headers.Contains("Set-Cookie"));
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsJsonAsync("/api/study/sign-in", new { name = "Some One", password = Password })).StatusCode);
+
+        var admin = await SignIn(client, "admin");
+        using var list = new HttpRequestMessage(HttpMethod.Get, "/api/study/members");
+        list.Headers.Add("Cookie", admin);
+        var text = await (await client.SendAsync(list)).Content.ReadAsStringAsync();
+        Assert.DoesNotContain("hash", text, StringComparison.OrdinalIgnoreCase);
+        var member = JsonDocument.Parse(text).RootElement[0];
+        Assert.Equal("Waiting", member.GetProperty("role").GetString());
+        var path = $"/api/study/members/{member.GetProperty("id").GetString()}";
+        await Ask(client, admin, "/api/study/sessions/many", HttpMethod.Post, new { count = 2, conditions = new[] { "A", "B", "C" } });
+
+        // Only the report.
+        Assert.Equal(HttpStatusCode.NoContent, await Ask(client, admin, path, HttpMethod.Post, new { role = "Viewer" }));
+        var own = await SignIn(client, "SOME ONE", Own);
+        Assert.Equal(HttpStatusCode.OK, await Ask(client, own, "/api/study/report"));
+        foreach (var closed in new[] { "/api/study/export.csv", "/api/study/backup.zip", "/api/study/experts", "/api/study/experts/form.html", "/api/study/members" })
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, await Ask(client, own, closed));
+        }
+
+        using var look = new HttpRequestMessage(HttpMethod.Get, "/api/study");
+        look.Headers.Add("Cookie", own);
+        var seen = await (await client.SendAsync(look)).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("Viewer", seen.GetProperty("role").GetString());
+        Assert.Equal(0, seen.GetProperty("sessions").GetArrayLength()); // the entry codes would open the nurses' sessions
+
+        // A researcher: everything except the members. The ticket follows the role without a new sign-in.
+        await Ask(client, admin, path, HttpMethod.Post, new { role = "Researcher" });
+        Assert.Equal(HttpStatusCode.OK, await Ask(client, own, "/api/study/export.csv"));
+        Assert.Equal(HttpStatusCode.Forbidden, await Ask(client, own, path, HttpMethod.Delete));
+        Assert.Equal(HttpStatusCode.Forbidden, await Ask(client, own, path, HttpMethod.Post, new { role = "Researcher" }));
+
+        Assert.Equal(HttpStatusCode.NoContent, await Ask(client, admin, path, HttpMethod.Delete));
+        Assert.Equal(HttpStatusCode.Unauthorized, await Ask(client, own, "/api/study/report")); // removed: closed at once
+    }
+
+    [Fact]
+    public async Task A_desk_asks_for_the_password_chosen_at_the_first_start()
+    {
+        var client = Client(password: null, ask: true);
+        Assert.Contains("choose-password", await (await client.GetAsync("/api/study")).Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/study/password", new { password = "short" })).StatusCode);
+
+        var chosen = await client.PostAsJsonAsync("/api/study/password", new { password = "desk-password" });
+        Assert.Equal(HttpStatusCode.NoContent, chosen.StatusCode);
+        var cookie = Assert.Single(chosen.Headers.GetValues("Set-Cookie")).Split(';')[0];
+        Assert.Equal(HttpStatusCode.OK, await Ask(client, cookie, "/api/study"));
+
+        var locked = await client.GetAsync("/api/study/export.csv"); // the nurse at the same computer
+        Assert.Equal(HttpStatusCode.Unauthorized, locked.StatusCode);
+        Assert.Contains("desk-sign-in", await locked.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsJsonAsync("/api/study/password", new { password = "somebody-elses" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsJsonAsync("/api/study/sign-in", new { password = "somebody-elses" })).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await client.PostAsJsonAsync("/api/study/sign-in", new { password = "desk-password" })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.PostAsJsonAsync("/api/study/register", new { name = "Some One", password = "desk-password" })).StatusCode);
     }
 
     [Fact]
@@ -119,29 +211,34 @@ public sealed class StudyDoorTests(WebApplicationFactory<Program> factory) : ICl
     public async Task A_ticket_ends_after_12_hours_and_cannot_be_made_up_or_stretched()
     {
         var time = new Clock();
-        using var door = new StudyDoor(Password, time);
+        var folder = StudySamples.TempFolder();
+        StudyDoor Door(string password) => new(password, false, folder, new StudyAccounts(Path.Combine(folder, "members.json"), time), time);
+        using var door = Door(Password);
         var signed = new DefaultHttpContext();
-        Assert.True(await door.SignIn(Password, signed, CancellationToken.None));
+        Assert.Equal(StudySignIn.Done, await door.SignIn(null, Password, signed, CancellationToken.None));
         var cookie = signed.Response.Headers.SetCookie.ToString().Split(';')[0];
-        Assert.True(door.Opens(With(cookie)));
-        using (var restarted = new StudyDoor(Password, time))
+        Assert.Equal(StudyVisitor.Admin, door.Who(With(cookie)));
+        using (var restarted = Door(Password))
         {
-            Assert.True(restarted.Opens(With(cookie))); // a restart does not sign anybody out
+            Assert.Equal(StudyVisitor.Admin, restarted.Who(With(cookie))); // a restart does not sign anybody out
         }
 
-        using (var changed = new StudyDoor("another-long-password", time))
+        using (var changed = Door("another-long-password"))
         {
-            Assert.False(changed.Opens(With(cookie)));
+            Assert.Equal(StudyVisitor.Nobody, changed.Who(With(cookie)));
         }
 
         var parts = cookie.Split('=')[1].Split('.');
-        Assert.False(door.Opens(With($"{StudyDoor.Cookie}={long.Parse(parts[0], System.Globalization.CultureInfo.InvariantCulture) - 60}.{parts[1]}")));
-        Assert.False(door.Opens(With($"{StudyDoor.Cookie}={parts[0]}.")));
-        Assert.False(door.Opens(With($"{StudyDoor.Cookie}={parts[0]}")));
-        Assert.False(door.Opens(new DefaultHttpContext())); // behind a proxy every visitor looks local
+        var earlier = (long.Parse(parts[0], System.Globalization.CultureInfo.InvariantCulture) - 60).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        foreach (var forged in new[] { $"{earlier}..{parts[2]}", $"{parts[0]}..", parts[0], $"{parts[0]}.x.{parts[2]}", "..", "a.b.c" })
+        {
+            Assert.Equal(StudyVisitor.Nobody, door.Who(With($"{StudyDoor.Cookie}={forged}")));
+        }
+
+        Assert.Equal(StudyVisitor.Nobody, door.Who(new DefaultHttpContext())); // behind a proxy every visitor looks local
 
         time.Now += TimeSpan.FromHours(12);
-        Assert.False(door.Opens(With(cookie)));
-        Assert.Throws<InvalidOperationException>(() => new StudyDoor("short", time));
+        Assert.Equal(StudyVisitor.Nobody, door.Who(With(cookie)));
+        Assert.Throws<InvalidOperationException>(() => Door("short"));
     }
 }

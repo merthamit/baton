@@ -4,6 +4,7 @@ import { fieldworkTexts } from '../i18n/fieldwork';
 import { useT } from '../i18n/LanguageProvider';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { Tablets } from './Blister';
+import { EditSession } from './EditSession';
 import { FileButton } from './FileButton';
 import {
   backupUrl,
@@ -11,6 +12,7 @@ import {
   exportUrl,
   refusalOf,
   restoreBackup,
+  sessionExportUrl,
   screenOf,
   startManySessions,
   startStudySession,
@@ -42,6 +44,8 @@ export function People({ overview, onOpen, onChanged }: PeopleProps) {
   const [notice, setNotice] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [filter, setFilter] = useState<(typeof filters)[number]>('all');
+  const [asking, setAsking] = useState<(() => void) | null>(null);
+  const [editing, setEditing] = useState<StudySessionSummary | null>(null);
   const [deleting, setDeleting] = useState<StudySessionSummary | null>(null);
   const [printing, setPrinting] = useState(false);
 
@@ -72,6 +76,16 @@ export function People({ overview, onOpen, onChanged }: PeopleProps) {
   const shown = overview.sessions.filter((s) => filter === 'all' || s.status === filter);
   const { booklets, fewestAnswers, mostAnswers } = overview.balance;
   const address = overview.joinAddresses[0];
+
+  // The first answer locks the experts' key, also an answer given only to try it out.
+  const unapproved = !overview.madeUp && overview.approved < overview.caseCount && own.every((s) => s.answered === 0);
+  const careful = (go: () => Promise<void>) => {
+    if (unapproved) {
+      setAsking(() => () => void go());
+    } else {
+      void go();
+    }
+  };
 
   const start = async () => {
     setBusy(true);
@@ -181,7 +195,7 @@ export function People({ overview, onOpen, onChanged }: PeopleProps) {
           className="study-body study-start"
           onSubmit={(e) => {
             e.preventDefault();
-            void start();
+            careful(start);
           }}
         >
           <label htmlFor={codeId}>{t.studyCode}</label>
@@ -227,7 +241,7 @@ export function People({ overview, onOpen, onChanged }: PeopleProps) {
             className="inline-form"
             onSubmit={(e) => {
               e.preventDefault();
-              void startMany();
+              careful(startMany);
             }}
           >
             <label htmlFor={countId}>{text.manyCount}</label>
@@ -314,6 +328,7 @@ export function People({ overview, onOpen, onChanged }: PeopleProps) {
                   <tr key={s.id}>
                     <th scope="row" className="mono">
                       {s.participant}
+                      {s.note && <small className="session-note">{s.note}</small>}
                     </th>
                     <td className="mono" data-label={text.colJoin}>{s.status === 'InProgress' ? spaced(s.joinCode) : '–'}</td>
                     <td data-label={text.colBooklet}>{s.current ? s.booklet : '–'}</td>
@@ -335,6 +350,14 @@ export function People({ overview, onOpen, onChanged }: PeopleProps) {
                             {t.studyOpen}
                           </button>
                         )}
+                        {s.current && s.answered > 0 && (
+                          <a className="btn" href={sessionExportUrl(s.id)} download aria-label={text.csvOf(s.participant)}>
+                            {t.studyDownload}
+                          </a>
+                        )}
+                        <button type="button" className="btn" aria-label={text.editOf(s.participant)} onClick={() => setEditing(s)}>
+                          {text.edit}
+                        </button>
                         <button type="button" className="btn danger-outline" onClick={() => setDeleting(s)}>
                           {t.studyDelete}
                         </button>
@@ -395,6 +418,32 @@ export function People({ overview, onOpen, onChanged }: PeopleProps) {
             </div>
           ))}
         </div>
+      )}
+      {asking && (
+        <ConfirmDialog
+          title={text.unapprovedTitle}
+          cancelFirst
+          cancelLabel={text.unapprovedStop}
+          confirmLabel={text.unapprovedGo}
+          onCancel={() => setAsking(null)}
+          onConfirm={() => {
+            setAsking(null);
+            asking();
+          }}
+        >
+          <p>{text.unapproved(overview.caseCount - overview.approved, overview.caseCount)}</p>
+          {!overview.online && <p>{text.unapprovedTry}</p>}
+        </ConfirmDialog>
+      )}
+      {editing && (
+        <EditSession
+          session={editing}
+          onCancel={() => setEditing(null)}
+          onSaved={() => {
+            setEditing(null);
+            void onChanged();
+          }}
+        />
       )}
       {deleting && <ConfirmDialog title={t.studyDeleteTitle(deleting.participant)} tone="danger" onConfirm={() => void remove(deleting)} onCancel={() => setDeleting(null)} />}
     </>

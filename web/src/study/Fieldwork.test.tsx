@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderIn } from '../test/render';
 import { point } from '../fixtures';
@@ -40,14 +40,14 @@ const view: CaseView = {
 
 const open = (over: object) => ({
   id: 'a1', participant: 'H02', joinCode: 'KTR852', conditionSet: 'ABC', booklet: 2, startedAt: '2027-03-01T09:00:00Z', answered: 0, total: 24,
-  status: 'InProgress' as const, begun: false, current: true, ...over,
+  status: 'InProgress' as const, begun: false, current: true, profile: null, note: null, ...over,
 });
 const overview: StudyOverview = {
   studyId: 's', version: 'v1', caseCount: 72, casesEach: 24, offersAi: true,
   sessions: [open({ id: 'd1', participant: 'H01', status: 'Completed', begun: true, answered: 24 }), open({}), open({ id: 'o1', participant: 'OLD', current: false, status: 'Completed', begun: true })],
   conditions: 'ABC', target: 72, nextCodes: { ab: 'H03', abc: 'H03' },
   balance: { booklets: [1, 2, 3].map((booklet) => ({ booklet, completed: booklet === 1 ? 1 : 0, open: booklet === 2 ? 1 : 0 })), fewestAnswers: 0, mostAnswers: 1 },
-  approved: 0, madeUp: false, backedUpAt: null, lost: null, joinAddresses: ['http://10.0.0.5:5188/study'], online: false,
+  approved: 0, madeUp: false, backedUpAt: null, lost: null, joinAddresses: ['http://10.0.0.5:5188/study'], online: false, closed: false, role: 'Admin', waiting: 0,
 };
 
 beforeEach(() => window.localStorage.clear());
@@ -262,36 +262,211 @@ describe('another device', () => {
   });
 });
 
-describe('on the web', () => {
-  it('lets the researcher in with the password and out again', async () => {
-    let inside = false;
-    const calls = server({
-      'GET /api/study': () => (inside ? answer(200, { ...overview, online: true }) : answer(401, { type: 'urn:baton:study:sign-in' })),
+describe('who may see what', () => {
+  const openApp = () => {
+    window.history.replaceState(null, '', '/study');
+    renderIn(<StudyApp />);
+  };
+  afterEach(() => window.history.replaceState(null, '', '/'));
+  const inside = { ...overview, online: true, closed: true };
+  const closed = (why: string) => answer(401, { type: `urn:baton:study:${why}` });
+
+  it('shows a nurse only the entry code, and lets the admin in with the password and out again', async () => {
+    let signedIn = false;
+    server({
+      'GET /api/study': () => (signedIn ? answer(200, inside) : closed('sign-in')),
       'POST /api/study/sign-in': (init) => {
-        inside = String(init?.body).includes('right-password');
-        return inside ? answer(204) : answer(401, { type: 'urn:baton:study:wrong-password' });
+        signedIn = String(init?.body).includes('right-password');
+        return signedIn ? answer(204) : closed('wrong-password');
       },
       'POST /api/study/sign-out': () => {
-        inside = false;
+        signedIn = false;
         return answer(204);
       },
     });
-    window.history.replaceState(null, '', '/study');
-    renderIn(<StudyApp />);
+    openApp();
 
-    expect(await screen.findByLabelText('Entry code')).toBeInTheDocument(); // a nurse sees only this
-    await userEvent.click(screen.getByRole('button', { name: 'Researcher sign-in' }));
+    expect(await screen.findByLabelText('Entry code')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Report' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Research team sign-in' }));
+    await userEvent.type(screen.getByLabelText('Your name'), 'admin');
     await userEvent.type(screen.getByLabelText('Password'), 'wrong');
     await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('The password is wrong.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('The name or the password is wrong.');
 
     await userEvent.clear(screen.getByLabelText('Password'));
     await userEvent.type(screen.getByLabelText('Password'), 'right-password');
     await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Sign out' }));
     expect(await screen.findByLabelText('Entry code')).toBeInTheDocument();
-    expect(calls).toBeDefined();
-    window.history.replaceState(null, '', '/');
+  });
+
+  it('registers somebody new, who then waits', async () => {
+    const sent: string[] = [];
+    server({
+      'GET /api/study': () => closed('sign-in'),
+      'POST /api/study/register': (init) => {
+        sent.push(String(init?.body));
+        return answer(204);
+      },
+      'POST /api/study/sign-in': () => answer(409, { type: 'urn:baton:study:waiting' }),
+    });
+    openApp();
+    await userEvent.click(await screen.findByRole('button', { name: 'Research team sign-in' }));
+    await userEvent.click(screen.getByRole('button', { name: 'I am not a member yet: register' }));
+    await userEvent.type(screen.getByLabelText('Your name'), 'Some One');
+    await userEvent.type(screen.getByLabelText('New password'), 'long-enough');
+    await userEvent.type(screen.getByLabelText('New password again'), 'something-else');
+    await userEvent.click(screen.getByRole('button', { name: 'Register' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('The two passwords are not the same.');
+    expect(sent).toHaveLength(0);
+
+    await userEvent.clear(screen.getByLabelText('New password again'));
+    await userEvent.type(screen.getByLabelText('New password again'), 'long-enough');
+    await userEvent.click(screen.getByRole('button', { name: 'Register' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('You are registered.');
+
+    await userEvent.type(screen.getByLabelText('Password'), 'long-enough');
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('not approved yet');
+  });
+
+  it('lets the admin give a role', async () => {
+    let role = 'Waiting';
+    server({
+      'GET /api/study': () => answer(200, { ...inside, waiting: 1 }),
+      'GET /api/study/members': () => answer(200, [{ id: 'm1', name: 'Some One', askedAt: '2026-12-14T09:00:00Z', role }]),
+      'POST /api/study/members/m1': (init) => {
+        role = (JSON.parse(String(init?.body)) as { role: string }).role;
+        return answer(204);
+      },
+    });
+    openApp();
+    await userEvent.click(await screen.findByRole('button', { name: 'Members (1 new)' }));
+    const choice = await screen.findByRole('group', { name: 'Role of Some One' });
+    expect(within(choice).getByRole('button', { name: 'No access' })).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(within(choice).getByRole('button', { name: 'Researcher' }));
+    await waitFor(() => expect(within(choice).getByRole('button', { name: 'Researcher' })).toHaveAttribute('aria-pressed', 'true'));
+  });
+
+  it('shows a viewer the explanation and the report only', async () => {
+    server({ 'GET /api/study': () => answer(200, { ...inside, role: 'Viewer', sessions: [] }) });
+    openApp();
+    await screen.findByRole('heading', { name: 'What is Baton?' });
+    expect(screen.getAllByRole('button', { name: 'Report' }).length).toBeGreaterThan(0);
+    for (const hidden of ['Participants', 'Experts', 'Members', 'Download CSV']) {
+      expect(screen.queryByRole('button', { name: hidden })).not.toBeInTheDocument();
+    }
+  });
+
+  it('asks a desk for its first password and locks it when a nurse gets the computer', async () => {
+    let state = 'choose-password';
+    const id = 'b'.repeat(32);
+    server({
+      'GET /api/study': () => (state === 'open' ? answer(200, { ...overview, closed: true }) : closed(state)),
+      'POST /api/study/password': () => {
+        state = 'open';
+        return answer(204);
+      },
+      'POST /api/study/sessions': () => answer(201, { sessionId: id }),
+      'POST /api/study/sign-out': () => {
+        state = 'desk-sign-in';
+        return answer(204);
+      },
+    });
+    openApp();
+    await userEvent.type(await screen.findByLabelText('New password'), 'desk-password');
+    await userEvent.type(screen.getByLabelText('New password again'), 'desk-password');
+    await userEvent.click(screen.getByRole('button', { name: 'Save the password' }));
+
+    await userEvent.click(await screen.findByRole('button', { name: /Start (the )?session/ }));
+    await waitFor(() => expect(window.location.search).toBe(`?session=${id}`));
+    expect(state).toBe('desk-sign-in');
+  });
+});
+
+describe('a question left empty', () => {
+  it('is marked and gets the focus, and the mark goes with the answer', async () => {
+    renderIn(<Closing screens={['News2', 'Concern']} onSubmit={async () => null} />);
+    const marked = () => [...document.querySelectorAll('[data-missing]')];
+    expect(marked()).toHaveLength(0);
+
+    await userEvent.click(screen.getByRole('button', { name: en.studyFinish }));
+    expect(marked()).toHaveLength(5); // three rankings, one slider, the text
+    expect(marked()[0]).toContainElement(document.activeElement as HTMLElement);
+
+    const text = screen.getByLabelText(/How did you use/);
+    expect(text).toBeRequired();
+    await userEvent.type(text, 'Read it last');
+    expect(marked()).toHaveLength(4);
+  });
+});
+
+describe('cases that no expert has approved', () => {
+  const begin = (over: Partial<StudyOverview>) => {
+    const calls = server({
+      'GET /api/study': () => answer(200, { ...overview, sessions: [], ...over }),
+      'POST /api/study/sessions/many': () => answer(200, { opened: 12 }),
+    });
+    renderIn(<Researcher onOpen={() => {}} />);
+    return calls;
+  };
+  const many = async () => userEvent.click(await screen.findByRole('button', { name: 'Create the codes' }));
+  const sent = 'POST /api/study/sessions/many';
+
+  it('asks first, and the careful answer is the main button', async () => {
+    const calls = begin({});
+    await many();
+    const stop = screen.getByRole('button', { name: 'Cancel' });
+    expect(stop).toHaveFocus();
+    expect(stop).toHaveClass('primary');
+    await userEvent.click(stop);
+    expect(calls).not.toContain(sent);
+
+    await many();
+    await userEvent.click(screen.getByRole('button', { name: 'Start anyway' }));
+    expect(calls).toContain(sent);
+  });
+
+  it('does not ask once all are approved, in the made-up trial, or after the key is locked', async () => {
+    for (const over of [{ approved: 72 }, { madeUp: true }, { sessions: overview.sessions }]) {
+      const calls = begin(over);
+      await many();
+      expect(calls).toContain(sent);
+      cleanup();
+    }
+  });
+});
+
+describe('one session', () => {
+  it('downloads one person\u2019s CSV and corrects what was typed wrong', async () => {
+    const profile = { role: 'Nurse', experience: 'From3To5', news2Used: true, aiAtWork: false, aiTrust: 3 } as unknown as StudyOverview['sessions'][number]['profile'];
+    const sent: unknown[] = [];
+    server({
+      'GET /api/study': () => answer(200, { ...overview, sessions: [open({ id: 'd1', participant: 'H01', status: 'Completed', begun: true, answered: 24, profile }), open({})] }),
+      'POST /api/study/sessions/d1/edit': (init) => {
+        sent.push(JSON.parse(String(init?.body)));
+        return sent.length === 1 ? answer(409, { type: 'urn:baton:study:code-taken' }) : answer(204);
+      },
+    });
+    renderIn(<Researcher onOpen={() => {}} />);
+
+    expect(await screen.findByRole('link', { name: 'Download the CSV of H01' })).toHaveAttribute('href', '/api/study/sessions/d1/export.csv');
+    expect(screen.queryByRole('link', { name: 'Download the CSV of H02' })).not.toBeInTheDocument(); // nothing answered yet
+
+    await userEvent.click(screen.getByRole('button', { name: 'Edit H01' }));
+    const dialog = screen.getByRole('dialog');
+    await userEvent.clear(within(dialog).getByLabelText(en.studyColCode));
+    await userEvent.type(within(dialog).getByLabelText(en.studyColCode), 'H02');
+    await userEvent.selectOptions(within(dialog).getByLabelText(en.studyAiAtWorkQ), en.studyYes);
+    await userEvent.click(within(dialog).getByRole('button', { name: en.confirm }));
+    expect(await within(dialog).findByRole('alert')).toBeInTheDocument(); // the code belongs to somebody else
+
+    await userEvent.type(within(dialog).getByLabelText(en.studyColCode), '1');
+    await userEvent.type(within(dialog).getByLabelText('Your note (no names)'), 'Tablet 3');
+    await userEvent.click(within(dialog).getByRole('button', { name: en.confirm }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(sent[1]).toEqual({ code: 'H021', note: 'Tablet 3', profile: { ...profile, aiAtWork: true } });
   });
 });
 

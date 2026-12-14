@@ -129,17 +129,38 @@ async function screensOf(samples) {
       await go(`${base}/study`, '.join')(page);
     } },
     { name: 'join-web', open: async (page) => {
-      await page.route('**/api/study', (route) => route.fulfill({ status: 401, body: '{}' }));
+      await page.route('**/api/study', (route) => route.fulfill({ status: 401, contentType: 'application/problem+json', body: '{"type":"urn:baton:study:sign-in"}' }));
       await go(`${base}/study`, '.join')(page);
     } },
     { name: 'sign-in', open: async (page) => {
-      await page.route('**/api/study', (route) => route.fulfill({ status: 401, body: '{}' }));
+      await page.route('**/api/study', (route) => route.fulfill({ status: 401, contentType: 'application/problem+json', body: '{"type":"urn:baton:study:sign-in"}' }));
       await go(`${base}/study`, '.join')(page);
       await page.locator('.join .link-button').click();
-      await page.locator('.password').waitFor();
+      await page.locator('.password').first().waitFor();
+    } },
+    { name: 'register', open: async (page) => {
+      await page.route('**/api/study', (route) => route.fulfill({ status: 401, contentType: 'application/problem+json', body: '{"type":"urn:baton:study:sign-in"}' }));
+      await go(`${base}/study`, '.join')(page);
+      await page.locator('.join .link-button').click();
+      await page.locator('.join .link-button').first().click();
+      await page.locator('.password').nth(2).waitFor();
+    } },
+    { name: 'choose-password', open: async (page) => {
+      await page.route('**/api/study', (route) => route.fulfill({ status: 401, contentType: 'application/problem+json', body: '{"type":"urn:baton:study:choose-password"}' }));
+      await go(`${base}/study`, '.password')(page);
+    } },
+    { name: 'members', open: async (page) => {
+      await page.route('**/api/study', async (route) => { const r = await route.fetch(); await route.fulfill({ json: { ...(await r.json()), online: true, closed: true, waiting: 2 } }); });
+      await page.route('**/api/study/members', (route) => route.fulfill({ json: [
+        { id: 'a', name: 'Uzun Adlı Bir Araştırmacı Hemşire Adayı', askedAt: '2026-12-14T09:00:00Z', role: 'Waiting' },
+        { id: 'b', name: 'Deneme', askedAt: '2026-12-13T09:00:00Z', role: 'Researcher' },
+      ] }));
+      await go(`${base}/study`, '.tiles')(page);
+      await page.locator('.study-tabs .seg button').nth(4).click();
+      await page.locator('.members').waitFor();
     } },
     { name: 'researcher-web', open: async (page) => {
-      await page.route('**/api/study', async (route) => { const r = await route.fetch(); await route.fulfill({ json: { ...(await r.json()), online: true, joinAddresses: ['https://baton.example.org/study'] } }); });
+      await page.route('**/api/study', async (route) => { const r = await route.fetch(); await route.fulfill({ json: { ...(await r.json()), online: true, closed: true, waiting: 2, joinAddresses: ['https://baton.example.org/study'] } }); });
       await go(`${base}/study`, '.tiles')(page);
     } },
     { name: 'consent', open: go(fresh, '.study-consent') },
@@ -174,11 +195,23 @@ async function screensOf(samples) {
     { name: 'break', open: go(half, '.study-split') },
     { name: 'forms', open: go(answered, '.sus-list') },
     { name: 'closing', open: go(forms, '.ranks') },
+    { name: 'closing-missing', open: async (page) => { await go(forms, '.ranks')(page); await page.locator('.study-actions .btn').click(); await page.locator('[data-missing]').first().waitFor(); } },
     { name: 'thanks', open: go(done, '.study-debrief') },
     { name: 'left', open: async (page) => { await caseAt(caseA)(page); await page.locator('.leave-actions .btn').first().click(); } },
     { name: 'delete-question', open: async (page) => { await caseAt(caseA)(page); await page.locator('.leave-actions .btn').last().click(); } },
     { name: 'about', open: tab(0, '.about'), paper: true },
     { name: 'researcher', open: go(`${base}/study`, '.tiles'), paper: true },
+    { name: 'researcher-edit', open: async (page) => {
+      await go(`${base}/study`, '.tiles')(page);
+      await page.locator('tr', { has: page.locator('td[data-status="Completed"]') }).first().locator('button:not(.danger-outline)').last().click();
+      await page.locator('.edit-field select').first().waitFor();
+    } },
+    { name: 'researcher-unapproved', open: async (page) => {
+      await page.route('**/api/study', async (route) => { const r = await route.fetch(); await route.fulfill({ json: { ...(await r.json()), madeUp: false, approved: 0, sessions: [] } }); });
+      await go(`${base}/study`, '.tiles')(page);
+      await page.locator('.study-start .btn.primary').click();
+      await page.locator('dialog').waitFor();
+    } },
     { name: 'experts', open: tab(2, '.study-card'), paper: true },
     { name: 'report', open: tab(3, '.study-report .bars'), paper: true },
     { name: 'report-running', open: async (page) => {

@@ -5,20 +5,22 @@ import { fieldworkTexts } from '../i18n/fieldwork';
 import { useT } from '../i18n/LanguageProvider';
 import { About } from './About';
 import { Experts } from './Experts';
+import { Members } from './Members';
 import { People } from './People';
 import { Report } from './Report';
-import { fetchStudy, signOut, type StudyAnalysis, type StudyOverview } from './studyClient';
+import type { Door } from './SignIn';
+import { fetchStudy, refusalOf, signOut, type StudyAnalysis, type StudyOverview } from './studyClient';
 
 const refreshMs = 15_000;
 const aboutRead = 'baton.aboutRead';
-const tabs = ['about', 'people', 'experts', 'report'] as const;
+const tabs = ['about', 'people', 'experts', 'report', 'members'] as const;
 
 interface ResearcherProps {
   onOpen: (sessionId: string) => void;
   /** This is a tablet or phone: the server shows the researcher's side only to its own computer. */
   onRemote?: () => void;
-  /** Baton is on the web and nobody has signed in here, or the sign-in has ended. */
-  onSignIn?: () => void;
+  /** Nobody has signed in here, or the sign-in has ended. */
+  onSignIn?: (door: Door) => void;
 }
 
 /** The researcher's screen: participants, expert answers and the report. It keeps itself up to date. */
@@ -27,7 +29,7 @@ export function Researcher({ onOpen, onRemote, onSignIn }: ResearcherProps) {
   const text = fieldworkTexts[lang];
   const [overview, setOverview] = useState<StudyOverview | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
-  const [tab, setTab] = useState<(typeof tabs)[number]>('people');
+  const [chosen, setTab] = useState<(typeof tabs)[number]>('people');
   const [invite, setInvite] = useState(() => localStorage.getItem(aboutRead) === null);
   const [analysis, setAnalysis] = useState<StudyAnalysis | null>(null); // here, so another tab does not cost a new run
 
@@ -39,7 +41,8 @@ export function Researcher({ onOpen, onRemote, onSignIn }: ResearcherProps) {
       if (e instanceof ApiError && e.status === 403 && onRemote) {
         onRemote();
       } else if (e instanceof ApiError && e.status === 401 && onSignIn) {
-        onSignIn();
+        const why = refusalOf(e);
+        onSignIn(why === 'choose-password' ? 'choose' : why === 'desk-sign-in' ? 'desk' : 'web');
       } else {
         setLoadFailed(true);
       }
@@ -66,6 +69,18 @@ export function Researcher({ onOpen, onRemote, onSignIn }: ResearcherProps) {
     return <p className="muted">{t.studyLoading}</p>;
   }
 
+  const viewer = overview.role === 'Viewer';
+  const mine = tabs.filter((x) => (x === 'members' ? overview.online && overview.role === 'Admin' : !viewer || x === 'about' || x === 'report'));
+  const tab = mine.includes(chosen) ? chosen : 'about';
+
+  // The computer goes to the nurse now: first it forgets who signed in.
+  const handOver = (id: string) => {
+    if (overview.closed) {
+      signOut().then(() => onOpen(id), () => setLoadFailed(true));
+    } else {
+      onOpen(id);
+    }
+  };
   const open = (next: (typeof tabs)[number]) => {
     if (next === 'about') {
       localStorage.setItem(aboutRead, 'yes');
@@ -76,12 +91,12 @@ export function Researcher({ onOpen, onRemote, onSignIn }: ResearcherProps) {
       window.scrollTo(0, 0); // its buttons are at the bottom of a long page
     }
   };
-  const names = { about: aboutTexts[lang].tab, people: t.studyTabPeople, experts: text.tabExperts, report: t.studyTabReport };
+  const names = { about: aboutTexts[lang].tab, people: t.studyTabPeople, experts: text.tabExperts, report: t.studyTabReport, members: text.tabMembers(overview.waiting) };
   return (
     <div className="study-researcher">
       <div className="study-tabs">
         <div className="seg" role="group" aria-label={t.studyTabs}>
-          {tabs.map((name) => (
+          {mine.map((name) => (
             <button key={name} type="button" aria-pressed={tab === name} onClick={() => open(name)}>
               {names[name]}
             </button>
@@ -91,15 +106,17 @@ export function Researcher({ onOpen, onRemote, onSignIn }: ResearcherProps) {
           {t.studyFileLine(overview.studyId, overview.version, overview.caseCount)} · {text.approvedTitle}: {text.approved(overview.approved, overview.caseCount)}
         </p>
         <p className="guide-links small no-print">
-          <a href="/arastirmaci-kilavuzu.html" target="_blank" rel="noreferrer">
-            {text.guideLink}
-          </a>
+          {!viewer && (
+            <a href="/arastirmaci-kilavuzu.html" target="_blank" rel="noreferrer">
+              {text.guideLink}
+            </a>
+          )}
           <a href="/hemsire-kilavuzu.html" target="_blank" rel="noreferrer">
             {text.guideNurse}
           </a>
-          {overview.online && (
+          {overview.closed && (
             <button type="button" className="link-button" onClick={() => void signOut().finally(load)}>
-              {text.signOut}
+              {overview.online ? text.signOut : text.lock}
             </button>
           )}
         </p>
@@ -117,7 +134,7 @@ export function Researcher({ onOpen, onRemote, onSignIn }: ResearcherProps) {
           {text.madeUp}
         </p>
       )}
-      {tab === 'about' ? <About overview={overview} onGo={open} /> : tab === 'report' ? <Report analysis={analysis} onAnalysis={setAnalysis} /> : tab === 'experts' ? <Experts online={overview.online} /> : <People overview={overview} onOpen={onOpen} onChanged={load} />}
+      {tab === 'members' ? <Members onChanged={load} /> : tab === 'about' ? <About overview={overview} onGo={open} /> : tab === 'report' ? <Report analysis={analysis} onAnalysis={setAnalysis} /> : tab === 'experts' ? <Experts online={overview.online} /> : <People overview={overview} onOpen={handOver} onChanged={load} />}
     </div>
   );
 }

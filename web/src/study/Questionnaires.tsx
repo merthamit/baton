@@ -1,7 +1,7 @@
 import { useId, useState } from 'react';
 import { useT } from '../i18n/LanguageProvider';
 import { useDraft } from './draft';
-import { Slider, StepActions } from './fields';
+import { Slider, StepActions, useMissing } from './fields';
 import { Split } from './Split';
 import type { StudySessionView } from './studyClient';
 
@@ -19,12 +19,14 @@ export function Questionnaires({ sus, tlx, draft, onSubmit }: QuestionnairesProp
   const prefix = useId();
   const [{ susAnswers, tlxAnswers }, change] = useDraft(draft, { susAnswers: sus.map((): number | null => null), tlxAnswers: {} as Record<string, number> });
   const [error, setError] = useState<string | null>(null);
+  const { form, mark, show } = useMissing();
   const [saving, setSaving] = useState(false);
 
   const finish = async () => {
     const complete = susAnswers.every((v) => v !== null) && tlx.every((item) => tlxAnswers[item.key] !== undefined);
     if (!complete) {
       setError(t.studyFillAll);
+      show();
       return;
     }
     setSaving(true);
@@ -35,12 +37,12 @@ export function Questionnaires({ sus, tlx, draft, onSubmit }: QuestionnairesProp
   };
 
   return (
-    <article className="study-case">
+    <article className="study-case" ref={form}>
       <Split title={t.studySusTitle} note={t.studySusIntro}>
         <ol className="sus-list">
           {sus.map((text, i) => (
             <li key={i}>
-              <fieldset className="choice-group" role="radiogroup" aria-label={`${i + 1}. ${text}`}>
+              <fieldset className="choice-group" role="radiogroup" aria-label={`${i + 1}. ${text}`} data-missing={mark(susAnswers[i] !== null)}>
                 <legend>
                   <span className="mono">{i + 1}.</span> {text}
                 </legend>
@@ -75,6 +77,7 @@ export function Questionnaires({ sus, tlx, draft, onSubmit }: QuestionnairesProp
             low={item.low}
             high={item.high}
             value={tlxAnswers[item.key]}
+            missing={mark(tlxAnswers[item.key] !== undefined)}
             onChange={(value) => change({ tlxAnswers: { ...tlxAnswers, [item.key]: value } })}
           />
         ))}

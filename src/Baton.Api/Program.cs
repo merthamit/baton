@@ -87,8 +87,15 @@ builder.Services.AddSingleton(sp =>
         options.AnalysisPath is null ? null : Path.GetFullPath(options.AnalysisPath, root),
         sp.GetRequiredService<TimeProvider>(), options.StudyMadeUp);
 });
-builder.Services.AddSingleton(sp => new Baton.Api.Study.StudyDoor(
-    sp.GetRequiredService<IOptions<BatonOptions>>().Value.Password, sp.GetRequiredService<TimeProvider>()));
+static string AccountsFolder(IServiceProvider sp) => Path.Combine(
+    Path.GetFullPath(sp.GetRequiredService<IOptions<BatonOptions>>().Value.StudyDataPath, sp.GetRequiredService<IHostEnvironment>().ContentRootPath), "accounts");
+builder.Services.AddSingleton(sp => new Baton.Api.Study.StudyAccounts(Path.Combine(AccountsFolder(sp), "members.json"), sp.GetRequiredService<TimeProvider>()));
+builder.Services.AddSingleton(sp =>
+{
+    var options = sp.GetRequiredService<IOptions<BatonOptions>>().Value;
+    return new Baton.Api.Study.StudyDoor(
+        options.Password, options.AskPassword, AccountsFolder(sp), sp.GetRequiredService<Baton.Api.Study.StudyAccounts>(), sp.GetRequiredService<TimeProvider>());
+});
 builder.Services.AddSingleton(sp => new Baton.Api.Handover.HandoverService(
     sp.GetRequiredService<WardService>(),
     sp.GetRequiredService<IVitalSignsSource>(),
@@ -356,9 +363,9 @@ app.MapPost("/api/handover/{patientId}", async (string patientId, HandoverConfir
     });
 });
 
-// On the web the address itself is the study, and the researcher's guide is not for the nurses.
+// On the web the address itself is the study. The researcher's guide is not for the nurses.
 var door = app.Services.GetRequiredService<Baton.Api.Study.StudyDoor>();
-if (door.Online)
+if (door.Closed)
 {
     app.Use(async (context, next) =>
     {
@@ -366,7 +373,7 @@ if (door.Online)
         context.Response.Headers.XFrameOptions = "DENY";
         context.Response.Headers["Referrer-Policy"] = "no-referrer"; // a session's address must not reach another site
         context.Response.Headers["X-Robots-Tag"] = "noindex";
-        if (context.Request.Path == "/" || (context.Request.Path == "/arastirmaci-kilavuzu.html" && !door.Opens(context)))
+        if ((door.Online && context.Request.Path == "/") || (context.Request.Path == "/arastirmaci-kilavuzu.html" && door.Who(context) < Baton.Api.Study.StudyVisitor.Researcher))
         {
             context.Response.Redirect("/study");
             return;
@@ -532,10 +539,13 @@ public sealed class BatonOptions
     public string? StudyBackupPath { get; set; }
 
     /// <summary>
-    /// Study mode on the web: the researcher's password, at least 12 characters. Empty: no sign-in, and the researcher's side
-    /// opens only on the computer that runs Baton.
+    /// Study mode on the web: the admin's password, at least 12 characters. Empty: Baton is on a desk, and the researcher's
+    /// side opens only on the computer that runs it.
     /// </summary>
     public string? Password { get; set; }
+
+    /// <summary>Study mode on a desk: ask for a password, chosen at the first start (the delivered package does).</summary>
+    public bool AskPassword { get; set; }
 
     /// <summary>Open the study's page in this computer's browser once Baton is ready (the delivered package does).</summary>
     public bool OpenBrowser { get; set; }

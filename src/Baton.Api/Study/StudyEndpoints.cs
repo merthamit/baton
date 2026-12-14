@@ -63,7 +63,7 @@ public sealed record StudyStartManyRequest(int Count, IReadOnlyList<StudyConditi
 /// <param name="Current">Started with this version of the case file. Only these are in the report and the export.</param>
 public sealed record StudySessionSummary(
     string Id, string Participant, string JoinCode, string ConditionSet, int Booklet, DateTimeOffset StartedAt, int Answered, int Total, StudyStatus Status,
-    bool Begun, bool Current);
+    bool Begun, bool Current, StudyProfile? Profile, string? Note);
 
 /// <summary>Completed and open sessions of one booklet.</summary>
 public sealed record StudyBookletCount(int Booklet, int Completed, int Open);
@@ -79,13 +79,14 @@ public sealed record StudyBalance(IReadOnlyList<StudyBookletCount> Booklets, int
 public sealed record StudyOverview(
     string StudyId, string Version, int CaseCount, int CasesEach, bool OffersAi, IReadOnlyList<StudySessionSummary> Sessions,
     string? Conditions, int Target, IReadOnlyDictionary<string, string> NextCodes, StudyBalance Balance, int Approved, bool MadeUp,
-    DateTimeOffset? BackedUpAt, IReadOnlyList<string> JoinAddresses, StudyLost? Lost, bool Online);
+    DateTimeOffset? BackedUpAt, IReadOnlyList<string> JoinAddresses, StudyLost? Lost, bool Online,
+    bool Closed, StudyVisitor Role, int Waiting);
 
 /// <summary>Study mode (WP2) endpoints under /api/study.</summary>
 public static class StudyEndpoints
 {
     private static readonly HashSet<string> Conflicts =
-        ["restart-needed", "other-version", "data-exists", "no-case-file", "nothing-agreed", "analysis-off", "too-few", "code-taken", "not-consented", "no-profile", "profile-given", "already-answered", "out-of-order", "finished", "cases-left", "questionnaires-left", "consent-given", "withdrawn"];
+        ["name-taken", "has-password", "too-many", "waiting", "restart-needed", "other-version", "data-exists", "no-case-file", "nothing-agreed", "analysis-off", "too-few", "code-taken", "not-consented", "no-profile", "profile-given", "already-answered", "out-of-order", "finished", "cases-left", "questionnaires-left", "consent-given", "withdrawn"];
 
     public static string AppVersion { get; } =
         typeof(StudyEndpoints).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "0.0.0";
@@ -142,38 +143,80 @@ public static class StudyEndpoints
         // Everything that shows or changes other people's data is behind the door: this computer, or the password on the web. A
         // participant's own device reaches its own session, whose id nobody else knows, and the page that asks for a join code.
         var door = app.Services.GetRequiredService<StudyDoor>();
-        var here = app.MapGroup("/api/study").AddEndpointFilter(async (context, next) =>
-            door.Opens(context.HttpContext) ? await next(context)
-                : door.Online ? Results.Problem("Sign in first.", statusCode: StatusCodes.Status401Unauthorized, title: "Study step refused", type: "urn:baton:study:sign-in")
-                : Results.Problem("The researcher's screen opens only on the computer that runs Baton.", statusCode: StatusCodes.Status403Forbidden, title: "Study step refused", type: "urn:baton:study:local-only"));
+        RouteGroupBuilder Behind(StudyVisitor least) => app.MapGroup("/api/study").AddEndpointFilter(async (context, next) =>
+        {
+            var who = door.Who(context.HttpContext);
+            return who >= least ? await next(context)
+                : who > StudyVisitor.Nobody ? Results.Problem("Your role does not allow this.", statusCode: StatusCodes.Status403Forbidden, title: "Study step refused", type: "urn:baton:study:not-your-role")
+                : door.Online || (door.Closed && IsThisComputer(context.HttpContext.Connection.RemoteIpAddress, context.HttpContext.Connection.LocalIpAddress))
+                    ? Results.Problem("Sign in first.", statusCode: StatusCodes.Status401Unauthorized, title: "Study step refused",
+                        type: $"urn:baton:study:{(door.Online ? "sign-in" : door.NeedsPassword ? "choose-password" : "desk-sign-in")}")
+                : Results.Problem("The researcher's screen opens only on the computer that runs Baton.", statusCode: StatusCodes.Status403Forbidden, title: "Study step refused", type: "urn:baton:study:local-only");
+        });
+        var here = Behind(StudyVisitor.Researcher);
+        var seen = Behind(StudyVisitor.Viewer);
+        var admin = Behind(StudyVisitor.Admin);
 
-        here.MapGet("", (HttpRequest request, StudyDefinition study, StudyStore store, StudyAnalyst analyst, Microsoft.AspNetCore.Hosting.Server.IServer server) => Results.Ok(new StudyOverview(
-            study.StudyId,
-            study.Version,
-            study.Cases.Count,
-            study.CasesEach,
-            study.OffersAi,
-            store.Sessions.Select(s => new StudySessionSummary(
-                s.Id, s.Code, s.JoinCode, s.ConditionSet, BookletOf(study, s), s.StartedAt, s.Answers.Count, s.Trials.Count, s.Status, s.ConsentAt is not null, store.IsCurrent(s))).ToList(),
-            study.Plan?.Conditions,
-            study.Plan?.Participants ?? 0,
-            new Dictionary<string, string> { ["ab"] = store.NextCode(2), ["abc"] = store.NextCode(3) },
-            BalanceOf(study, store.Current),
-            study.Cases.Count(c => c.Experts is not null),
-            analyst.MadeUp,
-            store.BackedUpAt,
-            door.Online ? [$"https://{request.Host}/study"] : StudyNetwork.Addresses(server),
-            store.Lost,
-            door.Online)));
+        seen.MapGet("", (HttpRequest request, StudyAccounts accounts, StudyDefinition study, StudyStore store, StudyAnalyst analyst, Microsoft.AspNetCore.Hosting.Server.IServer server) =>
+        {
+            var who = door.Who(request.HttpContext);
+            var viewer = who == StudyVisitor.Viewer;
+            return Results.Ok(new StudyOverview(
+                study.StudyId,
+                study.Version,
+                study.Cases.Count,
+                study.CasesEach,
+                study.OffersAi,
+                viewer ? [] : store.Sessions.Select(s => new StudySessionSummary(
+                    s.Id, s.Code, s.JoinCode, s.ConditionSet, BookletOf(study, s), s.StartedAt, s.Answers.Count, s.Trials.Count, s.Status, s.ConsentAt is not null, store.IsCurrent(s), s.Profile, s.Note)).ToList(),
+                study.Plan?.Conditions,
+                study.Plan?.Participants ?? 0,
+                new Dictionary<string, string> { ["ab"] = store.NextCode(2), ["abc"] = store.NextCode(3) },
+                BalanceOf(study, store.Current),
+                study.Cases.Count(c => c.Experts is not null),
+                analyst.MadeUp,
+                store.BackedUpAt,
+                door.Online ? [$"https://{request.Host}/study"] : StudyNetwork.Addresses(server),
+                viewer ? null : store.Lost,
+                door.Online,
+                door.Closed,
+                who,
+                who == StudyVisitor.Admin ? accounts.All.Count(a => a.Role == MemberRole.Waiting) : 0));
+        });
 
         app.MapPost("/api/study/sign-in", async (StudySignInRequest body, HttpContext context, CancellationToken cancel) =>
-            !door.Online ? Results.NotFound()
-            : await door.SignIn(body.Password, context, cancel) ? Results.NoContent()
-            : Results.Problem("Wrong password.", statusCode: StatusCodes.Status401Unauthorized, title: "Study step refused", type: "urn:baton:study:wrong-password"));
+            !door.Closed ? Results.NotFound() : await door.SignIn(body.Name, body.Password, context, cancel) switch
+            {
+                StudySignIn.Done => Results.NoContent(),
+                StudySignIn.Waiting => Refused(new("waiting", "The admin has not given this account a role yet.")),
+                _ => Results.Problem("Wrong name or password.", statusCode: StatusCodes.Status401Unauthorized, title: "Study step refused", type: "urn:baton:study:wrong-password"),
+            });
+
+        app.MapPost("/api/study/password", async (StudySignInRequest body, HttpContext context, CancellationToken cancel) =>
+        {
+            if (!door.NeedsPassword || !IsThisComputer(context.Connection.RemoteIpAddress, context.Connection.LocalIpAddress))
+            {
+                return Refused(new("has-password", "There is a password already."));
+            }
+
+            var refusal = await door.Choose(body.Password, cancel);
+            return refusal is null && await door.SignIn(null, body.Password, context, cancel) == StudySignIn.Done ? Results.NoContent() : Refused(refusal!);
+        });
+
+        app.MapPost("/api/study/register", async (StudySignInRequest body, CancellationToken cancel) =>
+            door.Online ? Done(await door.Register(body.Name, body.Password, cancel)) : Results.NotFound());
+
+        admin.MapGet("/members", (StudyAccounts accounts) => Results.Ok(accounts.All));
+
+        admin.MapPost("/members/{id}", (string id, MemberRoleRequest body, StudyAccounts accounts) =>
+            accounts.Give(id, body.Role) ? Results.NoContent() : Refused(new("unknown-session", "No such account.")));
+
+        admin.MapDelete("/members/{id}", (string id, StudyAccounts accounts) =>
+            accounts.Remove(id) ? Results.NoContent() : Refused(new("unknown-session", "No such account.")));
 
         app.MapPost("/api/study/sign-out", (HttpContext context) =>
         {
-            StudyDoor.SignOut(context);
+            door.SignOut(context);
             return Results.NoContent();
         });
 
@@ -317,18 +360,21 @@ public static class StudyEndpoints
         app.MapDelete("/api/study/sessions/{id}", (string id, StudyStore store) =>
             store.Delete(id) ? Results.NoContent() : Refused(new("unknown-session", "Unknown or deleted session.")));
 
-        here.MapGet("/report", (StudyDefinition study, StudyStore store, StudyAnalyst analyst) =>
-            Results.Ok(StudyReport.Of(study, store.Current, analyst.Available, analyst.MadeUp)));
+        seen.MapGet("/report", (HttpContext context, StudyDefinition study, StudyStore store, StudyAnalyst analyst) =>
+        {
+            var report = StudyReport.Of(study, store.Current, analyst.Available, analyst.MadeUp);
+            return Results.Ok(door.Who(context) == StudyVisitor.Viewer ? report.WithoutCodes() : report);
+        });
 
-        here.MapPost("/analysis", async (StudyDefinition study, StudyStore store, StudyAnalyst analyst, CancellationToken cancel) =>
+        seen.MapPost("/analysis", async (StudyDefinition study, StudyStore store, StudyAnalyst analyst, CancellationToken cancel) =>
         {
             var result = await analyst.Run(study, store.Current, cancel);
             return result.Analysis is { } analysis ? Results.Ok(analysis) : Refused(result.Refusal!);
         });
 
-        here.MapGet("/analysis/progress", (StudyAnalyst analyst) => Results.Ok(analyst.Progress));
+        seen.MapGet("/analysis/progress", (StudyAnalyst analyst) => Results.Ok(analyst.Progress));
 
-        here.MapGet("/analysis/tables.zip", (StudyDefinition study, StudyAnalyst analyst) => analyst.Tables is { } tables
+        seen.MapGet("/analysis/tables.zip", (StudyDefinition study, StudyAnalyst analyst) => analyst.Tables is { } tables
             ? Results.File(tables, "application/zip", $"{study.StudyId}-analiz.zip")
             : Refused(new("unknown-session", "Run the analysis first.")));
 
@@ -338,5 +384,12 @@ public static class StudyEndpoints
             var name = $"{study.StudyId}-{time.GetUtcNow():yyyyMMdd-HHmm}.csv";
             return Results.File(System.Text.Encoding.UTF8.GetBytes(csv), "text/csv", name);
         });
+
+        here.MapGet("/sessions/{id}/export.csv", (string id, StudyDefinition study, StudyStore store, StudyAnalyst analyst) =>
+            store.Get(id) is { } session && store.IsCurrent(session)
+                ? Results.File(System.Text.Encoding.UTF8.GetBytes(StudyCsv.Write(study, [session], analyst.ExportVersion)), "text/csv", $"{study.StudyId}-{session.Code}.csv")
+                : Refused(new("unknown-session", "No such session in this version of the cases.")));
+
+        here.MapPost("/sessions/{id}/edit", (string id, StudyEditRequest body, StudyStore store) => Done(store.Edit(id, body)));
     }
 }

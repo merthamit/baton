@@ -1,15 +1,38 @@
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 
 namespace Baton.Api.Study;
 
-public sealed record StudySignInRequest(string? Password);
+/// <summary>The admin signs in as "admin" or without a name, everybody else with the name they registered with.</summary>
+public sealed record StudySignInRequest(string? Password, string? Name = null);
+
+/// <summary>Who is at the door; each one may do what the one before may.</summary>
+public enum StudyVisitor
+{
+    Nobody,
+    Viewer,
+    Researcher,
+    Admin,
+}
+
+public enum StudySignIn
+{
+    Wrong,
+    Waiting,
+    Done,
+}
 
 /// <summary>
-/// Who may see the researcher's side. On a desk: only the computer that runs Baton. On the web (Baton:Password is set): only
-/// who has signed in, from any address, because behind a proxy every visitor looks local. Nurses never need the password;
-/// their code opens their own session and nothing else.
+/// Who may see the researcher's side. Nurses never pass it: their code opens their own session and nothing else.
+/// <list type="bullet">
+/// <item>On the web (Baton:Password is set) everybody signs in, from any address, because behind a proxy every visitor looks
+/// local. The admin has that password; others register and get their role from the admin.</item>
+/// <item>On a desk with Baton:AskPassword, only the computer that runs Baton, and only with the password chosen at the first
+/// start: the same computer is handed to nurses.</item>
+/// <item>Otherwise (development) the computer that runs Baton, without a password.</item>
+/// </list>
 /// </summary>
 public sealed class StudyDoor : IDisposable
 {
@@ -19,45 +42,113 @@ public sealed class StudyDoor : IDisposable
     private static readonly TimeSpan Stay = TimeSpan.FromHours(12);
 
     private readonly TimeProvider time;
-    private readonly byte[]? key;
+    private readonly StudyAccounts accounts;
+    private readonly bool ask;
+    private readonly string deskPath;
+    private readonly byte[]? webKey;
     private readonly SemaphoreSlim tries = new(1, 1);
     private readonly SemaphoreSlim codes = new(5, 5);
+    private DeskPassword? desk;
 
-    public StudyDoor(string? password, TimeProvider time)
+    public StudyDoor(string? password, bool askPassword, string folder, StudyAccounts accounts, TimeProvider time)
     {
         this.time = time;
-        if (string.IsNullOrWhiteSpace(password))
+        this.accounts = accounts;
+        ask = askPassword;
+        deskPath = Path.Combine(folder, "admin.json");
+        if (!string.IsNullOrWhiteSpace(password))
         {
-            return;
+            webKey = password.Length >= ShortestPassword
+                ? SHA256.HashData(Encoding.UTF8.GetBytes("baton-door:" + password))
+                : throw new InvalidOperationException($"Baton:Password needs at least {ShortestPassword} characters.");
         }
-
-        if (password.Length < ShortestPassword)
+        else if (ask && File.Exists(deskPath))
         {
-            throw new InvalidOperationException($"Baton:Password needs at least {ShortestPassword} characters.");
+            desk = JsonSerializer.Deserialize<DeskPassword>(File.ReadAllText(deskPath));
         }
-
-        key = SHA256.HashData(Encoding.UTF8.GetBytes("baton-door:" + password));
     }
 
-    /// <summary>Baton is on the web: the researcher signs in.</summary>
-    public bool Online => key is not null;
+    /// <summary>The password of a desk, only as a hash, and the key that signs its tickets.</summary>
+    private sealed record DeskPassword(string Salt, string Hash, string Key);
 
-    /// <summary>One guess at a time, each half a second: a long password cannot be guessed, whatever the number of computers.</summary>
-    public async Task<bool> SignIn(string? password, HttpContext context, CancellationToken cancel)
+    /// <summary>Baton is on the web.</summary>
+    public bool Online => webKey is not null;
+
+    /// <summary>The researcher's side asks for a password.</summary>
+    public bool Closed => Online || ask;
+
+    /// <summary>A desk that has no password yet: the first one to open it chooses one.</summary>
+    public bool NeedsPassword => !Online && ask && desk is null;
+
+    private byte[]? Key => webKey ?? (desk is null ? null : Convert.FromHexString(desk.Key));
+
+    private bool IsAdminPassword(string? password) =>
+        webKey is not null ? CryptographicOperations.FixedTimeEquals(webKey, SHA256.HashData(Encoding.UTF8.GetBytes("baton-door:" + password)))
+        : desk is not null && CryptographicOperations.FixedTimeEquals(
+            Convert.FromHexString(desk.Hash), Convert.FromHexString(StudyAccounts.Hash(password ?? string.Empty, Convert.FromHexString(desk.Salt))));
+
+    /// <summary>Chooses the password of a desk, once. It is forgotten by deleting accounts/admin.json beside the answers.</summary>
+    public async Task<StudyRefusal?> Choose(string? password, CancellationToken cancel)
     {
-        ArgumentNullException.ThrowIfNull(context);
-        if (key is null)
+        if (password is not { Length: >= StudyAccounts.ShortestPassword and <= 200 })
         {
-            return false;
+            return new("bad-password", $"A password has at least {StudyAccounts.ShortestPassword} characters.");
         }
 
         await tries.WaitAsync(cancel);
         try
         {
-            if (!CryptographicOperations.FixedTimeEquals(key, SHA256.HashData(Encoding.UTF8.GetBytes("baton-door:" + password))))
+            if (!NeedsPassword)
+            {
+                return new("has-password", "There is a password already.");
+            }
+
+            var salt = RandomNumberGenerator.GetBytes(16);
+            var chosen = new DeskPassword(Convert.ToHexString(salt), StudyAccounts.Hash(password, salt), Convert.ToHexString(RandomNumberGenerator.GetBytes(32)));
+            Directory.CreateDirectory(Path.GetDirectoryName(deskPath)!);
+            await File.WriteAllTextAsync(deskPath + ".part", JsonSerializer.Serialize(chosen), cancel);
+            File.Move(deskPath + ".part", deskPath, overwrite: true);
+            desk = chosen;
+            return null;
+        }
+        finally
+        {
+            tries.Release();
+        }
+    }
+
+    /// <summary>One guess at a time, each half a second: a long password cannot be guessed, whatever the number of computers.</summary>
+    public async Task<StudySignIn> SignIn(string? name, string? password, HttpContext context, CancellationToken cancel)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        if (Key is null)
+        {
+            return StudySignIn.Wrong;
+        }
+
+        var who = string.Empty;
+        await tries.WaitAsync(cancel);
+        try
+        {
+            if (Online && !StudyAccounts.IsAdmin(name))
+            {
+                if (accounts.Find(name, password) is not { } account)
+                {
+                    await Task.Delay(TimeSpan.FromMilliseconds(500), cancel);
+                    return StudySignIn.Wrong;
+                }
+
+                if (account.Role == MemberRole.Waiting)
+                {
+                    return StudySignIn.Waiting;
+                }
+
+                who = account.Id;
+            }
+            else if (!IsAdminPassword(password))
             {
                 await Task.Delay(TimeSpan.FromMilliseconds(500), cancel);
-                return false;
+                return StudySignIn.Wrong;
             }
         }
         finally
@@ -66,22 +157,37 @@ public sealed class StudyDoor : IDisposable
         }
 
         var until = time.GetUtcNow().Add(Stay);
-        context.Response.Cookies.Append(Cookie, Ticket(until), Options(until));
-        return true;
+        context.Response.Cookies.Append(Cookie, Ticket(until, who), Options(until, Online));
+        return StudySignIn.Done;
     }
 
-    public static void SignOut(HttpContext context)
+    public void SignOut(HttpContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        context.Response.Cookies.Delete(Cookie, Options(null));
+        context.Response.Cookies.Delete(Cookie, Options(null, Online));
     }
 
-    public bool Opens(HttpContext context)
+    /// <summary>Registering hashes a password, so it waits in the same line as a guess.</summary>
+    public async Task<StudyRefusal?> Register(string? name, string? password, CancellationToken cancel)
+    {
+        await tries.WaitAsync(cancel);
+        try
+        {
+            return accounts.Register(name, password);
+        }
+        finally
+        {
+            tries.Release();
+        }
+    }
+
+    public StudyVisitor Who(HttpContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        return Online
-            ? IsValid(context.Request.Cookies[Cookie])
-            : StudyEndpoints.IsThisComputer(context.Connection.RemoteIpAddress, context.Connection.LocalIpAddress);
+        return Online ? Holder(context.Request.Cookies[Cookie])
+            : !StudyEndpoints.IsThisComputer(context.Connection.RemoteIpAddress, context.Connection.LocalIpAddress) ? StudyVisitor.Nobody
+            : ask ? Holder(context.Request.Cookies[Cookie])
+            : StudyVisitor.Admin;
     }
 
     /// <summary>The wait after a wrong entry code; on the web only a few at a time, so that codes cannot be tried in bulk.</summary>
@@ -105,23 +211,33 @@ public sealed class StudyDoor : IDisposable
     }
 
     // Signed with the password itself: it stays valid when Baton restarts and ends when the password changes.
-    private string Ticket(DateTimeOffset until)
+    private string Ticket(DateTimeOffset until, string account)
     {
-        var seconds = until.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture);
-        return $"{seconds}.{Convert.ToHexString(HMACSHA256.HashData(key!, Encoding.ASCII.GetBytes(seconds)))}";
+        var says = $"{until.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture)}.{account}";
+        return $"{says}.{Convert.ToHexString(HMACSHA256.HashData(Key!, Encoding.UTF8.GetBytes(says)))}";
     }
 
-    private bool IsValid(string? ticket) =>
-        ticket?.Split('.') is [var seconds, _]
-        && long.TryParse(seconds, NumberStyles.None, CultureInfo.InvariantCulture, out var until)
+    // An account is looked up every time: removing somebody closes the door at once.
+    private StudyVisitor Holder(string? ticket) =>
+        Key is null || ticket?.Split('.') is not [var seconds, var account, _] || !IsValid(ticket, seconds, account) ? StudyVisitor.Nobody
+        : account.Length == 0 ? StudyVisitor.Admin
+        : accounts.RoleOf(account) switch
+        {
+            MemberRole.Researcher => StudyVisitor.Researcher,
+            MemberRole.Viewer => StudyVisitor.Viewer,
+            _ => StudyVisitor.Nobody,
+        };
+
+    private bool IsValid(string ticket, string seconds, string account) =>
+        long.TryParse(seconds, NumberStyles.None, CultureInfo.InvariantCulture, out var until)
         && until > time.GetUtcNow().ToUnixTimeSeconds()
         && until <= time.GetUtcNow().Add(Stay).ToUnixTimeSeconds()
-        && CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(ticket), Encoding.ASCII.GetBytes(Ticket(DateTimeOffset.FromUnixTimeSeconds(until))));
+        && CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(ticket), Encoding.UTF8.GetBytes(Ticket(DateTimeOffset.FromUnixTimeSeconds(until), account)));
 
-    private static CookieOptions Options(DateTimeOffset? until) => new()
+    private static CookieOptions Options(DateTimeOffset? until, bool secure) => new()
     {
         HttpOnly = true,
-        Secure = true,
+        Secure = secure, // a desk has no https, and its cookie never leaves the computer
         SameSite = SameSiteMode.Strict,
         Path = "/",
         Expires = until,

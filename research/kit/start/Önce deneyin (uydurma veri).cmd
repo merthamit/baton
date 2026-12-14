@@ -10,5 +10,6 @@ set "R_PROFILE_USER="
 set "R_ENVIRON_USER="
 set "ASPNETCORE_ENVIRONMENT=Production"
 .\Baton.Api.exe --urls http://localhost:5189 --Baton:StudyMadeUp=true --Baton:StudyFile=../deneme/vakalar.json --Baton:StudyDataPath=../deneme/veri --Baton:StudyBackupPath=../deneme/yedek
+if not errorlevel 1 exit
 echo.
 pause

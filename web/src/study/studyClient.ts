@@ -32,6 +32,9 @@ export interface StudySessionSummary {
   begun: boolean;
   /** Started with this version of the cases; only these are in the report and the CSV. */
   current: boolean;
+  /** The answers to the first questions, and what the researcher wrote down. */
+  profile: StudyProfile | null;
+  note: string | null;
 }
 
 export interface StudyOverview {
@@ -55,8 +58,22 @@ export interface StudyOverview {
   lost: { sessions: number; experts: number; file: string } | null;
   /** Where tablets on the same network find the study; empty when only this computer can. */
   joinAddresses: string[];
-  /** Baton is on the web: the researcher has signed in with the password. */
+  /** Baton is on the web, not on somebody's desk. */
   online: boolean;
+  /** Somebody had to sign in to see this. */
+  closed: boolean;
+  role: 'Viewer' | 'Researcher' | 'Admin';
+  /** Registered people who wait for the admin; only the admin is told. */
+  waiting: number;
+}
+
+export type MemberRole = 'Waiting' | 'Viewer' | 'Researcher';
+
+export interface Member {
+  id: string;
+  name: string;
+  askedAt: string;
+  role: MemberRole;
 }
 
 export type ExpertStatus = 'Waiting' | 'Agreed' | 'Split';
@@ -186,7 +203,18 @@ export const startManySessions = (count: number, conditions: StudyCondition[]) =
 
 export const joinSession = (code: string) => send<{ sessionId: string }>(`/api/study/join/${encodeURIComponent(code)}`);
 
-export const signIn = (password: string) => send<void>('/api/study/sign-in', { method: 'POST', body: JSON.stringify({ password }) });
+export const signIn = (password: string, name?: string) => send<void>('/api/study/sign-in', { method: 'POST', body: JSON.stringify({ name, password }) });
+
+export const register = (name: string, password: string) => send<void>('/api/study/register', { method: 'POST', body: JSON.stringify({ name, password }) });
+
+export const choosePassword = (password: string) => send<void>('/api/study/password', { method: 'POST', body: JSON.stringify({ password }) });
+
+export const fetchMembers = () => send<Member[]>('/api/study/members');
+
+export const giveRole = (id: string, role: MemberRole) =>
+  send<void>(`/api/study/members/${encodeURIComponent(id)}`, { method: 'POST', body: JSON.stringify({ role }) });
+
+export const removeMember = (id: string) => send<void>(`/api/study/members/${encodeURIComponent(id)}`, { method: 'DELETE' });
 
 export const signOut = () => send<void>('/api/study/sign-out', { method: 'POST' });
 
@@ -363,3 +391,9 @@ export const fetchReport = (signal?: AbortSignal) => send<StudyReport>('/api/stu
 export const screenOf = (condition: StudyCondition): StudyScreen => (condition === 'A' ? 'News2' : condition === 'B' ? 'Concern' : 'Ai');
 
 export const exportUrl = '/api/study/export.csv';
+
+/** One person's rows of the same file. */
+export const sessionExportUrl = (id: string) => `/api/study/sessions/${encodeURIComponent(id)}/export.csv`;
+
+export const editSession = (id: string, edit: { code: string; note: string; profile: StudyProfile | null }) =>
+  send<void>(`/api/study/sessions/${encodeURIComponent(id)}/edit`, { method: 'POST', body: JSON.stringify(edit) });

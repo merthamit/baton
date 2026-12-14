@@ -74,6 +74,10 @@ public sealed record StudyReport(
 {
     private const int StretchCount = 6;
 
+    /// <summary>For somebody who only looks: the order of the people stays, their codes and times do not.</summary>
+    public StudyReport WithoutCodes() =>
+        this with { People = People.Select((p, i) => p with { Participant = (i + 1).ToString(System.Globalization.CultureInfo.InvariantCulture), FinishedAt = default }).ToList() };
+
     public static StudyReport Of(StudyDefinition study, IReadOnlyList<StudySession> sessions, bool canAnalyse = false, bool madeUp = false)
     {
         ArgumentNullException.ThrowIfNull(study);

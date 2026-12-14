@@ -51,7 +51,7 @@ const overview: StudyOverview = {
   casesEach: 3,
   offersAi: true,
   sessions: [
-    { id: 'old', participant: 'H01', joinCode: 'ABC234', conditionSet: 'AB', booklet: 1, startedAt: '2027-03-01T09:00:00Z', answered: 3, total: 3, status: 'Completed', begun: true, current: true },
+    { id: 'old', participant: 'H01', joinCode: 'ABC234', conditionSet: 'AB', booklet: 1, startedAt: '2027-03-01T09:00:00Z', answered: 3, total: 3, status: 'Completed', begun: true, current: true, profile: null, note: null },
   ],
   conditions: null,
   target: 12,
@@ -62,7 +62,7 @@ const overview: StudyOverview = {
   backedUpAt: null,
   lost: null,
   joinAddresses: [],
-  online: false,
+  online: false, closed: false, role: 'Admin', waiting: 0,
 };
 
 const session = (overrides: Partial<StudySessionView> = {}): StudySessionView => ({
@@ -485,7 +485,7 @@ describe('participant flow', () => {
       await userEvent.click(within(group).getByRole('button', { name: /colleague’s concern/ }));
     }
     fireEvent.change(screen.getByRole('slider'), { target: { value: '60' } });
-    await userEvent.type(screen.getByLabelText('How did you use this information when you decided?'), 'Read it last');
+    await userEvent.type(screen.getByLabelText(/How did you use this information when you decided/), 'Read it last');
     await userEvent.click(screen.getByRole('button', { name: 'Finish' }));
 
     expect(await screen.findByText('Thank you. You have finished.')).toBeInTheDocument();
@@ -533,7 +533,7 @@ describe('profile form', () => {
     expect(screen.getAllByRole('radiogroup')).toHaveLength(5);
     await userEvent.click(screen.getByRole('radio', { name: 'Nursing student' }));
     await userEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
-    expect(screen.getByRole('alert')).toHaveTextContent('Please answer every item.');
+    expect(screen.getByRole('alert')).toHaveTextContent('Some questions are still empty.');
     expect(onSubmit).not.toHaveBeenCalled();
   });
 });
@@ -559,7 +559,7 @@ describe('closing page', () => {
     expect(screen.getAllByRole('slider')).toHaveLength(2); // both cues were seen
 
     await userEvent.click(screen.getByRole('button', { name: 'Finish' }));
-    expect(screen.getByRole('alert')).toHaveTextContent('Please answer every item.');
+    expect(screen.getByRole('alert')).toHaveTextContent('Some questions are still empty.');
     expect(onSubmit).not.toHaveBeenCalled();
   });
 });
@@ -570,7 +570,7 @@ describe('questionnaires', () => {
     renderIn(<Questionnaires sus={session().sus} tlx={session().tlx} onSubmit={onSubmit} />);
 
     await userEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
-    expect(screen.getByRole('alert')).toHaveTextContent('Please answer every item.');
+    expect(screen.getByRole('alert')).toHaveTextContent('Some questions are still empty.');
     expect(onSubmit).not.toHaveBeenCalled();
 
     for (let i = 1; i <= 10; i++) {

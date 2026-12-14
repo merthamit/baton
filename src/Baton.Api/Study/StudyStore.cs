@@ -20,6 +20,9 @@ public sealed record StudyAnswer(
     StudyDecision Decision, int Confidence, int RtMs, DateTimeOffset AnsweredAt, int Worry, StudyDecision FirstDecision, int FirstRtMs,
     int? InfoOpens = null, int? InfoMs = null);
 
+/// <summary>Corrections to a session: its code, the answers to the first questions, a note of the researcher.</summary>
+public sealed record StudyEditRequest(string? Code, string? Note, StudyProfile? Profile);
+
 /// <summary>Why the store refused something; <see cref="Code"/> is stable for the UI.</summary>
 public sealed record StudyRefusal(string Code, string Message);
 
@@ -30,7 +33,13 @@ public sealed class StudySession(string id, string code, IReadOnlyList<StudyCond
 {
     public string Id { get; } = id;
 
-    public string Code { get; } = code;
+    public string Code { get; set; } = code;
+
+    /// <summary>The code the booklet was drawn from; correcting <see cref="Code"/> later does not change the booklet.</summary>
+    public string FirstCode { get; } = code;
+
+    /// <summary>What the researcher wrote down about this session; not part of the data that is analysed.</summary>
+    public string? Note { get; set; }
 
     public IReadOnlyList<StudyCondition> Conditions { get; } = conditions;
 
@@ -183,9 +192,9 @@ public sealed partial class StudyStore
     public StudyStartResult Start(string code, IReadOnlyList<StudyCondition> conditions)
     {
         code = (code ?? string.Empty).Trim();
-        if (code.Length is 0 or > 20 || code.Any(c => !char.IsAsciiLetterOrDigit(c) && c != '-'))
+        if (BadCode(code) is { } bad)
         {
-            return new(null, new("bad-code", "A participant code is 1–20 letters, digits or dashes (H01)."));
+            return new(null, bad);
         }
 
         if (!Allowed(conditions))
@@ -215,6 +224,11 @@ public sealed partial class StudyStore
         }
     }
 
+    private static StudyRefusal? BadCode(string code) =>
+        code.Length is 0 or > 20 || code.Any(c => !char.IsAsciiLetterOrDigit(c) && c != '-')
+            ? new("bad-code", "A participant code is 1–20 letters, digits or dashes (H01).")
+            : null;
+
     private bool Allowed(IReadOnlyList<StudyCondition>? conditions) =>
         conditions is { Count: >= 2 }
         && conditions.Distinct().Count() == conditions.Count
@@ -239,7 +253,7 @@ public sealed partial class StudyStore
                 continue;
             }
 
-            var trials = StudyAssignment.Assign(study, [.. session.Conditions], session.Code, StudyAssignment.ParticipantNumber(session.Code, number));
+            var trials = StudyAssignment.Assign(study, [.. session.Conditions], session.FirstCode, StudyAssignment.ParticipantNumber(session.FirstCode, number));
             session.MoveTo(study.Version, trials);
             moved.Add(session.Id);
         }
@@ -490,6 +504,50 @@ public sealed partial class StudyStore
         }
     }
 
+    /// <summary>
+    /// Corrects what was typed wrong about a person: the code, the first questions, a note. The answers to the cases cannot be
+    /// changed. The correction is one more line in the session's file, so what was there before stays readable.
+    /// </summary>
+    public StudyRefusal? Edit(string id, StudyEditRequest edit)
+    {
+        ArgumentNullException.ThrowIfNull(edit);
+        var code = (edit.Code ?? string.Empty).Trim();
+        var note = string.IsNullOrWhiteSpace(edit.Note) ? null : edit.Note.Trim();
+        lock (gate)
+        {
+            if (!sessions.TryGetValue(id, out var session))
+            {
+                return Unknown;
+            }
+
+            if (BadCode(code) is { } bad)
+            {
+                return bad;
+            }
+
+            if (sessions.Values.Any(s => s != session && string.Equals(s.Code, code, StringComparison.OrdinalIgnoreCase)))
+            {
+                return new("code-taken", $"Code {code} is already used.");
+            }
+
+            if (note?.Length > 300)
+            {
+                return new("bad-note", "A note has at most 300 characters.");
+            }
+
+            // Questions the person has not answered are theirs to answer.
+            var profile = session.Profile is null ? null : edit.Profile;
+            if (profile is not null && StudyForms.Check(profile) is { } badProfile)
+            {
+                return badProfile;
+            }
+
+            Append(id, new Event("edit", time.GetUtcNow()) { Code = code, Note = note, Profile = profile });
+            (session.Code, session.Note, session.Profile) = (code, note, profile ?? session.Profile);
+            return null;
+        }
+    }
+
     /// <summary>Deletes a session and its file (a participant withdrawing their data).</summary>
     public bool Delete(string id)
     {
@@ -596,6 +654,9 @@ public sealed partial class StudyStore
                     }
 
                     break;
+                case { Type: "edit", Code: { } corrected } when session is not null:
+                    (session.Code, session.Note, session.Profile) = (corrected, e.Note, e.Profile ?? session.Profile);
+                    break;
                 case { Type: "profile", Profile: { } profile } when session is not null:
                     session.Profile = profile;
                     break;
@@ -622,6 +683,8 @@ public sealed partial class StudyStore
     private sealed record Event(string Type, DateTimeOffset At)
     {
         public string? Code { get; init; }
+
+        public string? Note { get; init; }
 
         public string? Version { get; init; }
 

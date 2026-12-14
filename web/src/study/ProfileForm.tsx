@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useT } from '../i18n/LanguageProvider';
 import { Tablets } from './Blister';
 import { useDraft } from './draft';
-import { Choices, StepActions } from './fields';
+import { Choices, StepActions, useMissing } from './fields';
 import { Split } from './Split';
 import { experiences, roles, type StudyExperience, type StudyProfile, type StudyRole } from './studyClient';
 
@@ -19,11 +19,13 @@ export function ProfileForm({ draft, onSubmit }: { draft?: string; onSubmit: (pr
   const { t } = useT();
   const [{ role, experience, news2Used, aiAtWork, aiTrust }, change] = useDraft(draft, empty);
   const [error, setError] = useState<string | null>(null);
+  const { form, mark, show } = useMissing();
   const [saving, setSaving] = useState(false);
 
   const save = async () => {
     if (role === null || experience === null || news2Used === null || aiAtWork === null || aiTrust === null) {
       setError(t.studyFillAll);
+      show();
       return;
     }
     setSaving(true);
@@ -38,22 +40,24 @@ export function ProfileForm({ draft, onSubmit }: { draft?: string; onSubmit: (pr
     { value: false, label: t.studyNo },
   ];
   return (
-    <article className="study-case">
+    <article className="study-case" ref={form}>
       <Split title={t.studyProfileTitle} note={t.studyProfileIntro} art={<Tablets name="about" />}>
-        <Choices question={t.studyRoleQ} columns={2} value={role} onChange={(value) => change({ role: value })} options={roles.map((value) => ({ value, label: t.studyRoleName(value) }))} />
+        <Choices question={t.studyRoleQ} columns={2} value={role} missing={mark(role !== null)} onChange={(value) => change({ role: value })} options={roles.map((value) => ({ value, label: t.studyRoleName(value) }))} />
         <Choices
           question={t.studyExperienceQ}
           columns={5}
           value={experience}
+          missing={mark(experience !== null)}
           onChange={(value) => change({ experience: value })}
           options={experiences.map((value) => ({ value, label: t.studyExperienceName(value) }))}
         />
-        <Choices question={t.studyNews2UsedQ} columns={2} value={news2Used} onChange={(value) => change({ news2Used: value })} options={yesNo} />
-        <Choices question={t.studyAiAtWorkQ} columns={2} value={aiAtWork} onChange={(value) => change({ aiAtWork: value })} options={yesNo} />
+        <Choices question={t.studyNews2UsedQ} columns={2} value={news2Used} missing={mark(news2Used !== null)} onChange={(value) => change({ news2Used: value })} options={yesNo} />
+        <Choices question={t.studyAiAtWorkQ} columns={2} value={aiAtWork} missing={mark(aiAtWork !== null)} onChange={(value) => change({ aiAtWork: value })} options={yesNo} />
         <Choices
           question={t.studyAiTrustQ}
           columns={7}
           value={aiTrust}
+          missing={mark(aiTrust !== null)}
           onChange={(value) => change({ aiTrust: value })}
           options={[1, 2, 3, 4, 5, 6, 7].map((value) => ({ value, label: value }))}
           ends={t.studyAiTrustEnds}

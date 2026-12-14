@@ -13,7 +13,8 @@ COPY global.json Directory.Build.props ./
 COPY src/ src/
 RUN dotnet publish src/Baton.Api -c Release -o /app -p:UseAppHost=false
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0
+# Ubuntu 26.04: the first one with every R package of the analysis (DHARMa is not in 24.04).
+FROM mcr.microsoft.com/dotnet/aspnet:10.0-resolute
 RUN apt-get update \
  && apt-get install -y --no-install-recommends r-base-core r-cran-lme4 r-cran-lmertest r-cran-emmeans r-cran-glmmtmb r-cran-ordinal r-cran-dharma \
  && rm -rf /var/lib/apt/lists/* \

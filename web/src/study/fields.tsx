@@ -1,7 +1,24 @@
-import { useId, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useT } from '../i18n/LanguageProvider';
 
+/** Marks the questions still empty after a refused step, and takes the person to the first one. */
+export function useMissing() {
+  const { t } = useT();
+  const form = useRef<HTMLElement>(null);
+  const [asked, setAsked] = useState(0);
+  useEffect(() => {
+    if (asked > 0) {
+      const first = form.current?.querySelector<HTMLElement>('[data-missing]');
+      first?.scrollIntoView?.({ block: 'center' });
+      first?.querySelector<HTMLElement>('input, button, textarea')?.focus({ preventScroll: true });
+    }
+  }, [asked]);
+  return { form, mark: (answered: boolean) => (asked > 0 && !answered ? t.studyMissing : undefined), show: () => setAsked((n) => n + 1) };
+}
+
 interface ChoicesProps<T> {
+  /** Set while the question is empty after a refused step (useMissing). */
+  missing?: string;
   question: string;
   options: { value: T; label: ReactNode }[];
   value: T | null;
@@ -15,11 +32,11 @@ interface ChoicesProps<T> {
 }
 
 /** One question answered with large press targets; nothing is chosen beforehand. */
-export function Choices<T extends string | number | boolean>({ question, options, value, onChange, columns, ends, fills }: ChoicesProps<T>) {
+export function Choices<T extends string | number | boolean>({ question, options, value, onChange, columns, ends, fills, missing }: ChoicesProps<T>) {
   const id = useId();
   const chosen = options.findIndex((o) => o.value === value);
   return (
-    <fieldset className="choice-group" role="radiogroup" aria-labelledby={id}>
+    <fieldset className="choice-group" role="radiogroup" aria-labelledby={id} data-missing={missing}>
       <legend id={id}>{question}</legend>
       <div className={`choices choices-${columns}`}>
         {options.map((o, i) => (
@@ -40,6 +57,7 @@ export function Choices<T extends string | number | boolean>({ question, options
 }
 
 interface SliderProps {
+  missing?: string;
   label: string;
   low: string;
   high: string;
@@ -50,14 +68,14 @@ interface SliderProps {
 }
 
 /** A 0–100 slider that counts as answered only once it is touched. */
-export function Slider({ label, low, high, value, format = String, onChange }: SliderProps) {
+export function Slider({ label, low, high, value, format = String, missing, onChange }: SliderProps) {
   const { t } = useT();
   const id = useId();
   // A press or key on the slider answers it even where it already stands (no change event fires at 50).
   const settle = (e: { currentTarget: HTMLInputElement }) => onChange(Number(e.currentTarget.value));
   const shown = value === undefined ? t.studyTlxUnset : format(value);
   return (
-    <div className="tlx-item">
+    <div className="tlx-item" data-missing={missing}>
       <p id={id}>{label}</p>
       <div className="tlx-row">
         <span className="muted">{low}</span>

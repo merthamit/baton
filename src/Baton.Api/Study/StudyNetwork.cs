@@ -7,6 +7,14 @@ using Microsoft.AspNetCore.Hosting.Server.Features;
 
 namespace Baton.Api.Study;
 
+/// <summary>Who already uses the port Baton wants.</summary>
+public enum PortHolder
+{
+    Nobody,
+    Baton,
+    Other,
+}
+
 /// <summary>Where the study's page is, for this computer's browser and for tablets on the same network.</summary>
 public static class StudyNetwork
 {
@@ -39,14 +47,10 @@ public static class StudyNetwork
         var binding = BindingAddress.Parse((app.Configuration["urls"] ?? "http://localhost:5188").Split(';')[0]);
         var page = $"http://localhost:{binding.Port}/study";
         var shared = !IsLocal(binding.Host);
-        if (await AnswersAsync(binding.Port))
+        var holder = await HolderAsync(binding.Port);
+        if (holder != PortHolder.Nobody)
         {
-            Say(shared ? "Baton zaten açık. Önce öteki siyah pencereyi kapatın, sonra bunu yeniden açın." : "Baton zaten açık; sayfası tarayıcıda açılıyor. Bu pencereyi kapatabilirsiniz.");
-            if (!shared)
-            {
-                Open(page);
-            }
-
+            await SayBusyAsync(holder, binding.Port, page, shared);
             return;
         }
 
@@ -69,25 +73,66 @@ public static class StudyNetwork
         {
             await app.RunAsync();
         }
+        catch (IOException) when (HolderAsync(binding.Port).GetAwaiter().GetResult() is var late && late != PortHolder.Nobody)
+        {
+            await SayBusyAsync(late, binding.Port, page, shared); // two starts in the same second
+        }
         catch (IOException e)
         {
+            Environment.ExitCode = 1;
             Say("Baton açılamadı.", e.Message, "Bilgisayarı yeniden başlatıp bir daha deneyin. Kaydedilen cevaplar duruyor.");
         }
     }
 
     private static bool IsLocal(string host) => host is "localhost" or "127.0.0.1" or "[::1]";
 
-    private static async Task<bool> AnswersAsync(int port)
+    /// <summary>Who listens on this port of the computer. A Baton that is still starting gets a few seconds to answer.</summary>
+    public static async Task<PortHolder> HolderAsync(int port, int tries = 8)
     {
-        using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(3) };
-        try
+        using var client = new HttpClient(new HttpClientHandler { UseProxy = false }) { Timeout = TimeSpan.FromSeconds(3) };
+        for (var i = 0; i < tries; i++)
         {
-            using var response = await client.GetAsync(new Uri($"http://localhost:{port}/api/study"));
-            return response.IsSuccessStatusCode;
+            if (!IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Any(l => l.Port == port))
+            {
+                return PortHolder.Nobody;
+            }
+
+            try
+            {
+                using var response = await client.GetAsync(new Uri($"http://localhost:{port}/api/study"));
+                var text = await response.Content.ReadAsStringAsync();
+
+                // Open, or behind the password: either way the answer is in Baton's own words.
+                return text.Contains("\"studyId\"", StringComparison.Ordinal) || text.Contains("urn:baton:", StringComparison.Ordinal) ? PortHolder.Baton : PortHolder.Other;
+            }
+            catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
+            {
+                await Task.Delay(500);
+            }
         }
-        catch (Exception e) when (e is HttpRequestException or TaskCanceledException)
+
+        return PortHolder.Other;
+    }
+
+    private static async Task SayBusyAsync(PortHolder holder, int port, string page, bool shared)
+    {
+        if (holder == PortHolder.Baton && !shared)
         {
-            return false;
+            Say("Baton zaten açık; sayfası tarayıcıda açılıyor. Bu pencere kendiliğinden kapanır.");
+            Open(page);
+            await Task.Delay(TimeSpan.FromSeconds(4)); // long enough to read
+            return;
+        }
+
+        Environment.ExitCode = 1; // the start file keeps the window open
+        if (holder == PortHolder.Baton)
+        {
+            Say("Baton zaten açık. Tabletlere açmak için önce öteki siyah pencereyi kapatın, sonra bu dosyayı yeniden açın.");
+        }
+        else
+        {
+            Say($"Baton açılamadı: bu bilgisayarda başka bir program {port} numaralı kapıyı kullanıyor.",
+                "Öteki programları kapatıp yeniden deneyin. Olmazsa bilgisayarı yeniden başlatın. Kaydedilen cevaplar duruyor.");
         }
     }
 

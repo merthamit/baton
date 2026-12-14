@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { EscalationTier } from '../api/types';
 import { useT } from '../i18n/LanguageProvider';
 
@@ -22,6 +22,12 @@ interface ConfirmDialogProps {
   /** What confirming means, shown by the button's colour: confirm (green), escalate (orange, a call), danger (red,
    *  ends something). A dialog with a tier is a call, so it escalates unless told otherwise. */
   tone?: 'confirm' | 'escalate' | 'danger';
+  /** The careful answer is the main button: cancelling is coloured and has the focus. */
+  cancelFirst?: boolean;
+  confirmLabel?: string;
+  cancelLabel?: string;
+  /** Fields or words of the caller's own, under the title. */
+  children?: ReactNode;
   onConfirm: (result: DialogResult) => void;
   onCancel: () => void;
 }
@@ -29,7 +35,7 @@ interface ConfirmDialogProps {
 const tiers: EscalationTier[] = ['OnCallDoctor', 'SeniorDoctor', 'CriticalCare'];
 
 /** A small confirmation dialog: the patient's name in the title, an optional note and tier, Confirm or Cancel (Esc). */
-export function ConfirmDialog({ title, withNote, withTier, defaultTier = 'OnCallDoctor', withLevel, canClear, tone, onConfirm, onCancel }: ConfirmDialogProps) {
+export function ConfirmDialog({ title, withNote, withTier, defaultTier = 'OnCallDoctor', withLevel, canClear, tone, cancelFirst, confirmLabel, cancelLabel, children, onConfirm, onCancel }: ConfirmDialogProps) {
   const { t } = useT();
   const titleId = useId();
   const noteId = useId();
@@ -92,6 +98,7 @@ export function ConfirmDialog({ title, withNote, withTier, defaultTier = 'OnCall
           }}
         >
           <h2 id={titleId}>{title}</h2>
+          {children}
           {withTier && (
             <fieldset>
               <legend>{t.tierLabel}</legend>
@@ -128,11 +135,11 @@ export function ConfirmDialog({ title, withNote, withTier, defaultTier = 'OnCall
             </label>
           )}
           <div className="dialog-actions">
-            <button type="button" className="btn" onClick={onCancel}>
-              {t.cancel}
+            <button type="button" className={cancelFirst ? 'btn primary' : 'btn'} ref={cancelFirst ? first : undefined} onClick={onCancel}>
+              {cancelLabel ?? t.cancel}
             </button>
-            <button type="submit" className={`btn ${tone ?? (withTier ? 'escalate' : 'confirm')}`} ref={withNote ? undefined : first} disabled={withLevel && level === null}>
-              {t.confirm}
+            <button type="submit" className={cancelFirst ? 'btn' : `btn ${tone ?? (withTier ? 'escalate' : 'confirm')}`} ref={withNote || cancelFirst ? undefined : first} disabled={withLevel && level === null}>
+              {confirmLabel ?? t.confirm}
             </button>
           </div>
         </form>

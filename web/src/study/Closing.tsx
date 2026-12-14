@@ -1,7 +1,7 @@
 import { useId, useState } from 'react';
 import { useT } from '../i18n/LanguageProvider';
 import { useDraft } from './draft';
-import { Slider, StepActions } from './fields';
+import { Slider, StepActions, useMissing } from './fields';
 import { Split } from './Split';
 import type { StudyClosing, StudyScreen } from './studyClient';
 
@@ -11,11 +11,12 @@ interface RankingProps {
   question: string;
   screens: StudyScreen[];
   value: StudyScreen[];
+  missing?: string;
   onChange: (value: StudyScreen[]) => void;
 }
 
 /** Ranks the screens best first by pressing them in order. With two screens the other one fills itself; a press on a full ranking starts over. */
-function Ranking({ question, screens, value, onChange }: RankingProps) {
+function Ranking({ question, screens, value, missing, onChange }: RankingProps) {
   const { t } = useT();
   const id = useId();
   const press = (screen: StudyScreen) => {
@@ -29,7 +30,7 @@ function Ranking({ question, screens, value, onChange }: RankingProps) {
     onChange(screens.length === 2 ? [...ranked, ...left] : ranked);
   };
   return (
-    <div className="choice-group" role="group" aria-labelledby={id}>
+    <div className="choice-group" role="group" aria-labelledby={id} data-missing={missing}>
       <p id={id} className="rank-question">
         {question}
       </p>
@@ -71,6 +72,7 @@ export function Closing({ screens, draft, onSubmit }: ClosingProps) {
   const ids = { how: useId(), comments: useId() };
   const [{ useful, fastest, preferred, concernRight, aiRight, howUsed, comments }, change] = useDraft(draft, empty);
   const [error, setError] = useState<string | null>(null);
+  const { form, mark, show } = useMissing();
   const [saving, setSaving] = useState(false);
   const sawConcern = screens.includes('Concern');
   const sawAi = screens.includes('Ai');
@@ -79,6 +81,7 @@ export function Closing({ screens, draft, onSubmit }: ClosingProps) {
     const ranked = [useful, fastest, preferred].every((r) => r.length === screens.length);
     if (!ranked || (sawConcern && concernRight === undefined) || (sawAi && aiRight === undefined) || !howUsed.trim()) {
       setError(t.studyFillAll);
+      show();
       return;
     }
     setSaving(true);
@@ -98,18 +101,28 @@ export function Closing({ screens, draft, onSubmit }: ClosingProps) {
 
   const percent = { low: t.studyPercent(0), high: t.studyPercent(100), format: t.studyPercent };
   return (
-    <article className="study-case">
+    <article className="study-case" ref={form}>
       <Split title={t.studyClosingTitle} note={t.studyClosingIntro(screens.length)}>
-        <Ranking question={t.studyRankUseful} screens={screens} value={useful} onChange={(value) => change({ useful: value })} />
-        <Ranking question={t.studyRankFastest} screens={screens} value={fastest} onChange={(value) => change({ fastest: value })} />
-        <Ranking question={t.studyRankPreferred} screens={screens} value={preferred} onChange={(value) => change({ preferred: value })} />
-        {sawConcern && <Slider label={t.studyConcernRightQ} {...percent} value={concernRight} onChange={(value) => change({ concernRight: value })} />}
-        {sawAi && <Slider label={t.studyAiRightQ} {...percent} value={aiRight} onChange={(value) => change({ aiRight: value })} />}
+        <Ranking question={t.studyRankUseful} screens={screens} value={useful} missing={mark(useful.length === screens.length)} onChange={(value) => change({ useful: value })} />
+        <Ranking question={t.studyRankFastest} screens={screens} value={fastest} missing={mark(fastest.length === screens.length)} onChange={(value) => change({ fastest: value })} />
+        <Ranking question={t.studyRankPreferred} screens={screens} value={preferred} missing={mark(preferred.length === screens.length)} onChange={(value) => change({ preferred: value })} />
+        {sawConcern && <Slider label={t.studyConcernRightQ} {...percent} value={concernRight} missing={mark(concernRight !== undefined)} onChange={(value) => change({ concernRight: value })} />}
+        {sawAi && <Slider label={t.studyAiRightQ} {...percent} value={aiRight} missing={mark(aiRight !== undefined)} onChange={(value) => change({ aiRight: value })} />}
         <p className="study-note">{t.studyTextNote}</p>
-        <label htmlFor={ids.how} className="study-label">
-          {t.studyHowUsedQ}
-        </label>
-        <textarea id={ids.how} className="study-input study-text" rows={3} maxLength={maxText} value={howUsed} onChange={(e) => change({ howUsed: e.target.value })} />
+        <div className="text-question" data-missing={mark(howUsed.trim() !== '')}>
+          <label htmlFor={ids.how} className="study-label">
+            {t.studyHowUsedQ}
+          </label>
+          <textarea
+            id={ids.how}
+            className="study-input study-text"
+            required
+            rows={3}
+            maxLength={maxText}
+            value={howUsed}
+            onChange={(e) => change({ howUsed: e.target.value })}
+          />
+        </div>
         <label htmlFor={ids.comments} className="study-label">
           {t.studyCommentsQ}
         </label>

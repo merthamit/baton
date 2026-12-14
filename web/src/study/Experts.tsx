@@ -282,7 +282,7 @@ export function Experts({ online = false }: { online?: boolean }) {
         <summary>{text.allCases}</summary>
         <p className="study-note">{text.allCasesNote}</p>
         <ul className="expert-cases">
-          {summary.cases.map((c) => (
+          {[...summary.cases].sort((a, b) => a.id.localeCompare(b.id, 'en', { numeric: true })).map((c) => (
             <li key={c.id} className="expert-case">
               <div>
                 <strong className="mono">{c.id}</strong>

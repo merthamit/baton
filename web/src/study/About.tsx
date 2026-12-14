@@ -116,7 +116,7 @@ export function About({ overview, onGo }: { overview: StudyOverview; onGo: (tab:
       <section>
         <h2>{text.nextTitle}</h2>
         <ol className="about-next">
-          {text.next(overview.target).map((n) => (
+          {text.next(overview.target).filter((n) => overview.role !== 'Viewer' || n.tab === 'report').map((n) => (
             <li key={n.tab}>
               <button type="button" className="btn no-print" onClick={() => onGo(n.tab)}>
                 {n.go}
@@ -125,7 +125,7 @@ export function About({ overview, onGo }: { overview: StudyOverview; onGo: (tab:
             </li>
           ))}
         </ol>
-        {lang === 'tr' && (
+        {lang === 'tr' && overview.role !== 'Viewer' && (
           <p className="guide-links no-print">
             <a href="/arastirmaci-kilavuzu.html" target="_blank" rel="noreferrer">
               {text.guide}

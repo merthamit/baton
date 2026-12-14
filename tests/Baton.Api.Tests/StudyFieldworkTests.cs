@@ -51,6 +51,89 @@ public class StudyFieldworkTests(WebApplicationFactory<Program> factory) : IClas
         Assert.Equal("H01", Assert.Single(Store(folder, changed).Current).Code); // read back from disk too
     }
 
+    [Fact]
+    public void A_wrong_code_or_first_answer_is_corrected_without_touching_the_decisions()
+    {
+        var folder = StudySamples.TempFolder();
+        var store = Store(folder);
+        var session = store.Start("H01", Abc).Session!;
+        var waiting = store.Start("H02", Abc).Session!;
+        Begin(store, session, answers: 1);
+        var trials = session.Trials.ToList();
+        var right = StudySamples.Profile with { AiTrust = 7 };
+
+        Assert.Equal("code-taken", store.Edit(session.Id, new("h02", null, right))?.Code);
+        Assert.Equal("bad-code", store.Edit(session.Id, new("H 1", null, right))?.Code);
+        Assert.NotNull(store.Edit(session.Id, new("H09", null, right with { AiTrust = 8 })));
+        Assert.Null(store.Edit(session.Id, new("H09", " tablet ran out ", right)));
+        Assert.Null(store.Edit(waiting.Id, new("H02", null, right))); // the person has not answered these yet
+
+        foreach (var read in new[] { store, Store(folder) })
+        {
+            var edited = read.Get(session.Id)!;
+            Assert.Equal(("H09", "tablet ran out", 7), (edited.Code, edited.Note, edited.Profile!.AiTrust));
+            Assert.Equal(trials, edited.Trials);
+            Assert.Single(edited.Answers);
+            Assert.Null(read.Get(waiting.Id)!.Profile);
+        }
+
+        Assert.Contains("H01", File.ReadAllText(Path.Combine(folder, $"{session.Id}.jsonl")), StringComparison.Ordinal); // what was there before
+    }
+
+    [Theory]
+    [InlineData("401 Unauthorized", "{\"type\":\"urn:baton:study:desk-sign-in\"}", PortHolder.Baton)]
+    [InlineData("200 OK", "{\"studyId\":\"x\"}", PortHolder.Baton)]
+    [InlineData("200 OK", "<html>another program</html>", PortHolder.Other)]
+    [InlineData(null, null, PortHolder.Other)]
+    public async Task A_second_start_knows_who_is_already_there(string? status, string? body, PortHolder expected)
+    {
+        using var other = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
+        other.Start();
+        var port = ((IPEndPoint)other.LocalEndpoint).Port;
+        using var stop = new CancellationTokenSource();
+        var serving = Task.Run(async () =>
+        {
+            while (!stop.IsCancellationRequested)
+            {
+                using var client = await other.AcceptTcpClientAsync(stop.Token);
+                if (status is not null)
+                {
+                    _ = await client.GetStream().ReadAtLeastAsync(new byte[4096], 1, cancellationToken: stop.Token);
+                    await client.GetStream().WriteAsync(System.Text.Encoding.UTF8.GetBytes($"HTTP/1.1 {status}\r\nContent-Length: {body!.Length}\r\nConnection: close\r\n\r\n{body}"), stop.Token);
+                }
+            }
+        });
+
+        Assert.Equal(expected, await StudyNetwork.HolderAsync(port, tries: 2));
+
+        await stop.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => serving);
+        other.Stop();
+        Assert.Equal(PortHolder.Nobody, await StudyNetwork.HolderAsync(port));
+    }
+
+    [Fact]
+    public async Task One_persons_csv_has_only_that_person()
+    {
+        var client = Client();
+        async Task<string> Start(string code) => (await (await client.PostAsJsonAsync("/api/study/sessions", new { participant = code, conditions = new[] { "A", "B", "C" } }))
+            .Content.ReadFromJsonAsync<JsonElement>()).GetProperty("sessionId").GetString()!;
+        var id = await Start("H01");
+        var other = await Start("H02");
+        foreach (var person in new[] { id, other })
+        {
+            await client.PostAsJsonAsync($"/api/study/sessions/{person}/consent", new { agreed = true });
+            await client.PostAsJsonAsync($"/api/study/sessions/{person}/profile", StudySamples.Profile);
+        }
+
+        var answer = await client.GetAsync($"/api/study/sessions/{id}/export.csv");
+        Assert.Contains("H01", answer.Content.Headers.ContentDisposition!.ToString(), StringComparison.Ordinal);
+        var rows = (await answer.Content.ReadAsStringAsync()).Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        Assert.True(rows.Length > 5);
+        Assert.All(rows.Skip(1), row => Assert.Contains("H01", row, StringComparison.Ordinal));
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/api/study/sessions/nobody/export.csv")).StatusCode);
+    }
+
     private static void Begin(StudyStore store, StudySession session, int answers)
     {
         Assert.Null(store.Consent(session.Id, agreed: true));

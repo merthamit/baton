@@ -6,6 +6,7 @@ import { ThemeToggle } from '../ui/ThemeToggle';
 import { Join } from './Join';
 import { Participant } from './Participant';
 import { Researcher } from './Researcher';
+import type { Door } from './SignIn';
 import { deleteStudySession } from './studyClient';
 import '../board/board.css';
 import '../board/layout.css';
@@ -33,9 +34,8 @@ export function StudyApp() {
   const [leaving, setLeaving] = useState<'out' | 'asking' | 'deleted' | null>(null);
   const [over, setOver] = useState(false);
   // A tablet or phone: home is the code page, never the other participants.
-  const [remote, setRemote] = useState<'tablet' | 'web' | null>(null);
+  const [remote, setRemote] = useState<'tablet' | Door | null>(null);
   const goRemote = useCallback(() => setRemote('tablet'), []);
-  const goWeb = useCallback(() => setRemote('web'), []);
   const own = session !== undefined || remote !== null;
   const [deleteFailed, setDeleteFailed] = useState(false);
 
@@ -139,7 +139,7 @@ export function StudyApp() {
             <div className="study-actions">{home}</div>
           </div>
         )}
-        {!session && (remote ? <Join onOpen={go} onSignedIn={remote === 'web' ? () => setRemote(null) : undefined} /> : <Researcher onOpen={go} onRemote={goRemote} onSignIn={goWeb} />)}
+        {!session && (remote ? <Join key={remote} onOpen={go} door={remote === 'tablet' ? undefined : remote} onSignedIn={() => setRemote(null)} /> : <Researcher onOpen={go} onRemote={goRemote} onSignIn={setRemote} />)}
         {/* Kept while the leave page is open, so coming back finds the same case with its choices and its time. */}
         {session && leaving !== 'deleted' && (
           <div hidden={leaving === 'out'}>

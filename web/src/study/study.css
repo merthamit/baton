@@ -243,6 +243,68 @@
   cursor: pointer;
 }
 
+.members,
+.member-roles {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.member-roles div {
+  display: grid;
+  grid-template-columns: 130px minmax(0, 1fr);
+  gap: 2px 20px;
+  padding-block: 6px;
+}
+
+.member-roles dt {
+  font-weight: 700;
+}
+
+.member-roles dd {
+  margin: 0;
+}
+
+.members li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 10px 20px;
+  padding: 14px 12px;
+  border-top: 1px solid var(--line);
+}
+
+.members li[data-waiting] {
+  background: var(--foil);
+}
+
+.members li[data-waiting] .seg {
+  background: var(--panel);
+}
+
+.members strong,
+.members small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.members .seg button {
+  min-height: 44px;
+}
+
+@media (max-width: 900px) {
+  .members li {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+  }
+
+  .member-roles div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .guide-links .link-button {
   min-height: 0;
 }
@@ -1100,6 +1162,29 @@
   gap: 12px;
 }
 
+.session-note {
+  display: block;
+  max-width: 22ch;
+  font-family: var(--font-body, inherit);
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+
+.edit-field {
+  display: grid;
+  gap: 4px;
+}
+
+.edit-field label {
+  font-weight: 700;
+}
+
+.study dialog.confirm:has(.edit-field) {
+  width: min(620px, 100%);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+}
+
 .study-row-actions > div {
   display: flex;
   flex-wrap: wrap;
@@ -1135,6 +1220,13 @@
 .expert-case {
   display: grid;
   gap: 4px;
+}
+
+.expert-case > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
 }
 
 .expert-notes {

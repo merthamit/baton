@@ -10,5 +10,6 @@ set "R_PROFILE_USER="
 set "R_ENVIRON_USER="
 set "ASPNETCORE_ENVIRONMENT=Production"
 .\Baton.Api.exe --urls http://*:5188
+if not errorlevel 1 exit
 echo.
 pause
