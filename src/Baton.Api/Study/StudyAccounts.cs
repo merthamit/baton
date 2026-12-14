@@ -75,9 +75,9 @@ public sealed class StudyAccounts
     public StudyRefusal? Register(string? name, string? password)
     {
         var clean = Clean(name);
-        if (clean.Length is < 3 or > 60 || clean.Any(char.IsControl))
+        if (!IsName(clean))
         {
-            return new("bad-name", "A name has 3 to 60 characters.");
+            return BadName;
         }
 
         if (password is not { Length: >= ShortestPassword and <= 200 })
@@ -91,7 +91,7 @@ public sealed class StudyAccounts
         {
             if (IsAdmin(clean) || all.Any(a => Same(a.Name, clean)))
             {
-                return new("name-taken", "Somebody has registered with this name.");
+                return NameTaken;
             }
 
             if (all.Count(a => a.Role == MemberRole.Waiting) >= MostWaiting)
@@ -101,6 +101,46 @@ public sealed class StudyAccounts
 
             Save([.. all, account]);
             return null;
+        }
+    }
+
+    /// <summary>Changes with the password, so that a ticket from before the change is worth nothing.</summary>
+    public string StampOf(string id)
+    {
+        lock (gate)
+        {
+            return all.FirstOrDefault(a => a.Id == id)?.Hash ?? string.Empty;
+        }
+    }
+
+    public StudyRefusal? Rename(string id, string? name)
+    {
+        var clean = Clean(name);
+        lock (gate)
+        {
+            if (!IsName(clean))
+            {
+                return BadName;
+            }
+
+            if (IsAdmin(clean) || all.Any(a => a.Id != id && Same(a.Name, clean)))
+            {
+                return NameTaken;
+            }
+
+            Save(all.Select(a => a.Id == id ? a with { Name = clean } : a).ToList());
+            return null;
+        }
+    }
+
+    /// <summary>The caller has checked the password of before and the length of the new one.</summary>
+    public void ChangePassword(string id, string password)
+    {
+        var salt = RandomNumberGenerator.GetBytes(16);
+        var hash = Hash(password, salt);
+        lock (gate)
+        {
+            Save(all.Select(a => a.Id == id ? a with { Salt = Convert.ToHexString(salt), Hash = hash } : a).ToList());
         }
     }
 
@@ -170,6 +210,12 @@ public sealed class StudyAccounts
         File.Move(path + ".part", path, overwrite: true);
         all = next;
     }
+
+    private static StudyRefusal BadName => new("bad-name", "A name has 3 to 60 characters.");
+
+    private static StudyRefusal NameTaken => new("name-taken", "Somebody has registered with this name.");
+
+    private static bool IsName(string clean) => clean.Length is >= 3 and <= 60 && !clean.Any(char.IsControl);
 
     private static string Clean(string? name) => string.Join(' ', (name ?? string.Empty).Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
 

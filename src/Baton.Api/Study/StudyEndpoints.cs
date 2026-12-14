@@ -80,7 +80,7 @@ public sealed record StudyOverview(
     string StudyId, string Version, int CaseCount, int CasesEach, bool OffersAi, IReadOnlyList<StudySessionSummary> Sessions,
     string? Conditions, int Target, IReadOnlyDictionary<string, string> NextCodes, StudyBalance Balance, int Approved, bool MadeUp,
     DateTimeOffset? BackedUpAt, IReadOnlyList<string> JoinAddresses, StudyLost? Lost, bool Online,
-    bool Closed, StudyVisitor Role, int Waiting);
+    bool Closed, StudyVisitor Role, int Waiting, string Name);
 
 /// <summary>Study mode (WP2) endpoints under /api/study.</summary>
 public static class StudyEndpoints
@@ -182,7 +182,8 @@ public static class StudyEndpoints
                 door.Online,
                 door.Closed,
                 who,
-                who == StudyVisitor.Admin ? accounts.All.Count(a => a.Role == MemberRole.Waiting) : 0));
+                who == StudyVisitor.Admin ? accounts.All.Count(a => a.Role == MemberRole.Waiting) : 0,
+                door.Closed ? door.NameOf(request.HttpContext) : string.Empty));
         });
 
         app.MapPost("/api/study/sign-in", async (StudySignInRequest body, HttpContext context, CancellationToken cancel) =>
@@ -206,6 +207,13 @@ public static class StudyEndpoints
 
         app.MapPost("/api/study/register", async (StudySignInRequest body, CancellationToken cancel) =>
             door.Online ? Done(await door.Register(body.Name, body.Password, cancel)) : Results.NotFound());
+
+        // Everybody inside, for themselves.
+        seen.MapPost("/me/password", async (StudyNewPasswordRequest body, HttpContext context, CancellationToken cancel) =>
+            door.Closed ? Done(await door.ChangePassword(body, context, cancel)) : Results.NotFound());
+
+        seen.MapPost("/me/name", (StudySignInRequest body, HttpContext context) =>
+            door.Closed ? Done(door.Rename(body.Name, context)) : Results.NotFound());
 
         admin.MapGet("/members", (StudyAccounts accounts) => Results.Ok(accounts.All));
 

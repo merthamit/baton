@@ -19,6 +19,10 @@ public enum StudyVisitKind
     DownloadedCsv,
     DownloadedBackup,
     DownloadedAnalysis,
+    ChangedPassword,
+
+    /// <summary>The detail is the name of before.</summary>
+    ChangedName,
 }
 
 /// <param name="Account">Empty for the admin; null when a wrong password came with a name nobody has.</param>

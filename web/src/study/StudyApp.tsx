@@ -8,9 +8,9 @@ import { goPlace, placeNow } from './back';
 import { Join, type TeamWay } from './Join';
 import { Opening, openingSeen } from './Opening';
 import { Participant } from './Participant';
-import { Researcher } from './Researcher';
+import { Researcher, type SignedIn } from './Researcher';
 import type { Door } from './SignIn';
-import { deleteStudySession } from './studyClient';
+import { deleteStudySession, signOut } from './studyClient';
 import '../board/board.css';
 import '../board/layout.css';
 import './tablet.css';
@@ -40,6 +40,7 @@ export function StudyApp() {
   const [remote, setRemote] = useState<'tablet' | Door | null>(null);
   const [opening, setOpening] = useState(() => readSession(window.location.search) === undefined && !openingSeen());
   const [team, setTeam] = useState<TeamWay | undefined>();
+  const [known, setKnown] = useState<SignedIn | undefined>();
   const goRemote = useCallback(() => setRemote('tablet'), []);
   const own = session !== undefined || remote !== null;
   const [deleteFailed, setDeleteFailed] = useState(false);
@@ -120,6 +121,8 @@ export function StudyApp() {
           onStart={() => enter()}
           onTeam={remote === 'web' || remote === 'desk' ? enter : undefined}
           registers={remote === 'web'}
+          signedIn={remote === null ? known : undefined}
+          onSignOut={() => void signOut().then(() => setRemote(known?.online ? 'web' : 'desk'), () => undefined)}
         />
       </div>
     )}
@@ -184,7 +187,7 @@ export function StudyApp() {
             <div className="study-actions">{home}</div>
           </div>
         )}
-        {!session && (remote ? <Join key={`${remote}-${team}`} team={team} onOpen={go} door={remote === 'tablet' ? undefined : remote} onSignedIn={() => { setRemote(null); setTeam((way) => way && 'sign-in'); }} /> : <Researcher onOpen={go} onRemote={goRemote} onSignIn={setRemote} />)}
+        {!session && (remote ? <Join key={`${remote}-${team}`} team={team} onOpen={go} door={remote === 'tablet' ? undefined : remote} onSignedIn={() => { setRemote(null); setTeam((way) => way && 'sign-in'); }} /> : <Researcher onOpen={go} onRemote={goRemote} onSignIn={setRemote} onKnown={setKnown} />)}
         {/* Kept while the leave page is open, so coming back finds the same case with its choices and its time. */}
         {session && leaving !== 'deleted' && (
           <div hidden={leaving === 'out'}>

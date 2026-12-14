@@ -20,6 +20,8 @@ docker compose up -d --build
 - After the experts' decisions are written into the case file, Baton starts again by itself.
 - The password in `.env` is the admin's (name: `admin`). Change it there and run `docker compose up -d`; every sign-in ends
   at once. A sign-in lasts 12 hours.
+- Everybody changes their own password under Profilim, the admin too. Forgotten: a new password in `.env` replaces the
+  admin's; for others remove the account and let them register again.
 - Others register on the first page (Kayıt ol) and see nothing until the admin gives them a role under Members: *report only* (explanation,
   report, analysis) or *researcher* (everything except the members and the visits, also deleting). Removing somebody ends their access at
   once. Accounts are in `data/veri/accounts`, passwords only as a hash.

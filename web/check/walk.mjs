@@ -167,6 +167,16 @@ async function screensOf(samples) {
       await page.locator('.study-tabs .seg button').nth(5).click();
       await page.locator('.visits').waitFor();
     } },
+    { name: 'my-profile', open: async (page) => {
+      await page.route('**/api/study', async (route) => { const r = await route.fetch(); await route.fulfill({ json: { ...(await r.json()), online: true, closed: true, role: 'Viewer', name: 'Uzun Adlı Bir Araştırmacı Hemşire Adayı' } }); });
+      await go(`${base}/study`, '.account')(page);
+      await page.locator('.account .btn').first().click();
+      await page.locator('.profile').waitFor();
+    } },
+    { name: 'opening-signed-in', open: async (page) => {
+      await page.route('**/api/study', async (route) => { const r = await route.fetch(); await route.fulfill({ json: { ...(await r.json()), online: true, closed: true, role: 'Viewer', name: 'Uzun Adlı Bir Araştırmacı Hemşire Adayı' } }); });
+      await go(`${base}/study`, '.opening-who')(page);
+    } },
     { name: 'members', open: async (page) => {
       await page.route('**/api/study', async (route) => { const r = await route.fetch(); await route.fulfill({ json: { ...(await r.json()), online: true, closed: true, waiting: 2 } }); });
       await page.route('**/api/study/members', (route) => route.fulfill({ json: [
@@ -297,7 +307,7 @@ export async function walk({ only, langs = ['tr', 'en'], raw = false, visit }) {
         await context.addInitScript(([l, opening]) => {
           localStorage.setItem('baton.lang', l);
           if (!opening) sessionStorage.setItem('baton.opened', '1');
-        }, [lang, screen.name === 'opening']);
+        }, [lang, screen.name.startsWith('opening')]);
         const page = await context.newPage();
         page.setDefaultTimeout(10_000);
         await page.clock.install();

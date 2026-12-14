@@ -47,7 +47,7 @@ const overview: StudyOverview = {
   sessions: [open({ id: 'd1', participant: 'H01', status: 'Completed', begun: true, answered: 24 }), open({}), open({ id: 'o1', participant: 'OLD', current: false, status: 'Completed', begun: true })],
   conditions: 'ABC', target: 72, nextCodes: { ab: 'H03', abc: 'H03' },
   balance: { booklets: [1, 2, 3].map((booklet) => ({ booklet, completed: booklet === 1 ? 1 : 0, open: booklet === 2 ? 1 : 0 })), fewestAnswers: 0, mostAnswers: 1 },
-  approved: 0, madeUp: false, backedUpAt: null, lost: null, joinAddresses: ['http://10.0.0.5:5188/study'], online: false, closed: false, role: 'Admin', waiting: 0,
+  approved: 0, madeUp: false, backedUpAt: null, lost: null, joinAddresses: ['http://10.0.0.5:5188/study'], online: false, closed: false, role: 'Admin', waiting: 0, name: '',
 };
 
 beforeEach(() => window.localStorage.clear());
@@ -369,6 +369,54 @@ describe('who may see what', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Back' }));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Participants' })).toHaveAttribute('aria-pressed', 'true'));
+  });
+
+  it('lets somebody change their password in the profile', async () => {
+    const sent: string[] = [];
+    let right = false;
+    server({
+      'GET /api/study': () => answer(200, { ...inside, role: 'Viewer', name: 'Some One', sessions: [] }),
+      'POST /api/study/me/password': (init) => {
+        sent.push(String(init?.body));
+        return right ? answer(204) : answer(400, { type: 'urn:baton:study:wrong-password' });
+      },
+    });
+    openApp();
+    await userEvent.click(await screen.findByRole('button', { name: 'My profile' }));
+    expect(screen.getByLabelText('Your name')).toHaveValue('Some One');
+    await userEvent.type(screen.getByLabelText('Password of now'), 'not-this-one');
+    await userEvent.type(screen.getByLabelText('New password'), 'a-new-one');
+    await userEvent.type(screen.getByLabelText('New password again'), 'a-new-two');
+    await userEvent.click(screen.getByRole('button', { name: 'Change the password' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('The two passwords are not the same.');
+    expect(sent).toHaveLength(0);
+
+    await userEvent.clear(screen.getByLabelText('New password again'));
+    await userEvent.type(screen.getByLabelText('New password again'), 'a-new-one');
+    await userEvent.click(screen.getByRole('button', { name: 'Change the password' }));
+    expect(await screen.findByText('The password of now is wrong.')).toBeInTheDocument();
+    right = true;
+    await userEvent.click(screen.getByRole('button', { name: 'Change the password' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('Your password has changed.');
+    expect(screen.getByLabelText('Password of now')).toHaveValue('');
+  });
+
+  it('signs out from the opening', async () => {
+    sessionStorage.clear();
+    let signedIn = true;
+    server({
+      'GET /api/study': () => (signedIn ? answer(200, inside) : closed('sign-in')),
+      'POST /api/study/sign-out': () => {
+        signedIn = false;
+        return answer(204);
+      },
+    });
+    openApp();
+    expect(await screen.findByText('Signed in as Admin.')).toBeInTheDocument();
+    const opening = within(document.querySelector<HTMLElement>('.opening')!);
+    await userEvent.click(opening.getByRole('button', { name: 'Sign out' }));
+    expect(await opening.findByRole('button', { name: 'Register' })).toBeInTheDocument();
+    expect(opening.queryByRole('button', { name: 'Sign out' })).not.toBeInTheDocument();
   });
 
   it('shows a viewer the explanation and the report only', async () => {

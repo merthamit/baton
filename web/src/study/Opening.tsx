@@ -3,6 +3,7 @@ import { fieldworkTexts } from '../i18n/fieldwork';
 import { useT } from '../i18n/LanguageProvider';
 import type { TeamWay } from './Join';
 import { motionAllowed } from './motion';
+import type { SignedIn } from './Researcher';
 import type { OpeningScene } from './openingScene';
 import './opening.css';
 
@@ -23,10 +24,13 @@ interface OpeningProps {
   onTeam?: (way: TeamWay) => void;
   /** On the web somebody new can register. */
   registers?: boolean;
+  /** Somebody of the research team is still signed in on this computer. */
+  signedIn?: SignedIn;
+  onSignOut?: () => void;
 }
 
 /** The first thing on /study. The words and buttons are there at once; the film arrives behind them, or not at all. */
-export function Opening({ onStart, onTeam, registers }: OpeningProps) {
+export function Opening({ onStart, onTeam, registers, signedIn, onSignOut }: OpeningProps) {
   const { t, lang } = useT();
   const text = fieldworkTexts[lang];
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -71,13 +75,19 @@ export function Opening({ onStart, onTeam, registers }: OpeningProps) {
       <div className="opening-words">
         <h1 id="opening-title">{t.appName}</h1>
         <p className="opening-line">{text.openingLine}</p>
+        {signedIn && <p className="opening-who">{signedIn.online ? text.openingWho(signedIn.name || text.visitAdmin) : text.openingOpen}</p>}
         <div className="opening-actions">
           <button type="button" className="btn opening-go" onClick={() => void go(onStart)}>
-            {text.joinGo}
+            {signedIn ? text.openingOn : text.joinGo}
           </button>
           {onTeam && (
             <button type="button" className="btn opening-team" onClick={() => void go(() => onTeam('sign-in'))}>
               {text.signInLink}
+            </button>
+          )}
+          {signedIn && (
+            <button type="button" className="btn opening-team" onClick={onSignOut}>
+              {signedIn.online ? text.signOut : text.lock}
             </button>
           )}
           {onTeam && registers && (

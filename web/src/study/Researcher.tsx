@@ -7,6 +7,7 @@ import { About } from './About';
 import { Experts } from './Experts';
 import { Members } from './Members';
 import { People } from './People';
+import { Profile } from './Profile';
 import { Report } from './Report';
 import { goPlace, placeNow } from './back';
 import type { Door } from './SignIn';
@@ -15,7 +16,13 @@ import { fetchStudy, refusalOf, signOut, type StudyAnalysis, type StudyOverview 
 
 const refreshMs = 15_000;
 const aboutRead = 'baton.aboutRead';
-const tabs = ['about', 'people', 'experts', 'report', 'members', 'visits'] as const;
+const tabs = ['about', 'people', 'experts', 'report', 'members', 'visits', 'profile'] as const;
+
+/** Who is signed in here; nobody where Baton asks for no password. */
+export interface SignedIn {
+  online: boolean;
+  name: string;
+}
 
 interface ResearcherProps {
   onOpen: (sessionId: string) => void;
@@ -23,10 +30,11 @@ interface ResearcherProps {
   onRemote?: () => void;
   /** Nobody has signed in here, or the sign-in has ended. */
   onSignIn?: (door: Door) => void;
+  onKnown?: (who: SignedIn | undefined) => void;
 }
 
 /** The researcher's screen: participants, expert answers and the report. It keeps itself up to date. */
-export function Researcher({ onOpen, onRemote, onSignIn }: ResearcherProps) {
+export function Researcher({ onOpen, onRemote, onSignIn, onKnown }: ResearcherProps) {
   const { t, lang } = useT();
   const text = fieldworkTexts[lang];
   const [overview, setOverview] = useState<StudyOverview | null>(null);
@@ -63,6 +71,13 @@ export function Researcher({ onOpen, onRemote, onSignIn }: ResearcherProps) {
     return () => window.removeEventListener('popstate', back);
   }, []);
 
+  const closed = overview?.closed === true;
+  const online = overview?.online === true;
+  const name = overview?.name ?? '';
+  useEffect(() => {
+    onKnown?.(closed ? { online, name } : undefined);
+  }, [onKnown, closed, online, name]);
+
   if (loadFailed) {
     return (
       <div className="alert" role="alert">
@@ -78,7 +93,7 @@ export function Researcher({ onOpen, onRemote, onSignIn }: ResearcherProps) {
   }
 
   const viewer = overview.role === 'Viewer';
-  const mine = tabs.filter((x) => (x === 'members' ? overview.online && overview.role === 'Admin' : x === 'visits' ? overview.closed && overview.role === 'Admin' : !viewer || x === 'about' || x === 'report'));
+  const mine = tabs.filter((x) => (x === 'members' ? overview.online && overview.role === 'Admin' : x === 'profile' ? overview.closed : x === 'visits' ? overview.closed && overview.role === 'Admin' : !viewer || x === 'about' || x === 'report'));
   const tab = mine.includes(chosen) ? chosen : 'about';
 
   // The computer goes to the nurse now: first it forgets who signed in.
@@ -102,17 +117,27 @@ export function Researcher({ onOpen, onRemote, onSignIn }: ResearcherProps) {
       window.scrollTo(0, 0); // its buttons are at the bottom of a long page
     }
   };
-  const names = { about: aboutTexts[lang].tab, people: t.studyTabPeople, experts: text.tabExperts, report: t.studyTabReport, members: text.tabMembers(overview.waiting), visits: text.tabVisits };
+  const names = { about: aboutTexts[lang].tab, people: t.studyTabPeople, experts: text.tabExperts, report: t.studyTabReport, members: text.tabMembers(overview.waiting), visits: text.tabVisits, profile: text.profileTitle };
   return (
     <div className="study-researcher">
       <div className="study-tabs">
         <div className="seg" role="group" aria-label={t.studyTabs}>
-          {mine.map((name) => (
+          {mine.filter((x) => x !== 'profile').map((name) => (
             <button key={name} type="button" aria-pressed={tab === name} onClick={() => open(name)}>
               {names[name]}
             </button>
           ))}
         </div>
+        {overview.closed && (
+          <div className="account no-print">
+            <button type="button" className="btn" aria-pressed={tab === 'profile'} onClick={() => open('profile')}>
+              {text.profileTitle}
+            </button>
+            <button type="button" className="btn sign-out" onClick={() => void signOut().finally(load)}>
+              {overview.online ? text.signOut : text.lock}
+            </button>
+          </div>
+        )}
         <p className="muted small">
           {t.studyFileLine(overview.studyId, overview.version, overview.caseCount)} · {text.approvedTitle}: {text.approved(overview.approved, overview.caseCount)}
         </p>
@@ -125,11 +150,6 @@ export function Researcher({ onOpen, onRemote, onSignIn }: ResearcherProps) {
           <a href="/hemsire-kilavuzu.html" target="_blank" rel="noreferrer">
             {text.guideNurse}
           </a>
-          {overview.closed && (
-            <button type="button" className="link-button" onClick={() => void signOut().finally(load)}>
-              {overview.online ? text.signOut : text.lock}
-            </button>
-          )}
         </p>
       </div>
       {invite && tab === 'people' && (
@@ -145,7 +165,7 @@ export function Researcher({ onOpen, onRemote, onSignIn }: ResearcherProps) {
           {text.madeUp}
         </p>
       )}
-      {tab === 'visits' ? <Visits online={overview.online} /> : tab === 'members' ? <Members onChanged={load} /> : tab === 'about' ? <About overview={overview} onGo={open} /> : tab === 'report' ? <Report analysis={analysis} onAnalysis={setAnalysis} /> : tab === 'experts' ? <Experts online={overview.online} /> : <People overview={overview} onOpen={handOver} onChanged={load} />}
+      {tab === 'profile' ? <Profile key={overview.name} overview={overview} onChanged={load} /> : tab === 'visits' ? <Visits online={overview.online} /> : tab === 'members' ? <Members onChanged={load} /> : tab === 'about' ? <About overview={overview} onGo={open} /> : tab === 'report' ? <Report analysis={analysis} onAnalysis={setAnalysis} /> : tab === 'experts' ? <Experts online={overview.online} /> : <People overview={overview} onOpen={handOver} onChanged={load} />}
     </div>
   );
 }

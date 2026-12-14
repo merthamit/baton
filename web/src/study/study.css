@@ -222,6 +222,7 @@
 
 /* Beside the name, before everything else. */
 .study .study-back {
+  gap: 8px;
   min-height: 44px;
 }
 
@@ -374,10 +375,6 @@
   .member-roles div {
     grid-template-columns: minmax(0, 1fr);
   }
-}
-
-.guide-links .link-button {
-  min-height: 0;
 }
 
 /* Between two cases and at the end. */
@@ -1021,6 +1018,46 @@
 .study-tabs .seg button {
   min-height: 44px;
   padding-inline: 22px;
+}
+
+/* Who is signed in: always at the same place, beside the tabs. */
+.account {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.study .account .btn {
+  min-height: 48px;
+}
+
+.study .account .btn[aria-pressed='true'] {
+  background: var(--foil);
+}
+
+.study .account .sign-out {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--bg);
+}
+
+.study .account .sign-out:hover {
+  border-color: var(--accent-hover);
+  background: var(--accent-hover);
+  color: var(--on-solid);
+}
+
+.study-tabs > p {
+  flex-basis: 100%; /* so that the account stays at the right end of the tabs */
+}
+
+.profile .study-input.password {
+  width: 100%;
+  max-width: 26em;
+}
+
+.profile .join {
+  padding-top: 22px;
 }
 
 .guide-links {

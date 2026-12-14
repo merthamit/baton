@@ -4,7 +4,7 @@ import type { Lang } from './LanguageProvider';
 const tr = {
   // joining on another device
   back: 'Geri',
-  openingLine: 'Hastanede gece nöbeti. Kararı hemşire veriyor.',
+  openingLine: 'Hasta ekranındaki bilgiler, gece nöbetindeki hemşirenin kararını nasıl etkiliyor?',
   joinTitle: 'Hoş geldiniz',
   joinNote: 'Araştırmacının size verdiği 6 karakterli giriş kodunu yazın.',
   joinCode: 'Giriş kodu',
@@ -42,6 +42,20 @@ const tr = {
   deskNote: 'Oturumlar ve sonuçlar şifreyle açılır. Bir hemşireye test açınca ekran kendiliğinden kilitlenir.',
   deskForgot: 'Şifreyi unutursanız: Baton’u kapatın, “veri” klasöründeki “accounts” klasöründen admin.json dosyasını silin, yeniden açın. Cevaplar silinmez.',
   signOut: 'Çıkış yap',
+  openingWho: (name: string) => `${name} olarak giriş yapıldı.`,
+  openingOpen: 'Araştırmacı ekranı açık.',
+  openingOn: 'Devam et',
+  profileTitle: 'Profilim',
+  profileRole: 'Yetkiniz',
+  profileName: 'Adımı değiştir',
+  profileNameNote: 'Bundan sonra bu adla girersiniz.',
+  profileNameSave: 'Adı kaydet',
+  profileNameSaved: 'Adınız değişti.',
+  profilePassword: 'Şifremi değiştir',
+  profileCurrent: 'Şu anki şifre',
+  profilePasswordSave: 'Şifreyi değiştir',
+  profilePasswordSaved: 'Şifreniz değişti. Başka cihazlardaki girişleriniz kapandı.',
+  profileWrong: 'Şu anki şifreniz yanlış.',
   lock: 'Ekranı kilitle',
 
   // the admin's members
@@ -84,6 +98,8 @@ const tr = {
     DownloadedCsv: (code) => (code ? `${code} kodlu hemşirenin CSV’sini indirdi` : 'Herkesin CSV’sini indirdi'),
     DownloadedBackup: () => 'Yedeği indirdi',
     DownloadedAnalysis: () => 'Analiz tablolarını indirdi',
+    ChangedPassword: () => 'Şifresini değiştirdi',
+    ChangedName: (before) => `Adını değiştirdi (eskiden: ${before ?? ''})`,
   } as Record<StudyVisitKind, (detail: string | null, times: number) => string>,
 
   // researcher: overview
@@ -294,7 +310,7 @@ const tr = {
 
 const en: typeof tr = {
   back: 'Back',
-  openingLine: 'A night shift in hospital. The nurse decides.',
+  openingLine: 'How does what is on a patient’s screen change the decision of the nurse on the night shift?',
   joinTitle: 'Welcome',
   joinNote: 'Type the 6-character code the researcher gave you.',
   joinCode: 'Entry code',
@@ -332,6 +348,20 @@ const en: typeof tr = {
   deskNote: 'The sessions and the results open with the password. The screen locks itself when you open a test for a nurse.',
   deskForgot: 'If you forget the password: close Baton, delete admin.json from the “accounts” folder inside “veri” and open Baton again. No answer is lost.',
   signOut: 'Sign out',
+  openingWho: (name) => `Signed in as ${name}.`,
+  openingOpen: 'The researcher’s screen is open.',
+  openingOn: 'Go on',
+  profileTitle: 'My profile',
+  profileRole: 'Your role',
+  profileName: 'Change my name',
+  profileNameNote: 'You sign in with this name from now on.',
+  profileNameSave: 'Save the name',
+  profileNameSaved: 'Your name has changed.',
+  profilePassword: 'Change my password',
+  profileCurrent: 'Password of now',
+  profilePasswordSave: 'Change the password',
+  profilePasswordSaved: 'Your password has changed. Your sign-ins on other devices have ended.',
+  profileWrong: 'The password of now is wrong.',
   lock: 'Lock the screen',
 
   // the admin's members
@@ -374,6 +404,8 @@ const en: typeof tr = {
     DownloadedCsv: (code) => (code ? `Downloaded the CSV of ${code}` : 'Downloaded everybody’s CSV'),
     DownloadedBackup: () => 'Downloaded the backup',
     DownloadedAnalysis: () => 'Downloaded the tables of the analysis',
+    ChangedPassword: () => 'Changed the password',
+    ChangedName: (before) => `Changed the name (before: ${before ?? ''})`,
   },
 
   finished: 'finished',

@@ -65,6 +65,8 @@ export interface StudyOverview {
   role: 'Viewer' | 'Researcher' | 'Admin';
   /** Registered people who wait for the admin; only the admin is told. */
   waiting: number;
+  /** Who is signed in; empty for the admin. */
+  name: string;
 }
 
 export type MemberRole = 'Waiting' | 'Viewer' | 'Researcher';
@@ -211,7 +213,7 @@ export const choosePassword = (password: string) => send<void>('/api/study/passw
 
 export const fetchMembers = () => send<Member[]>('/api/study/members');
 
-export type StudyVisitKind = 'SignedIn' | 'CameBack' | 'Registered' | 'Waiting' | 'WrongPassword' | 'DownloadedCsv' | 'DownloadedBackup' | 'DownloadedAnalysis';
+export type StudyVisitKind = 'SignedIn' | 'CameBack' | 'Registered' | 'Waiting' | 'WrongPassword' | 'DownloadedCsv' | 'DownloadedBackup' | 'DownloadedAnalysis' | 'ChangedPassword' | 'ChangedName';
 
 /** `account` is empty for the admin and null for a name nobody has. */
 export interface StudyVisit {
@@ -234,6 +236,10 @@ export const giveRole = (id: string, role: MemberRole) =>
   send<void>(`/api/study/members/${encodeURIComponent(id)}`, { method: 'POST', body: JSON.stringify({ role }) });
 
 export const removeMember = (id: string) => send<void>(`/api/study/members/${encodeURIComponent(id)}`, { method: 'DELETE' });
+
+export const changePassword = (current: string, next: string) => send<void>('/api/study/me/password', { method: 'POST', body: JSON.stringify({ current, next }) });
+
+export const changeName = (name: string) => send<void>('/api/study/me/name', { method: 'POST', body: JSON.stringify({ name }) });
 
 export const signOut = () => send<void>('/api/study/sign-out', { method: 'POST' });
 

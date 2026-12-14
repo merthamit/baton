@@ -8,6 +8,8 @@ namespace Baton.Api.Study;
 /// <summary>The admin signs in as "admin" or without a name, everybody else with the name they registered with.</summary>
 public sealed record StudySignInRequest(string? Password, string? Name = null);
 
+public sealed record StudyNewPasswordRequest(string? Current, string? Next);
+
 /// <summary>Who is at the door; each one may do what the one before may.</summary>
 public enum StudyVisitor
 {
@@ -47,9 +49,10 @@ public sealed class StudyDoor : IDisposable
     private readonly bool ask;
     private readonly string deskPath;
     private readonly byte[]? webKey;
+    private readonly string? given;
     private readonly SemaphoreSlim tries = new(1, 1);
     private readonly SemaphoreSlim codes = new(5, 5);
-    private DeskPassword? desk;
+    private OwnPassword? own; // chosen at a desk, or by the admin of a web address instead of Baton:Password
 
     public StudyDoor(string? password, bool askPassword, string folder, StudyAccounts accounts, StudyVisits visits, TimeProvider time)
     {
@@ -58,20 +61,26 @@ public sealed class StudyDoor : IDisposable
         this.visits = visits;
         ask = askPassword;
         deskPath = Path.Combine(folder, "admin.json");
+        var chosen = File.Exists(deskPath) ? JsonSerializer.Deserialize<OwnPassword>(File.ReadAllText(deskPath)) : null;
         if (!string.IsNullOrWhiteSpace(password))
         {
             webKey = password.Length >= ShortestPassword
                 ? SHA256.HashData(Encoding.UTF8.GetBytes("baton-door:" + password))
                 : throw new InvalidOperationException($"Baton:Password needs at least {ShortestPassword} characters.");
+            given = password;
+            own = chosen?.For == HashOf(password, chosen?.Salt) ? chosen : null; // a new Baton:Password wins: so a forgotten one is replaced
         }
-        else if (ask && File.Exists(deskPath))
+        else if (ask)
         {
-            desk = JsonSerializer.Deserialize<DeskPassword>(File.ReadAllText(deskPath));
+            own = chosen is { For: null } ? chosen : null;
         }
     }
 
-    /// <summary>The password of a desk, only as a hash, and the key that signs its tickets.</summary>
-    private sealed record DeskPassword(string Salt, string Hash, string Key);
+    /// <summary>A password only as a hash, and the key that signs its tickets.</summary>
+    /// <param name="For">On the web: the hash of the Baton:Password it replaces.</param>
+    private sealed record OwnPassword(string Salt, string Hash, string Key, string? For = null);
+
+    private static string? HashOf(string password, string? salt) => salt is null ? null : StudyAccounts.Hash(password, Convert.FromHexString(salt));
 
     /// <summary>Baton is on the web.</summary>
     public bool Online => webKey is not null;
@@ -80,14 +89,13 @@ public sealed class StudyDoor : IDisposable
     public bool Closed => Online || ask;
 
     /// <summary>A desk that has no password yet: the first one to open it chooses one.</summary>
-    public bool NeedsPassword => !Online && ask && desk is null;
+    public bool NeedsPassword => !Online && ask && own is null;
 
-    private byte[]? Key => webKey ?? (desk is null ? null : Convert.FromHexString(desk.Key));
+    private byte[]? Key => own is null ? webKey : Convert.FromHexString(own.Key);
 
     private bool IsAdminPassword(string? password) =>
-        webKey is not null ? CryptographicOperations.FixedTimeEquals(webKey, SHA256.HashData(Encoding.UTF8.GetBytes("baton-door:" + password)))
-        : desk is not null && CryptographicOperations.FixedTimeEquals(
-            Convert.FromHexString(desk.Hash), Convert.FromHexString(StudyAccounts.Hash(password ?? string.Empty, Convert.FromHexString(desk.Salt))));
+        own is not null ? CryptographicOperations.FixedTimeEquals(Convert.FromHexString(own.Hash), Convert.FromHexString(HashOf(password ?? string.Empty, own.Salt)!))
+        : webKey is not null && CryptographicOperations.FixedTimeEquals(webKey, SHA256.HashData(Encoding.UTF8.GetBytes("baton-door:" + password)));
 
     /// <summary>Chooses the password of a desk, once. It is forgotten by deleting accounts/admin.json beside the answers.</summary>
     public async Task<StudyRefusal?> Choose(string? password, CancellationToken cancel)
@@ -105,18 +113,94 @@ public sealed class StudyDoor : IDisposable
                 return new("has-password", "There is a password already.");
             }
 
-            var salt = RandomNumberGenerator.GetBytes(16);
-            var chosen = new DeskPassword(Convert.ToHexString(salt), StudyAccounts.Hash(password, salt), Convert.ToHexString(RandomNumberGenerator.GetBytes(32)));
-            Directory.CreateDirectory(Path.GetDirectoryName(deskPath)!);
-            await File.WriteAllTextAsync(deskPath + ".part", JsonSerializer.Serialize(chosen), cancel);
-            File.Move(deskPath + ".part", deskPath, overwrite: true);
-            desk = chosen;
+            await Keep(password, cancel);
             return null;
         }
         finally
         {
             tries.Release();
         }
+    }
+
+    private async Task Keep(string password, CancellationToken cancel)
+    {
+        var salt = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
+        var chosen = new OwnPassword(
+            salt, HashOf(password, salt)!, Convert.ToHexString(RandomNumberGenerator.GetBytes(32)), given is null ? null : HashOf(given, salt));
+        Directory.CreateDirectory(Path.GetDirectoryName(deskPath)!);
+        await File.WriteAllTextAsync(deskPath + ".part", JsonSerializer.Serialize(chosen), cancel);
+        File.Move(deskPath + ".part", deskPath, overwrite: true);
+        own = chosen;
+    }
+
+    /// <summary>
+    /// Somebody inside changes their own password. Every other sign-in with the old one ends; this one goes on. Guesses wait
+    /// in the same line as at the door.
+    /// </summary>
+    public async Task<StudyRefusal?> ChangePassword(StudyNewPasswordRequest request, HttpContext context, CancellationToken cancel)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var (account, name) = Visitor(context);
+        var shortest = Online && account.Length == 0 ? ShortestPassword : StudyAccounts.ShortestPassword;
+        if (request.Next is not { Length: <= 200 } next || next.Length < shortest)
+        {
+            return new("bad-password", $"A password has at least {shortest} characters.");
+        }
+
+        await tries.WaitAsync(cancel);
+        try
+        {
+            if (account.Length == 0 ? !IsAdminPassword(request.Current) : accounts.Find(name, request.Current)?.Id != account)
+            {
+                visits.Add(StudyVisitKind.WrongPassword, account, name);
+                await Task.Delay(TimeSpan.FromMilliseconds(500), cancel);
+                return new("wrong-password", "The password of now is wrong.");
+            }
+
+            if (account.Length == 0)
+            {
+                await Keep(next, cancel);
+            }
+            else
+            {
+                accounts.ChangePassword(account, next);
+            }
+        }
+        finally
+        {
+            tries.Release();
+        }
+
+        Open(context, account);
+        visits.Add(StudyVisitKind.ChangedPassword, account, name);
+        return null;
+    }
+
+    /// <summary>The admin has no account and so no name to change.</summary>
+    public StudyRefusal? Rename(string? name, HttpContext context)
+    {
+        var (account, before) = Visitor(context);
+        if (account.Length == 0)
+        {
+            return new("no-account", "The admin's name is fixed.");
+        }
+
+        var refusal = accounts.Rename(account, name);
+        if (refusal is null)
+        {
+            visits.Add(StudyVisitKind.ChangedName, account, accounts.NameOf(account), before);
+        }
+
+        return refusal;
+    }
+
+    /// <summary>Empty for the admin.</summary>
+    public string NameOf(HttpContext context) => Visitor(context).Name;
+
+    private void Open(HttpContext context, string account)
+    {
+        var until = time.GetUtcNow().Add(Stay);
+        context.Response.Cookies.Append(Cookie, Ticket(until, account), Options(until, Online));
     }
 
     /// <summary>One guess at a time, each half a second: a long password cannot be guessed, whatever the number of computers.</summary>
@@ -164,8 +248,7 @@ public sealed class StudyDoor : IDisposable
             tries.Release();
         }
 
-        var until = time.GetUtcNow().Add(Stay);
-        context.Response.Cookies.Append(Cookie, Ticket(until, who), Options(until, Online));
+        Open(context, who);
         visits.Add(StudyVisitKind.SignedIn, who, called);
         return StudySignIn.Done;
     }
@@ -257,7 +340,7 @@ public sealed class StudyDoor : IDisposable
     private string Ticket(DateTimeOffset until, string account)
     {
         var says = $"{until.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture)}.{account}";
-        return $"{says}.{Convert.ToHexString(HMACSHA256.HashData(Key!, Encoding.UTF8.GetBytes(says)))}";
+        return $"{says}.{Convert.ToHexString(HMACSHA256.HashData(Key!, Encoding.UTF8.GetBytes($"{says}.{accounts.StampOf(account)}")))}";
     }
 
     // An account is looked up every time: removing somebody closes the door at once.
