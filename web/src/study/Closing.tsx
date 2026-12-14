@@ -1,5 +1,6 @@
 import { useId, useState } from 'react';
 import { useT } from '../i18n/LanguageProvider';
+import { useDraft } from './draft';
 import { Slider, StepActions } from './fields';
 import { Split } from './Split';
 import type { StudyClosing, StudyScreen } from './studyClient';
@@ -49,21 +50,26 @@ function Ranking({ question, screens, value, onChange }: RankingProps) {
 
 interface ClosingProps {
   screens: StudyScreen[];
+  draft?: string;
   /** Saves the page; resolves to an error message, or null when saved. */
   onSubmit: (closing: StudyClosing) => Promise<string | null>;
 }
 
+const empty = {
+  useful: [] as StudyScreen[],
+  fastest: [] as StudyScreen[],
+  preferred: [] as StudyScreen[],
+  concernRight: undefined as number | undefined,
+  aiRight: undefined as number | undefined,
+  howUsed: '',
+  comments: '',
+};
+
 /** The last page: which screen was better, how often the cues seemed right, how they were used. */
-export function Closing({ screens, onSubmit }: ClosingProps) {
+export function Closing({ screens, draft, onSubmit }: ClosingProps) {
   const { t } = useT();
   const ids = { how: useId(), comments: useId() };
-  const [useful, setUseful] = useState<StudyScreen[]>([]);
-  const [fastest, setFastest] = useState<StudyScreen[]>([]);
-  const [preferred, setPreferred] = useState<StudyScreen[]>([]);
-  const [concernRight, setConcernRight] = useState<number>();
-  const [aiRight, setAiRight] = useState<number>();
-  const [howUsed, setHowUsed] = useState('');
-  const [comments, setComments] = useState('');
+  const [{ useful, fastest, preferred, concernRight, aiRight, howUsed, comments }, change] = useDraft(draft, empty);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const sawConcern = screens.includes('Concern');
@@ -94,16 +100,16 @@ export function Closing({ screens, onSubmit }: ClosingProps) {
   return (
     <article className="study-case">
       <Split title={t.studyClosingTitle} note={t.studyClosingIntro(screens.length)}>
-        <Ranking question={t.studyRankUseful} screens={screens} value={useful} onChange={setUseful} />
-        <Ranking question={t.studyRankFastest} screens={screens} value={fastest} onChange={setFastest} />
-        <Ranking question={t.studyRankPreferred} screens={screens} value={preferred} onChange={setPreferred} />
-        {sawConcern && <Slider label={t.studyConcernRightQ} {...percent} value={concernRight} onChange={setConcernRight} />}
-        {sawAi && <Slider label={t.studyAiRightQ} {...percent} value={aiRight} onChange={setAiRight} />}
+        <Ranking question={t.studyRankUseful} screens={screens} value={useful} onChange={(value) => change({ useful: value })} />
+        <Ranking question={t.studyRankFastest} screens={screens} value={fastest} onChange={(value) => change({ fastest: value })} />
+        <Ranking question={t.studyRankPreferred} screens={screens} value={preferred} onChange={(value) => change({ preferred: value })} />
+        {sawConcern && <Slider label={t.studyConcernRightQ} {...percent} value={concernRight} onChange={(value) => change({ concernRight: value })} />}
+        {sawAi && <Slider label={t.studyAiRightQ} {...percent} value={aiRight} onChange={(value) => change({ aiRight: value })} />}
         <p className="study-note">{t.studyTextNote}</p>
         <label htmlFor={ids.how} className="study-label">
           {t.studyHowUsedQ}
         </label>
-        <textarea id={ids.how} className="study-input study-text" rows={3} maxLength={maxText} value={howUsed} onChange={(e) => setHowUsed(e.target.value)} />
+        <textarea id={ids.how} className="study-input study-text" rows={3} maxLength={maxText} value={howUsed} onChange={(e) => change({ howUsed: e.target.value })} />
         <label htmlFor={ids.comments} className="study-label">
           {t.studyCommentsQ}
         </label>
@@ -113,7 +119,7 @@ export function Closing({ screens, onSubmit }: ClosingProps) {
           rows={3}
           maxLength={maxText}
           value={comments}
-          onChange={(e) => setComments(e.target.value)}
+          onChange={(e) => change({ comments: e.target.value })}
         />
         <StepActions error={error} saving={saving} label={t.studyFinish} onPress={() => void finish()} />
       </Split>

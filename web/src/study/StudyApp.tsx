@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ApiError } from '../api/client';
 import { LanguageToggle, useT } from '../i18n/LanguageProvider';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { ThemeToggle } from '../ui/ThemeToggle';
+import { Join } from './Join';
 import { Participant } from './Participant';
 import { Researcher } from './Researcher';
 import { deleteStudySession } from './studyClient';
@@ -10,6 +11,7 @@ import '../board/board.css';
 import '../board/layout.css';
 import '../patient/patient.css';
 import './study.css';
+import './fieldwork.css';
 
 const sessionPattern = /^[0-9a-f]{32}$/;
 
@@ -31,6 +33,10 @@ export function StudyApp() {
 
   const [leaving, setLeaving] = useState<'out' | 'asking' | 'deleted' | null>(null);
   const [over, setOver] = useState(false);
+  // A tablet or phone: home is the code page, never the other participants.
+  const [remote, setRemote] = useState(false);
+  const goRemote = useCallback(() => setRemote(true), []);
+  const own = session !== undefined || remote;
   const [deleteFailed, setDeleteFailed] = useState(false);
 
   useEffect(() => {
@@ -45,8 +51,8 @@ export function StudyApp() {
 
   // The participant's tab never names the researcher's screen.
   useEffect(() => {
-    document.title = session ? 'Baton' : `Baton · ${t.studyResearcherTitle}`;
-  }, [session, t]);
+    document.title = own ? 'Baton' : `Baton · ${t.studyResearcherTitle}`;
+  }, [own, t]);
 
   const go = (id?: string) => {
     window.history.pushState(null, '', id ? `${window.location.pathname}?session=${id}` : window.location.pathname);
@@ -87,7 +93,7 @@ export function StudyApp() {
             <path d="M5 19 19 5" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" />
             <circle cx="5" cy="19" r="2.6" fill="currentColor" />
           </svg>
-          <h1>{session ? t.appName : t.studyResearcherTitle}</h1>
+          <h1>{own ? t.appName : t.studyResearcherTitle}</h1>
         </div>
         {session && !over && (leaving === null || leaving === 'asking') && (
           <div className="leave-actions">
@@ -133,7 +139,7 @@ export function StudyApp() {
             <div className="study-actions">{home}</div>
           </div>
         )}
-        {!session && <Researcher onOpen={go} />}
+        {!session && (remote ? <Join onOpen={go} /> : <Researcher onOpen={go} onRemote={goRemote} />)}
         {/* Kept while the leave page is open, so coming back finds the same case with its choices and its time. */}
         {session && leaving !== 'deleted' && (
           <div hidden={leaving === 'out'}>

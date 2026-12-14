@@ -46,6 +46,8 @@ exports stay off the repository: they are pseudonymous (participant codes) but s
 | | `long` | …without answers over 5 minutes | The primary model |
 | | `people` | …per person | Paired Wilcoxon signed rank |
 | | `residuals` | Does the primary model fit? | Simulated residuals (`DHARMa`), one model per cue |
+| Assumptions | `assumptions` | Do the assumptions of the other tests hold? | Shapiro-Wilk, Spearman, proportional odds, symmetry; their dots go to `checks.csv` and the report draws them |
+| | `time_people`, `signs`, `confidence_mean`, `worry_mean` | The same questions without those assumptions | Wilcoxon on each person's median time, sign tests, linear mixed models of the 1–5 and 0–10 answers |
 | Exploratory | `experience`, `trust` | Does experience (over 10 years) or trust in AI change a cue's effect? | Interaction with the arm, in the `decision` model |
 | Described | `forms`, `changes` | SUS, raw NASA-TLX, changed decisions | None: each is asked once, or is rare |
 
@@ -62,6 +64,8 @@ exports stay off the repository: they are pseudonymous (participant codes) but s
 - **p ≥ 0.05 is never "no difference"**; the report calls it unclear.
 - **At least six people.** Below that no test runs and each says so. A model that cannot be fitted, or a group where
   everybody gave the same answer, is "not computed" with its reason, and the other tests go on.
+- **Second analyses are fixed in advance.** The four tests without the assumptions always run and are always shown, whatever
+  the checks say; a check never chooses which result is reported.
 - **Free text** (how the information was used, comments) is read but never written to the output. Read it in the
   export, and check it for names before quoting it.
 - **Fit problems are reported.** Every warning and a singular fit (a random-effect variance estimated as 0) appear in
@@ -74,6 +78,7 @@ exports stay off the repository: they are pseudonymous (participant codes) but s
 | `summary.md` | Every test in readable tables, with the R and package versions |
 | `tests.csv` | One row per comparison: label, effect, interval, statistic, raw and Holm p, or why it was not computed |
 | `accuracy.csv` | Answers, correct, accuracy and mean confidence by arm |
+| `checks.csv` | The dots of the assumption charts: which check, which part, x, y and the interval |
 | `models.csv` | Coefficients of the primary model of each cue, intercept included |
 | `wrong_cue.csv` | Wrong-cue answers and how many followed the cue, by cue type |
 | `rt.csv` | Decision time median and quartiles by arm |
@@ -139,3 +144,11 @@ studies a row:
 So `main` is nearest to 5 %, though still a little above it when effects differ between cases. In the planned design (72
 participants, A + B + C, 72 cases in three booklets) it stays there: 5.3 % as the models assume and 5.5 % when the cue's
 effect differs between cases.
+
+
+The other tests were tried in the planned design too, 150 simulated studies without any effect (SE about 2 points): raw p below
+0.05 in 3 to 6 % of the comparisons of each test that compares screens or people. `perceived` is not in this: the simulation
+always puts a gap of 5 points there. Of the checks, `residuals` is the one to know about: its uniformity check warns in about 15 %
+of studies although the model is the one that made the data, so a lone warning there means little. With effects put in (odds ratios
+2 and 0.5, 150 studies) `main` found medians of 2.01 and 2.06 for right cues and 0.49 and 0.47 for wrong ones; the 95 % intervals
+held the true value in 90 to 95 % of studies.

@@ -1,4 +1,4 @@
-import { send } from '../api/client';
+import { ApiError, send } from '../api/client';
 import type { ScorePoint } from '../api/types';
 
 // Study mode (WP2): what the API sends. The participant's views never carry the condition letter or the answer key.
@@ -20,11 +20,18 @@ export const decisions: StudyDecision[] = ['CallDoctor', 'IncreaseMonitoring', '
 export interface StudySessionSummary {
   id: string;
   participant: string;
+  /** Opens the session on another device. */
+  joinCode: string;
   conditionSet: string;
+  booklet: number;
   startedAt: string;
   answered: number;
   total: number;
   status: StudyStatus;
+  /** Agreed to take part; before that the session is only a prepared code. */
+  begun: boolean;
+  /** Started with this version of the cases; only these are in the report and the CSV. */
+  current: boolean;
 }
 
 export interface StudyOverview {
@@ -35,6 +42,54 @@ export interface StudyOverview {
   casesEach: number;
   offersAi: boolean;
   sessions: StudySessionSummary[];
+  /** The screens the plan fixes ("ABC"); null when the researcher chooses. */
+  conditions: 'AB' | 'ABC' | null;
+  target: number;
+  nextCodes: { ab: string; abc: string };
+  balance: { booklets: { booklet: number; completed: number; open: number }[]; fewestAnswers: number; mostAnswers: number };
+  /** Cases whose right answer comes from experts. */
+  approved: number;
+  madeUp: boolean;
+  backedUpAt: string | null;
+  /** Where tablets on the same network find the study; empty when only this computer can. */
+  joinAddresses: string[];
+}
+
+export type ExpertStatus = 'Waiting' | 'Agreed' | 'Split';
+
+export interface ExpertCase {
+  id: string;
+  /** Null for a spare case. */
+  booklet: number | null;
+  status: ExpertStatus;
+  answers: number;
+  votes: { callDoctor: number; increaseMonitoring: number; continueRoutine: number };
+  draft: StudyDecision;
+  decision: StudyDecision | null;
+  replacement: string | null;
+  open: boolean;
+  notes: { expert: string; text: string; needsWork: boolean }[];
+}
+
+export interface ExpertSummary {
+  needed: number;
+  total: number;
+  agreed: number;
+  split: number;
+  waiting: number;
+  approved: number;
+  people: { expert: string; years: number | null; answers: number; outdated: number }[];
+  agreement: { cases: number; same: number; kappa: number | null; low: number | null; high: number | null } | null;
+  cases: ExpertCase[];
+  locked: boolean;
+}
+
+export interface Restored {
+  added: number;
+  updated: number;
+  unchanged: number;
+  deleted: number;
+  conflicts: string[];
 }
 
 /** A term the participant can press, with its neutral explanation. */
@@ -109,6 +164,31 @@ export const fetchStudy = (signal?: AbortSignal) => send<StudyOverview>('/api/st
 export const startStudySession = (participant: string, conditions: StudyCondition[]) =>
   send<{ sessionId: string }>('/api/study/sessions', { method: 'POST', body: JSON.stringify({ participant, conditions }) });
 
+export const startManySessions = (count: number, conditions: StudyCondition[]) =>
+  send<{ opened: number }>('/api/study/sessions/many', { method: 'POST', body: JSON.stringify({ count, conditions }) });
+
+export const joinSession = (code: string) => send<{ sessionId: string }>(`/api/study/join/${encodeURIComponent(code)}`);
+
+export const backupUrl = '/api/study/backup.zip';
+
+export async function restoreBackup(file: File): Promise<Restored> {
+  const response = await fetch('/api/study/backup', { method: 'POST', headers: { 'Content-Type': 'application/zip' }, body: file });
+  if (!response.ok) {
+    const problem = (await response.json().catch(() => ({}))) as { title?: string; type?: string };
+    throw new ApiError(response.status, problem.title ?? response.statusText, undefined, problem.type);
+  }
+  return (await response.json()) as Restored;
+}
+
+export const fetchExperts = () => send<ExpertSummary>('/api/study/experts');
+export const expertFormUrl = (booklet?: number) => `/api/study/experts/form.html${booklet ? `?booklet=${booklet}` : ''}`;
+export const addExpertFile = (text: string) => send<void>('/api/study/experts', { method: 'POST', body: text });
+export const removeExpert = (expert: string) => send<void>(`/api/study/experts/${encodeURIComponent(expert)}`, { method: 'DELETE' });
+export const applyExperts = () => send<{ version: string; approved: number; replaced: number; open: number; keptAs: string }>('/api/study/experts/apply', { method: 'POST' });
+
+/** The stable code in a refusal's type ("urn:baton:study:code-taken" is "code-taken"). */
+export const refusalOf = (e: unknown) => (e instanceof ApiError ? e.type?.split(':').pop() : undefined);
+
 export const fetchStudySession = (id: string, lang: string, signal?: AbortSignal) =>
   send<StudySessionView>(`/api/study/sessions/${encodeURIComponent(id)}?lang=${lang}`, { signal });
 
@@ -181,10 +261,10 @@ export interface ReportTally {
 /** The tests of research/analysis/R/tests.R. */
 export type StudyTestId =
   | 'main' | 'decision' | 'worry' | 'time' | 'cues' | 'following' | 'confidence' | 'ranking' | 'perceived' | 'case_type' | 'order' | 'long' | 'people'
-  | 'residuals' | 'experience' | 'trust' | 'forms' | 'changes';
-export type StudyTestLabel = 'primary' | 'secondary' | 'robustness' | 'exploratory' | 'described';
+  | 'residuals' | 'assumptions' | 'time_people' | 'signs' | 'confidence_mean' | 'worry_mean' | 'experience' | 'trust' | 'forms' | 'changes';
+export type StudyTestLabel = 'primary' | 'secondary' | 'robustness' | 'assumption' | 'exploratory' | 'described';
 export type StudyEffectKind =
-  | 'odds_ratio' | 'ratio_of_odds_ratios' | 'time_ratio' | 'share_first' | 'ranks' | 'points' | 'kendall_w' | 'check' | 'share' | 'mean' | 'sd' | 'r2';
+  | 'odds_ratio' | 'ratio_of_odds_ratios' | 'time_ratio' | 'share_first' | 'share_above' | 'ranks' | 'points' | 'kendall_w' | 'check' | 'share' | 'mean' | 'sd' | 'r2';
 
 /** One comparison of one test of the analysis plan. When `computed` is false, `reason` says why and the numbers are null. */
 export interface StudyTest {
@@ -214,7 +294,20 @@ export interface StudyAnalysis {
   participants: number;
   ranAt: string;
   tests: StudyTest[];
+  checks: CheckPoint[];
 }
+
+/** One dot or bar of an assumption chart (research/analysis/R/checks.R). */
+export interface CheckPoint {
+  check: 'qq_people' | 'qq_cases' | 'qq_residuals' | 'spread' | 'differences' | 'odds_steps';
+  panel: string;
+  x: number;
+  y: number;
+  low: number | null;
+  high: number | null;
+}
+
+export const tablesUrl = '/api/study/analysis/tables.zip';
 
 export const runAnalysis = () => send<StudyAnalysis>('/api/study/analysis', { method: 'POST' });
 

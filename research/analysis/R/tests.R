@@ -175,10 +175,19 @@ test_decision <- function(data) {
 # ---- secondary -------------------------------------------------------------------------------------------------------
 
 # arm * expert_decision, written as one factor of the combinations that exist: the same model, with no empty cell in it.
-test_worry <- function(data) {
+worry_model <- function(data) {
   d <- droplevels(data$trials[!is.na(data$trials$worry), ])
   needs_both(d$worry)
   d$share <- d$worry / 10
+  d$cell <- factor(paste(d$arm, d$expert_decision, sep = "_"))
+  fit <- fit_with_notes(glmmTMB::glmmTMB(share ~ cell + (1 | participant) + (1 | case_id), data = d, family = glmmTMB::ordbeta()),
+                        singular = function(f) FALSE)
+  if (fit$fit$fit$convergence != 0 || !isTRUE(fit$fit$sdr$pdHess)) cannot("not_fitted", paste("no stable solution;", fit$notes))
+  c(fit, list(data = d))
+}
+
+test_worry <- function(data) {
+  d <- data$trials
   d$cell <- factor(paste(d$arm, d$expert_decision, sep = "_"))
   pairs <- unlist(lapply(DECISIONS, function(e) {
     arms <- cued_arms(d)
@@ -188,9 +197,8 @@ test_worry <- function(data) {
     if (length(found)) paste(found, cells[1], sep = "|")
   }))
   if (length(pairs) == 0) cannot("no_comparison")
-  fit <- fit_with_notes(glmmTMB::glmmTMB(share ~ cell + (1 | participant) + (1 | case_id), data = d, family = glmmTMB::ordbeta()),
-                        singular = function(f) FALSE)
-  if (fit$fit$fit$convergence != 0 || !isTRUE(fit$fit$sdr$pdHess)) cannot("not_fitted", paste("no stable solution;", fit$notes))
+  fit <- worry_model(data)
+  d <- fit$data
   rows <- pairs_of(fit$fit, "cell", pairs, d, "odds_ratio")
   rows$part <- sub("^.*_", "", pairs)  # the expert's decision: worry should rise when it is CallDoctor
   rows$contrast <- gsub("_[A-Za-z]+", "", pairs)
@@ -433,7 +441,12 @@ TESTS <- list(
   list(id = "order", label = "robustness", run = test_order, packages = "lme4"),
   list(id = "long", label = "robustness", run = test_long, packages = "lme4"),
   list(id = "people", label = "robustness", run = test_people, packages = character(0)),
-  list(id = "residuals", label = "robustness", run = test_residuals, packages = c("lme4", "DHARMa")),
+  list(id = "residuals", label = "assumption", run = test_residuals, packages = c("lme4", "DHARMa")),
+  list(id = "assumptions", label = "assumption", run = test_assumptions, packages = c("lme4", "lmerTest", "glmmTMB", "DHARMa", "ordinal")),
+  list(id = "time_people", label = "assumption", run = test_time_people, packages = character(0)),
+  list(id = "signs", label = "assumption", run = test_signs, packages = character(0)),
+  list(id = "confidence_mean", label = "assumption", run = test_confidence_mean, packages = c("lmerTest", "emmeans")),
+  list(id = "worry_mean", label = "assumption", run = test_worry_mean, packages = c("lmerTest", "emmeans")),
   list(id = "experience", label = "exploratory", run = test_experience, packages = "lme4"),
   list(id = "trust", label = "exploratory", run = test_trust, packages = "lme4"),
   list(id = "forms", label = "described", run = describe_forms, packages = character(0)),

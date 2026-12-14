@@ -1,0 +1,271 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Baton.Api.Study;
+using Microsoft.AspNetCore.Mvc.Testing;
+
+namespace Baton.Api.Tests;
+
+// Running the study with real people: codes, tablets, backups, a case file that changes, and experts who set the answer key.
+public class StudyFieldworkTests(WebApplicationFactory<Program> factory) : IClassFixture<WebApplicationFactory<Program>>
+{
+    private static readonly StudyCondition[] Abc = [StudyCondition.A, StudyCondition.B, StudyCondition.C];
+
+    private static StudyStore Store(string? folder = null, StudyDefinition? study = null, string? backup = null) =>
+        new(folder ?? StudySamples.TempFolder(), study ?? StudySamples.Sample, TimeProvider.System, backup);
+
+    private HttpClient Client(Action<Microsoft.AspNetCore.Hosting.IWebHostBuilder>? more = null) => factory.WithWebHostBuilder(b =>
+    {
+        b.UseSetting("Baton:Source", "InMemory");
+        b.UseSetting("Baton:StudyDataPath", StudySamples.TempFolder());
+        more?.Invoke(b);
+    }).CreateClient();
+
+    [Fact]
+    public void An_event_after_a_line_cut_by_a_crash_is_not_lost_with_it()
+    {
+        var folder = StudySamples.TempFolder();
+        var session = Store(folder).Start("H01", Abc).Session!;
+        File.AppendAllText(Path.Combine(folder, $"{session.Id}.jsonl"), "{\"type\":\"consent\",\"at\":\"2027-");
+
+        Assert.Null(Store(folder).Consent(session.Id, agreed: true));
+
+        Assert.NotNull(Store(folder).Get(session.Id)!.ConsentAt);
+    }
+
+    [Fact]
+    public void Sessions_from_another_version_of_the_cases_stay_out_of_the_results()
+    {
+        var folder = StudySamples.TempFolder();
+        Store(folder).Start("PILOT", Abc);
+        var changed = StudySamples.Sample with { Version = "next" };
+
+        var store = Store(folder, changed);
+        store.Start("H01", Abc);
+
+        Assert.Equal(2, store.Sessions.Count);
+        Assert.Equal("H01", Assert.Single(store.Current).Code);
+        Assert.Equal("H01", Assert.Single(Store(folder, changed).Current).Code); // read back from disk too
+    }
+
+    [Fact]
+    public void The_next_code_fills_the_place_of_somebody_who_withdrew()
+    {
+        var store = Store(); // 3 screens, 1 booklet, 2 halves: 6 places
+        for (var i = 1; i <= 6; i++)
+        {
+            Assert.Equal($"H{i:00}", store.NextCode(3));
+            store.Start(store.NextCode(3), Abc);
+        }
+
+        Assert.Equal("H07", store.NextCode(3));
+        store.Consent(store.Sessions.First(s => s.Code == "H04").Id, agreed: false);
+        Assert.Equal("H10", store.NextCode(3)); // 10 and 4 get the same booklet, screens and half
+    }
+
+    [Fact]
+    public void A_planned_set_of_screens_cannot_be_changed_by_mistake()
+    {
+        var store = Store(study: StudySamples.Sample with { Plan = new(72, null, "ABC") });
+
+        Assert.Equal("bad-conditions", store.Start("H01", [StudyCondition.A, StudyCondition.B]).Refusal!.Code);
+        Assert.NotNull(store.Start("H01", Abc).Session);
+        Assert.Throws<InvalidDataException>(() => StudyDefinition.Parse(StudySamples.Edited(s => s["plan"] = new JsonObject { ["participants"] = 72, ["conditions"] = "AC" })));
+    }
+
+    [Fact]
+    public void A_backup_restores_everything_and_never_overwrites_or_revives()
+    {
+        var folder = StudySamples.TempFolder();
+        var copies = StudySamples.TempFolder();
+        var store = Store(folder, backup: copies);
+        var kept = store.Start("H01", Abc).Session!;
+        var gone = store.Start("H02", Abc).Session!;
+        var backup = store.Backup();
+        store.Consent(kept.Id, agreed: true);
+        store.Delete(gone.Id);
+
+        // Here: one session has moved on since and one was deleted.
+        var here = store.Restore(new MemoryStream(backup)).Restore!;
+        Assert.Equal((0, 0, 1, 1), (here.Added, here.Updated, here.Unchanged, here.Deleted));
+        Assert.NotNull(store.Get(kept.Id)!.ConsentAt);
+        Assert.Null(store.Get(gone.Id));
+
+        // On a new computer everything comes back; a newer backup then adds the answers given since.
+        var other = Store();
+        Assert.Equal(2, other.Restore(new MemoryStream(backup)).Restore!.Added);
+        Assert.Equal(1, other.Restore(new MemoryStream(store.Backup())).Restore!.Updated);
+        Assert.NotNull(other.Get(kept.Id)!.ConsentAt);
+
+        // Two computers that both gave out H01: the second one is named, not mixed in.
+        var third = Store();
+        third.Start("H01", Abc);
+        Assert.Equal(["H01"], third.Restore(new MemoryStream(backup)).Restore!.Conflicts);
+
+        // The copy Baton keeps by itself no longer holds the deleted participant.
+        var copy = Assert.Single(Directory.GetFiles(copies));
+        Assert.Equal(1, Store().Restore(File.OpenRead(copy)).Restore!.Added);
+
+        Assert.Equal("not-a-backup", store.Restore(new MemoryStream([1, 2, 3])).Refusal!.Code);
+    }
+
+    [Fact]
+    public async Task A_tablet_opens_its_session_with_the_join_code()
+    {
+        var client = Client();
+        var opened = await client.PostAsJsonAsync("/api/study/sessions/many", new { count = 3, conditions = new[] { "A", "B", "C" } });
+        Assert.Equal(HttpStatusCode.OK, opened.StatusCode);
+
+        var study = await client.GetFromJsonAsync<JsonElement>("/api/study");
+        var sessions = study.GetProperty("sessions").EnumerateArray().ToList();
+        Assert.Equal(["H01", "H02", "H03"], sessions.Select(s => s.GetProperty("participant").GetString()));
+        Assert.Equal(3, sessions.Select(s => s.GetProperty("joinCode").GetString()).Distinct().Count());
+        Assert.False(sessions[0].GetProperty("begun").GetBoolean());
+        Assert.Equal("H04", study.GetProperty("nextCodes").GetProperty("abc").GetString());
+
+        var code = sessions[1].GetProperty("joinCode").GetString()!;
+        var joined = await client.GetFromJsonAsync<JsonElement>($"/api/study/join/{code[..3].ToLowerInvariant()}-{code[3..]}");
+        Assert.Equal(sessions[1].GetProperty("id").GetString(), joined.GetProperty("sessionId").GetString());
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/api/study/join/ZZZZZZ")).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("127.0.0.1", "127.0.0.1", true)]
+    [InlineData("::1", "::1", true)]
+    [InlineData("10.0.0.5", "10.0.0.5", true)]
+    [InlineData("10.0.0.9", "10.0.0.5", false)]
+    [InlineData("::ffff:127.0.0.1", "::ffff:127.0.0.1", true)] // listening on every address hands out IPv4 ones in this form
+    [InlineData("::ffff:10.0.0.9", "::ffff:10.0.0.5", false)]
+    public void Only_the_computer_that_runs_Baton_reaches_the_researchers_side(string remote, string local, bool allowed) =>
+        Assert.Equal(allowed, StudyEndpoints.IsThisComputer(IPAddress.Parse(remote), IPAddress.Parse(local)));
+
+    [Fact]
+    public async Task A_backup_travels_over_http()
+    {
+        var first = Client();
+        await first.PostAsJsonAsync("/api/study/sessions", new { participant = "H01", conditions = new[] { "A", "B", "C" } });
+        var zip = new ByteArrayContent(await first.GetByteArrayAsync("/api/study/backup.zip"));
+        zip.Headers.ContentType = new MediaTypeHeaderValue("application/zip");
+
+        var restored = await Client().PostAsync("/api/study/backup", zip);
+
+        Assert.Equal(1, (await restored.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("added").GetInt32());
+    }
+
+    // ---- the experts ------------------------------------------------------------------------------------------------
+
+    private static StudyExpertFile Says(StudyDefinition study, string expert, params (string Id, StudyDecision Decision)[] answers) =>
+        new(study.StudyId, expert, 10, answers.Select(a => new StudyExpertAnswer(a.Id, StudyExperts.PrintOf(study.Cases.Concat(study.Spares ?? []).First(c => c.Id == a.Id)), a.Decision, 4, true)).ToList());
+
+    [Fact]
+    public void Agreement_is_Fleiss_kappa()
+    {
+        const StudyDecision a = StudyDecision.CallDoctor, b = StudyDecision.ContinueRoutine;
+
+        var found = StudyExperts.AgreementOf([[a, a], [a, a], [b, b], [a, b], [a]])!; // the last case has one answer and does not count
+
+        Assert.Equal(4, found.Cases);
+        Assert.Equal(0.75, found.Same, 6);
+        Assert.Equal(0.21875 / 0.46875, found.Kappa!.Value, 6); // by hand: chance 0.625² + 0.375²
+        Assert.Null(StudyExperts.AgreementOf([[a, a], [a, a]])!.Kappa); // one answer only: undefined, not 1
+    }
+
+    [Fact]
+    public void Experts_settle_a_case_with_two_thirds_and_one_step_writes_it_into_the_file()
+    {
+        // Three cases and a spare that fits the third one's place.
+        var file = Path.Combine(StudySamples.TempFolder(), "cases.json");
+        File.WriteAllText(file, StudySamples.Edited(s =>
+        {
+            var spare = s["cases"]![2]!.DeepClone();
+            spare["id"] = "SPARE";
+            s["spares"] = new JsonArray(spare);
+        }));
+        var study = StudyDefinition.Load(file);
+        var experts = new StudyExperts(study, file, StudySamples.TempFolder());
+        var ids = study.Cases.Select(c => c.Id).ToList();
+        var keys = study.Cases.Select(c => c.ExpertDecision).ToList();
+        var other = Enum.GetValues<StudyDecision>().Where(d => d != keys[2]).ToList();
+
+        Assert.Equal("nothing-agreed", experts.Apply(locked: false).Refusal!.Code);
+        Assert.Null(experts.Add(Says(study, "u1", (ids[0], keys[0]), (ids[1], keys[1]), (ids[2], keys[2]), ("SPARE", keys[2]))));
+        Assert.Null(experts.Add(Says(study, "U2", (ids[0], keys[0]), (ids[2], other[0]), ("SPARE", keys[2]))));
+        Assert.Null(experts.Add(Says(study, "U3", (ids[0], Enum.GetValues<StudyDecision>().First(d => d != keys[0])), (ids[2], other[1]), ("SPARE", keys[2]))));
+
+        var summary = experts.Summary(locked: false);
+        Assert.Equal([StudyExpertStatus.Agreed, StudyExpertStatus.Waiting, StudyExpertStatus.Split, StudyExpertStatus.Agreed], summary.Cases.Select(c => c.Status));
+        Assert.Equal("SPARE", summary.Cases[2].Replacement);
+        Assert.Equal(["U1", "U2", "U3"], summary.People.Select(p => p.Expert));
+
+        Assert.Equal("data-exists", experts.Apply(locked: true).Refusal!.Code);
+        var applied = experts.Apply(locked: false).Applied!;
+
+        var after = StudyDefinition.Load(file);
+        Assert.Equal((1, 2), (applied.Replaced, applied.Approved));
+        Assert.Equal([ids[0], ids[1], "SPARE"], after.Cases.Select(c => c.Id));
+        Assert.Equal(new StudyExpertReview(3, 2), after.Cases[0].Experts);
+        Assert.Null(after.Cases[1].Experts); // two answers missing: never called approved
+        Assert.Equal(ids[2], Assert.Single(after.Spares!).Id);
+        Assert.NotEqual(study.Version, after.Version);
+        Assert.Equal(study.Version, StudyDefinition.Load(Path.Combine(Path.GetDirectoryName(file)!, applied.KeptAs)).Version);
+    }
+
+    [Fact]
+    public void When_experts_change_the_answer_the_cue_is_marked_again()
+    {
+        var file = Path.Combine(StudySamples.TempFolder(), "cases.json");
+        File.WriteAllText(file, StudySamples.SampleJson);
+        var study = StudyDefinition.Load(file);
+        var experts = new StudyExperts(study, file, StudySamples.TempFolder());
+        var c = study.Cases.First(x => x.Concern!.Correct);
+        var changed = Enum.GetValues<StudyDecision>().First(d => d != c.ExpertDecision);
+        foreach (var expert in new[] { "U1", "U2", "U3" })
+        {
+            experts.Add(Says(study, expert, (c.Id, changed)));
+        }
+
+        Assert.True(experts.Summary(false).Cases.First(x => x.Id == c.Id).Open); // no spare: a person has to look
+        experts.Apply(locked: false);
+
+        var after = StudyDefinition.Load(file).Case(c.Id)!;
+        Assert.Equal(changed, after.ExpertDecision);
+        Assert.False(after.Concern!.Correct);
+    }
+
+    [Fact]
+    public void Answers_to_a_case_that_was_rewritten_no_longer_count()
+    {
+        var study = StudySamples.Sample;
+        var folder = StudySamples.TempFolder();
+        new StudyExperts(study, null, folder).Add(Says(study, "U1", (study.Cases[0].Id, StudyDecision.CallDoctor), (study.Cases[1].Id, StudyDecision.CallDoctor)));
+        var first = study.Cases[0];
+        var rewritten = study with { Cases = [first with { Patient = first.Patient with { Age = first.Patient.Age + 1 } }, .. study.Cases.Skip(1)] };
+
+        var summary = new StudyExperts(rewritten, null, folder).Summary(false);
+
+        Assert.Equal([0, 1], summary.Cases.Take(2).Select(c => c.Answers));
+        Assert.Equal(1, Assert.Single(summary.People).Outdated);
+    }
+
+    [Fact]
+    public async Task The_expert_form_shows_no_cue_no_score_and_no_draft_answer()
+    {
+        var client = Client();
+        var form = await client.GetStringAsync("/api/study/experts/form.html");
+        var study = StudySamples.Sample;
+
+        foreach (var c in study.Cases)
+        {
+            Assert.Contains($"data-case=\"{c.Id}\"", form, StringComparison.Ordinal);
+            Assert.DoesNotContain(WebUtility.HtmlEncode(c.Concern!.Reason.Tr), form, StringComparison.Ordinal);
+            Assert.DoesNotContain(WebUtility.HtmlEncode(c.AiAlert!.Message.Tr), form, StringComparison.Ordinal);
+        }
+
+        Assert.DoesNotContain("expertDecision", form, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("NEWS2", form, StringComparison.Ordinal);
+        Assert.DoesNotContain("src=\"http", form, StringComparison.Ordinal); // works without a network
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync("/api/study/experts/form.html?booklet=9")).StatusCode);
+    }
+}

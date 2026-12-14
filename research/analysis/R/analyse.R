@@ -122,7 +122,7 @@ or_empty <- function(expr, columns) {
 test_lines <- function(tests) {
   f <- function(x, d = 2) ifelse(is.na(x), "\u2014", formatC(x, format = "f", digits = d))
   p <- function(x) ifelse(is.na(x), "\u2014", ifelse(x < 0.001, "<0.001", formatC(x, format = "f", digits = 3)))
-  unlist(lapply(c("primary", "secondary", "robustness", "exploratory", "described"), function(label) {
+  unlist(lapply(c("primary", "secondary", "robustness", "assumption", "exploratory", "described"), function(label) {
     rows <- tests[tests$label == label, ]
     c(paste0("## ", toupper(substr(label, 1, 1)), substring(label, 2)), "",
       "| Test | Part | Comparison | Measure | Estimate | 95% CI | Statistic | p | p (Holm) |",
@@ -145,6 +145,7 @@ analyse <- function(path, out, include_incomplete = FALSE) {
 
   tests <- run_tests(data)
   write(tests, "tests.csv")
+  write(study_checks(data), "checks.csv")
   write(or_empty(accuracy_table(trials), c("arm", "trials", "correct", "accuracy", "mean_confidence")), "accuracy.csv")
   write(or_empty(primary_table(trials), coefficients), "models.csv")
   write(or_empty(wrong_cue_table(trials), c("cue", "trials", "followed", "follow_rate")), "wrong_cue.csv")

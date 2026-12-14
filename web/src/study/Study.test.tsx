@@ -50,7 +50,17 @@ const overview: StudyOverview = {
   caseCount: 9,
   casesEach: 3,
   offersAi: true,
-  sessions: [{ id: 'old', participant: 'H01', conditionSet: 'AB', startedAt: '2027-03-01T09:00:00Z', answered: 3, total: 3, status: 'Completed' }],
+  sessions: [
+    { id: 'old', participant: 'H01', joinCode: 'ABC234', conditionSet: 'AB', booklet: 1, startedAt: '2027-03-01T09:00:00Z', answered: 3, total: 3, status: 'Completed', begun: true, current: true },
+  ],
+  conditions: null,
+  target: 12,
+  nextCodes: { ab: 'H02', abc: 'H03' },
+  balance: { booklets: [{ booklet: 1, completed: 1, open: 0 }, { booklet: 2, completed: 0, open: 0 }], fewestAnswers: 0, mostAnswers: 1 },
+  approved: 9,
+  madeUp: false,
+  backedUpAt: null,
+  joinAddresses: [],
 };
 
 const session = (overrides: Partial<StudySessionView> = {}): StudySessionView => ({
@@ -609,15 +619,16 @@ describe('researcher screen', () => {
     const onOpen = vi.fn();
     renderIn(<Researcher onOpen={onOpen} />);
 
-    expect(await screen.findByText('Case file baton-sample · version sample-1 · 9 cases')).toBeInTheDocument();
-    expect(screen.getByText(/ 3 cases follow/)).toBeInTheDocument(); // one booklet, not the whole file
+    expect(await screen.findByText(/Case file baton-sample · version sample-1 · 9 cases/)).toBeInTheDocument();
+    expect(screen.getByText(/: 3 cases with a break/)).toBeInTheDocument(); // one booklet, not the whole file
     expect(screen.getByRole('row', { name: /H01/ })).toHaveTextContent('Completed');
-    await userEvent.type(screen.getByLabelText('Participant code'), 'H02');
-    await userEvent.click(screen.getByRole('button', { name: 'A + B + C' }));
+    expect(screen.getByLabelText('Participant code')).toHaveValue('H03'); // the next free code of these screens
+    await userEvent.click(screen.getByRole('button', { name: 'A + B' }));
+    expect(screen.getByLabelText('Participant code')).toHaveValue('H02');
     await userEvent.click(screen.getByRole('button', { name: 'Start session' }));
 
     await waitFor(() => expect(onOpen).toHaveBeenCalledWith('new1'));
-    expect(posts).toEqual(['{"participant":"H02","conditions":["A","B","C"]}']);
+    expect(posts).toEqual(['{"participant":"H02","conditions":["A","B"]}']);
   });
 
   it('explains a code already in use', async () => {
@@ -627,7 +638,8 @@ describe('researcher screen', () => {
     });
     renderIn(<Researcher onOpen={() => {}} />);
 
-    await userEvent.type(await screen.findByLabelText('Participant code'), 'H01');
+    await userEvent.clear(await screen.findByLabelText('Participant code'));
+    await userEvent.type(screen.getByLabelText('Participant code'), 'H01');
     await userEvent.click(screen.getByRole('button', { name: 'Start session' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('This code is already used.');
@@ -703,7 +715,7 @@ describe('researcher screen', () => {
     route({
       '/api/study': () => respond(200, overview),
       '/api/study/report': () => respond(200, { ...withPeople(6), ...report }),
-      '/api/study/analysis': () => respond(200, { participants: 6, ranAt: '2026-12-02T09:00:00Z', tests }),
+      '/api/study/analysis': () => respond(200, { participants: 6, ranAt: '2026-12-02T09:00:00Z', tests, checks: [] }),
     });
     renderIn(<Researcher onOpen={() => {}} />);
     await userEvent.click(await screen.findByRole('button', { name: 'Report' }));
@@ -763,7 +775,7 @@ describe('researcher screen', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Report' }));
 
     expect(await screen.findByRole('button', { name: 'Run the analysis' })).toBeDisabled();
-    expect(screen.getByText(/needs R installed/)).toBeInTheDocument();
+    expect(screen.getByText(/the program that runs the analysis, was not found/)).toBeInTheDocument();
   });
 
   it('says so when nobody has finished, and still shows the target', async () => {

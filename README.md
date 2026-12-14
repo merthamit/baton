@@ -166,11 +166,20 @@ The escalation chain is read from FHIR for both data sources. When the API reads
 or an AI alert (C), next to NEWS2 alone (A), change how often a nurse picks the right action, and what happens when the
 cue is wrong? It is a research prototype for an ethics application, not a validated instrument.
 
-- **Researcher screen** (`/study`): enter a participant code (H01, never a name) and the conditions (A + B, or
-  A + B + C when every case has an AI alert), see the sessions so far, delete one (withdrawal), download the CSV.
-- **Report** (second tab): recomputed from the completed sessions each time it opens. Line charts of correct decisions as
+- **Researcher screen** (`/study`): start the next participant (H01, H02, never a name), or open codes for a group and print
+  slips; see who finished, the balance of booklets and screens, and every session; resume or delete one (withdrawal); download
+  and restore a backup, download the CSV. It and the report answer only on the computer Baton runs on.
+- **Other devices:** when Baton listens on the network, a tablet or phone gets a page that asks for the participant's six-character
+  entry code and nothing else. The same code resumes the session on any device.
+- **Nothing is lost:** each answer is written to disk at once, choices not sent yet are kept in the browser, the decision time
+  stops while the page is hidden, and a lost connection is retried. Every finished session refreshes a zip in
+  `Baton:StudyBackupPath`.
+- **Experts** (second tab): download an offline form of the cases, upload the filled files, see the agreement (Fleiss' kappa) and
+  the cases without one. A case is approved by at least three experts of whom two thirds agree; one press writes the approved
+  answers into a new version of the case file and keeps the old one. The answer key locks at the first participant's answer.
+- **Report** (third tab): recomputed from the completed sessions each time it opens. Line charts of correct decisions as
   participants are added and as the cases go on, every participant's score by code, right and wrong cues apart, times,
-  questionnaires, and the planned sample with its power (optional `plan` in the case file). *Run the analysis* runs every
+  questionnaires, assumption charts, and the planned sample with its power (optional `plan` in the case file). *Run the analysis* runs every
   test of the plan in [`research/analysis/`](research/analysis/README.md) on the same export. For each one it shows the
   question, the test, the effect with its 95% interval, the raw and the Holm-corrected p and one sentence of meaning,
   under main, secondary, robustness or exploratory. A test that cannot be computed says why. It needs R on the server
@@ -216,6 +225,16 @@ cue is wrong? It is a research prototype for an ethics application, not a valida
   said in the instruction above the items. The Turkish NASA-TLX text is provisional: it is to be replaced by the
   validated adaptation (Sönmez et al. 2017, [doi:10.1111/jocn.13476](https://doi.org/10.1111/jocn.13476)) once its
   authors share the items.
+
+### A folder to hand over
+
+[`research/kit/build.ps1`](research/kit/build.ps1) builds a folder for a researcher with a 64-bit Windows computer: Baton with its
+web pages, R with the packages of the analysis, the case file, two one-page guides and start files to double-click. Nothing has
+to be installed and nothing leaves the computer.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File research/kit/build.ps1 -Cases <case file> -Out <folder outside the repository>
+```
 
 ## Research model (WP3)
 

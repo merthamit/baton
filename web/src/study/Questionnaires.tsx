@@ -1,5 +1,6 @@
 import { useId, useState } from 'react';
 import { useT } from '../i18n/LanguageProvider';
+import { useDraft } from './draft';
 import { Slider, StepActions } from './fields';
 import { Split } from './Split';
 import type { StudySessionView } from './studyClient';
@@ -7,16 +8,16 @@ import type { StudySessionView } from './studyClient';
 interface QuestionnairesProps {
   sus: string[];
   tlx: StudySessionView['tlx'];
+  draft?: string;
   /** Saves both; resolves to an error message, or null when saved. */
   onSubmit: (sus: number[], tlx: Record<string, number>) => Promise<string | null>;
 }
 
 /** SUS (10 items, 1–5) and raw NASA-TLX (6 sliders, 0–100 in steps of 5). Every item must be answered; a slider must be moved. */
-export function Questionnaires({ sus, tlx, onSubmit }: QuestionnairesProps) {
+export function Questionnaires({ sus, tlx, draft, onSubmit }: QuestionnairesProps) {
   const { t } = useT();
   const prefix = useId();
-  const [susAnswers, setSus] = useState<(number | null)[]>(() => sus.map(() => null));
-  const [tlxAnswers, setTlx] = useState<Record<string, number>>({});
+  const [{ susAnswers, tlxAnswers }, change] = useDraft(draft, { susAnswers: sus.map((): number | null => null), tlxAnswers: {} as Record<string, number> });
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -50,7 +51,7 @@ export function Questionnaires({ sus, tlx, onSubmit }: QuestionnairesProps) {
                         type="radio"
                         name={`${prefix}-sus-${i}`}
                         checked={susAnswers[i] === n}
-                        onChange={() => setSus((all) => all.map((v, j) => (j === i ? n : v)))}
+                        onChange={() => change({ susAnswers: susAnswers.map((v, j) => (j === i ? n : v)) })}
                       />
                       <span>{t.studySusScale(n)}</span>
                     </label>
@@ -70,7 +71,7 @@ export function Questionnaires({ sus, tlx, onSubmit }: QuestionnairesProps) {
             low={item.low}
             high={item.high}
             value={tlxAnswers[item.key]}
-            onChange={(value) => setTlx((all) => ({ ...all, [item.key]: value }))}
+            onChange={(value) => change({ tlxAnswers: { ...tlxAnswers, [item.key]: value } })}
           />
         ))}
         <StepActions error={error} saving={saving} label={t.studyNext} onPress={() => void finish()} />

@@ -53,16 +53,36 @@ public sealed record StudySessionView(
     int? BreakAfter,
     string? Debrief);
 
-public sealed record StudySessionSummary(string Id, string Participant, string ConditionSet, DateTimeOffset StartedAt, int Answered, int Total, StudyStatus Status);
+public sealed record StudyStartManyRequest(int Count, IReadOnlyList<StudyCondition>? Conditions);
+
+/// <param name="Booklet">Which booklet the session answers, from 1.</param>
+/// <param name="Begun">The participant has agreed to take part; before that the session is only a prepared code.</param>
+/// <param name="Current">Started with this version of the case file. Only these are in the report and the export.</param>
+public sealed record StudySessionSummary(
+    string Id, string Participant, string JoinCode, string ConditionSet, int Booklet, DateTimeOffset StartedAt, int Answered, int Total, StudyStatus Status,
+    bool Begun, bool Current);
+
+/// <summary>Completed and open sessions of one booklet.</summary>
+public sealed record StudyBookletCount(int Booklet, int Completed, int Open);
+
+/// <summary>Over the completed sessions: how many answers the least and the most answered case has on one kind of screen.</summary>
+public sealed record StudyBalance(IReadOnlyList<StudyBookletCount> Booklets, int FewestAnswers, int MostAnswers);
 
 /// <param name="CaseCount">All cases of the file; a participant answers <paramref name="CasesEach"/> of them.</param>
-public sealed record StudyOverview(string StudyId, string Version, int CaseCount, int CasesEach, bool OffersAi, IReadOnlyList<StudySessionSummary> Sessions);
+/// <param name="Conditions">The set the plan fixes ("ABC"); null when the researcher chooses.</param>
+/// <param name="NextCodes">The participant code to give next, for each set of screens.</param>
+/// <param name="JoinAddresses">Where other devices on the same network find the study; empty when only this computer can.</param>
+/// <param name="Approved">Cases whose answer key comes from experts.</param>
+public sealed record StudyOverview(
+    string StudyId, string Version, int CaseCount, int CasesEach, bool OffersAi, IReadOnlyList<StudySessionSummary> Sessions,
+    string? Conditions, int Target, IReadOnlyDictionary<string, string> NextCodes, StudyBalance Balance, int Approved, bool MadeUp,
+    DateTimeOffset? BackedUpAt, IReadOnlyList<string> JoinAddresses);
 
 /// <summary>Study mode (WP2) endpoints under /api/study.</summary>
 public static class StudyEndpoints
 {
     private static readonly HashSet<string> Conflicts =
-        ["analysis-off", "too-few", "code-taken", "not-consented", "no-profile", "profile-given", "already-answered", "out-of-order", "finished", "cases-left", "questionnaires-left", "consent-given", "withdrawn"];
+        ["data-exists", "no-case-file", "nothing-agreed", "analysis-off", "too-few", "code-taken", "not-consented", "no-profile", "profile-given", "already-answered", "out-of-order", "finished", "cases-left", "questionnaires-left", "consent-given", "withdrawn"];
 
     public static string AppVersion { get; } =
         typeof(StudyEndpoints).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "0.0.0";
@@ -77,6 +97,33 @@ public static class StudyEndpoints
 
     private static IResult Done(StudyRefusal? refusal) => refusal is null ? Results.NoContent() : Refused(refusal);
 
+    /// <summary>A missing address is the in-process test server.</summary>
+    public static bool IsThisComputer(System.Net.IPAddress? remote, System.Net.IPAddress? local) =>
+        remote is null || System.Net.IPAddress.IsLoopback(remote) || remote.Equals(local);
+
+    /// <summary>The answer key is fixed once somebody has answered a case of this version.</summary>
+    private static bool Locked(StudyStore store) => store.Current.Any(s => s.Answers.Count > 0);
+
+    private static int BookletOf(StudyDefinition study, StudySession session)
+    {
+        var at = study.Cases.ToList().FindIndex(c => c.Id == session.Trials[0].CaseId);
+        return at < 0 ? 0 : (at / study.CasesEach) + 1;
+    }
+
+    internal static StudyBalance BalanceOf(StudyDefinition study, IReadOnlyList<StudySession> sessions)
+    {
+        var byBooklet = sessions.Where(s => s.Status != StudyStatus.Withdrawn).ToLookup(s => BookletOf(study, s));
+        var done = sessions.Where(s => s.Status == StudyStatus.Completed).ToList();
+        var shown = done.SelectMany(s => s.Trials.Select(t => (t.CaseId, t.Condition))).GroupBy(x => x).ToDictionary(g => g.Key, g => g.Count());
+        var screens = done.SelectMany(s => s.Conditions).Distinct().ToList();
+        var counts = study.Cases.SelectMany(c => screens.Select(k => shown.GetValueOrDefault((c.Id, k)))).DefaultIfEmpty().ToList();
+        return new(
+            Enumerable.Range(1, study.Booklets).Select(b => new StudyBookletCount(
+                b, byBooklet[b].Count(s => s.Status == StudyStatus.Completed), byBooklet[b].Count(s => s.Status == StudyStatus.InProgress))).ToList(),
+            counts.Min(),
+            counts.Max());
+    }
+
     public static CaseView View(StudyCase c, StudyCondition condition, string? lang) => new(
         c.Id,
         new StudyPatientView(c.Patient.Age, c.Patient.Sex, c.Patient.Story.In(lang),
@@ -89,15 +136,84 @@ public static class StudyEndpoints
     {
         ArgumentNullException.ThrowIfNull(app);
 
-        app.MapGet("/api/study", (StudyDefinition study, StudyStore store) => Results.Ok(new StudyOverview(
+        // Everything that shows or changes other people's data works only on the computer that runs Baton. A participant's own
+        // device reaches its own session, whose id nobody else knows, and the page that asks for a join code.
+        var here = app.MapGroup("/api/study").AddEndpointFilter(async (context, next) =>
+            IsThisComputer(context.HttpContext.Connection.RemoteIpAddress, context.HttpContext.Connection.LocalIpAddress)
+                ? await next(context)
+                : Results.Problem("The researcher's screen opens only on the computer that runs Baton.", statusCode: StatusCodes.Status403Forbidden, title: "Study step refused", type: "urn:baton:study:local-only"));
+
+        here.MapGet("", (StudyDefinition study, StudyStore store, StudyAnalyst analyst, Microsoft.AspNetCore.Hosting.Server.IServer server) => Results.Ok(new StudyOverview(
             study.StudyId,
             study.Version,
             study.Cases.Count,
             study.CasesEach,
             study.OffersAi,
-            store.Sessions.Select(s => new StudySessionSummary(s.Id, s.Code, s.ConditionSet, s.StartedAt, s.Answers.Count, s.Trials.Count, s.Status)).ToList())));
+            store.Sessions.Select(s => new StudySessionSummary(
+                s.Id, s.Code, s.JoinCode, s.ConditionSet, BookletOf(study, s), s.StartedAt, s.Answers.Count, s.Trials.Count, s.Status, s.ConsentAt is not null, store.IsCurrent(s))).ToList(),
+            study.Plan?.Conditions,
+            study.Plan?.Participants ?? 0,
+            new Dictionary<string, string> { ["ab"] = store.NextCode(2), ["abc"] = store.NextCode(3) },
+            BalanceOf(study, store.Current),
+            study.Cases.Count(c => c.Experts is not null),
+            analyst.MadeUp,
+            store.BackedUpAt,
+            StudyNetwork.Addresses(server))));
 
-        app.MapPost("/api/study/sessions", (StudyStartRequest body, StudyStore store) =>
+        app.MapGet("/api/study/join/{code}", async (string code, StudyStore store, CancellationToken cancel) =>
+        {
+            if (store.Join(code) is { } session)
+            {
+                return Results.Ok(new { sessionId = session.Id });
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(400), cancel); // slow for a guesser, unnoticed after a typing mistake
+            return Refused(new("unknown-session", "No session has this code."));
+        });
+
+        here.MapPost("/sessions/many", (StudyStartManyRequest body, StudyStore store) =>
+        {
+            var (opened, refusal) = store.StartMany(body.Count, body.Conditions ?? []);
+            return refusal is null ? Results.Ok(new { opened = opened.Count }) : Refused(refusal);
+        });
+
+        here.MapGet("/backup.zip", (StudyDefinition study, StudyStore store, TimeProvider time) =>
+            Results.File(store.Backup(), "application/zip", $"{study.StudyId}-yedek-{time.GetLocalNow():yyyyMMdd-HHmm}.zip"));
+
+        here.MapPost("/backup", async (HttpRequest request, StudyStore store, CancellationToken cancel) =>
+        {
+            using var file = new MemoryStream();
+            await request.Body.CopyToAsync(file, cancel);
+            file.Position = 0;
+            var result = store.Restore(file);
+            return result.Restore is { } done ? Results.Ok(done) : Refused(result.Refusal!);
+        }).Accepts<byte[]>("application/zip");
+
+        here.MapGet("/experts", (StudyExperts experts, StudyStore store) => Results.Ok(experts.Summary(Locked(store))));
+
+        here.MapGet("/experts/form.html", (int? booklet, StudyDefinition study) =>
+        {
+            if (booklet is { } b && (b < 1 || b > study.Booklets))
+            {
+                return Refused(new("bad-booklet", $"The booklets are 1 to {study.Booklets}."));
+            }
+
+            var name = booklet is { } n ? $"uzman-formu-kitapcik-{n}.html" : "uzman-formu.html";
+            return Results.File(System.Text.Encoding.UTF8.GetBytes(StudyExpertForm.Write(study, booklet)), "text/html; charset=utf-8", name);
+        });
+
+        here.MapPost("/experts", (StudyExpertFile body, StudyExperts experts) => Done(experts.Add(body)));
+
+        here.MapDelete("/experts/{expert}", (string expert, StudyExperts experts) =>
+            experts.Remove(expert) ? Results.NoContent() : Refused(new("unknown-session", "No answers from this expert.")));
+
+        here.MapPost("/experts/apply", (StudyExperts experts, StudyStore store) =>
+        {
+            var (applied, refusal) = experts.Apply(Locked(store));
+            return applied is not null ? Results.Ok(applied) : Refused(refusal!);
+        });
+
+        here.MapPost("/sessions", (StudyStartRequest body, StudyStore store) =>
         {
             var started = store.Start(body.Participant ?? string.Empty, body.Conditions ?? []);
             return started.Session is { } session
@@ -146,18 +262,22 @@ public static class StudyEndpoints
         app.MapDelete("/api/study/sessions/{id}", (string id, StudyStore store) =>
             store.Delete(id) ? Results.NoContent() : Refused(new("unknown-session", "Unknown or deleted session.")));
 
-        app.MapGet("/api/study/report", (StudyDefinition study, StudyStore store, StudyAnalyst analyst) =>
-            Results.Ok(StudyReport.Of(study, store.Sessions, analyst.Available, analyst.MadeUp)));
+        here.MapGet("/report", (StudyDefinition study, StudyStore store, StudyAnalyst analyst) =>
+            Results.Ok(StudyReport.Of(study, store.Current, analyst.Available, analyst.MadeUp)));
 
-        app.MapPost("/api/study/analysis", async (StudyDefinition study, StudyStore store, StudyAnalyst analyst, CancellationToken cancel) =>
+        here.MapPost("/analysis", async (StudyDefinition study, StudyStore store, StudyAnalyst analyst, CancellationToken cancel) =>
         {
-            var result = await analyst.Run(study, store.Sessions, cancel);
+            var result = await analyst.Run(study, store.Current, cancel);
             return result.Analysis is { } analysis ? Results.Ok(analysis) : Refused(result.Refusal!);
         });
 
-        app.MapGet("/api/study/export.csv", (StudyDefinition study, StudyStore store, StudyAnalyst analyst, TimeProvider time) =>
+        here.MapGet("/analysis/tables.zip", (StudyDefinition study, StudyAnalyst analyst) => analyst.Tables is { } tables
+            ? Results.File(tables, "application/zip", $"{study.StudyId}-analiz.zip")
+            : Refused(new("unknown-session", "Run the analysis first.")));
+
+        here.MapGet("/export.csv", (StudyDefinition study, StudyStore store, StudyAnalyst analyst, TimeProvider time) =>
         {
-            var csv = StudyCsv.Write(study, store.Sessions, analyst.ExportVersion);
+            var csv = StudyCsv.Write(study, store.Current, analyst.ExportVersion);
             var name = $"{study.StudyId}-{time.GetUtcNow():yyyyMMdd-HHmm}.csv";
             return Results.File(System.Text.Encoding.UTF8.GetBytes(csv), "text/csv", name);
         });

@@ -25,6 +25,8 @@ export interface AnalysisText {
   unclear: string;
   modelFine: string;
   modelDoubt: string;
+  holds: string;
+  doubt: string;
   colCompared: string;
   colEffect: string;
   colP: string;
@@ -41,6 +43,10 @@ const tr: AnalysisText = {
     primary: { title: 'Ana sonuç', note: 'Çalışmanın tek ana sorusu. Öteki testler bunun yerine geçmez.' },
     secondary: { title: 'İkincil sonuçlar', note: 'Ana sonucu tamamlar.' },
     robustness: { title: 'Sağlamlık kontrolleri', note: 'Başka yoldan hesaplanınca da ana sonuç aynı yönde mi? Ana sonucu değiştirmez.' },
+    assumption: {
+      title: 'Şartlar ve ikinci analizler',
+      note: 'Testler verinin şeklinden bir şeyler bekler. Burada küçük p “grafiğe bak” demektir. İkinci analizler önceden sabittir ve her zaman çalışır; ana sonucun yerine geçmez.',
+    },
     exploratory: { title: 'Keşif', note: 'Yeni soru çıkarmak içindir, kesin sonuç sayılmaz.' },
     described: { title: 'Yalnız özet', note: 'Bunlara test yapılmaz; sayılar olduğu gibi verilir.' },
   },
@@ -88,7 +94,22 @@ const tr: AnalysisText = {
       up: 'Doğruluk yüzdesi daha yüksekti.',
       down: 'Doğruluk yüzdesi daha düşüktü.',
     },
-    residuals: { asks: 'Ana model verilere uyuyor mu?', how: 'Benzetimle artık kontrolü (DHARMa)', up: '', down: '' },
+    residuals: { asks: 'Ana model verilere uyuyor mu?', how: 'Benzetimle artık kontrolü (DHARMa). Model uysa bile yaklaşık yedi denemenin birinde uyarır; tek başına sorun demek değildir', up: '', down: '' },
+    assumptions: { asks: 'Öteki testlerin şartları tutuyor mu?', how: 'Shapiro-Wilk, Spearman, orantılı odds ve simetri kontrolü. Grafikleri en altta', up: '', down: '' },
+    time_people: {
+      asks: 'Karar süresi, normal dağılım beklemeden?',
+      how: 'Kişi başına ortanca süre, eşli Wilcoxon işaretli sıralar testi',
+      up: 'Karar daha uzun sürdü.',
+      down: 'Karar daha kısa sürdü.',
+    },
+    signs: {
+      asks: 'Kişi farkları, simetri beklemeden?',
+      how: 'İşaret testi. Yüzde: farkı artı yönde olanlar (sıralamada ilk ekranı öne koyanlar)',
+      up: 'Çoğu kişide artı yönde.',
+      down: 'Çoğu kişide eksi yönde.',
+    },
+    confidence_mean: { asks: 'Eminlik, orantılı odds beklemeden?', how: 'Karma etkili doğrusal model, 1–5 puan olarak', up: 'Eminlik daha yüksekti.', down: 'Eminlik daha düşüktü.' },
+    worry_mean: { asks: 'Endişe, beta dağılımı beklemeden?', how: 'Karma etkili doğrusal model, 0–10 puan olarak', up: 'Endişe daha yüksekti.', down: 'Endişe daha düşüktü.' },
     experience: {
       asks: '10 yıldan deneyimli olanlarda uyarının etkisi farklı mı?',
       how: 'Vaka türlerini ayırmayan model, deneyim etkileşimiyle',
@@ -116,6 +137,12 @@ const tr: AnalysisText = {
     ai: 'Yapay zekâ: sanılan − gerçek',
     uniformity: 'Artıkların dağılımı',
     dispersion: 'Artıkların yayılması',
+    people_normal: 'Kişi etkileri normal dağılıyor mu?',
+    cases_normal: 'Vaka etkileri normal dağılıyor mu?',
+    residuals_normal: 'Artıklar normal dağılıyor mu?',
+    spread_even: 'Artıklar her yerde aynı yayılıyor mu?',
+    same_odds: 'Etki her basamakta aynı mı?',
+    symmetric: 'Farklar simetrik mi?',
     sus_score: 'SUS (0–100, yüksek iyi)',
     tlx_raw: 'NASA-TLX (0–100, düşük iyi)',
     sd_people: 'Kişiler arası yayılma',
@@ -143,6 +170,7 @@ const tr: AnalysisText = {
     ratio_of_odds_ratios: (v) => `OR oranı ${v}`,
     time_ratio: (v) => `${v} kat`,
     share_first: (v) => `%${v} öne koydu`,
+    share_above: (v) => `%${v} artı yönde`,
     ranks: (v) => `${v} sıra`,
     points: (v) => `${v} puan`,
     kendall_w: (v) => `W ${v}`,
@@ -169,6 +197,8 @@ const tr: AnalysisText = {
   unclear: 'Belirsiz. Fark yok demek değildir.',
   modelFine: 'Belirgin bir sorun görülmedi.',
   modelDoubt: 'Model tam uymuyor; ana sonucu dikkatle okuyun.',
+  holds: 'Belirgin bir sorun yok.',
+  doubt: 'Grafiğe ve ikinci analize bakın.',
   colCompared: 'Karşılaştırma',
   colEffect: 'Etki (%95 aralık)',
   colP: 'p (ham)',
@@ -186,6 +216,10 @@ const en: AnalysisText = {
     primary: { title: 'Main result', note: 'The one main question of the study. No other test replaces it.' },
     secondary: { title: 'Secondary results', note: 'They add to the main result.' },
     robustness: { title: 'Robustness checks', note: 'Computed another way, does the main result point the same way? They do not change it.' },
+    assumption: {
+      title: 'Assumptions and second analyses',
+      note: 'Tests expect something of the shape of the data. Here a small p means “look at the chart”. The second analyses are fixed in advance and always run; they do not replace the main result.',
+    },
     exploratory: { title: 'Exploratory', note: 'For finding new questions, not a firm result.' },
     described: { title: 'Summaries only', note: 'These are not tested; the numbers are given as they are.' },
   },
@@ -238,7 +272,17 @@ const en: AnalysisText = {
     },
     long: { asks: 'Without answers that took over 5 minutes?', how: 'Main model without long answers', up: 'Correct decisions were more frequent.', down: 'Correct decisions were less frequent.' },
     people: { asks: 'Does each person’s share of correct decisions differ?', how: 'Paired Wilcoxon signed-rank test', up: 'The share correct was higher.', down: 'The share correct was lower.' },
-    residuals: { asks: 'Does the main model fit the data?', how: 'Simulated residual check (DHARMa)', up: '', down: '' },
+    residuals: { asks: 'Does the main model fit the data?', how: 'Simulated residual check (DHARMa). Even when the model fits it warns about once in seven; alone that is no problem', up: '', down: '' },
+    assumptions: { asks: 'Do the assumptions of the other tests hold?', how: 'Shapiro-Wilk, Spearman, proportional odds and symmetry checks. Charts at the end', up: '', down: '' },
+    time_people: { asks: 'Decision time, without a normal distribution?', how: 'Each person’s median time, paired Wilcoxon signed-rank test', up: 'Deciding took longer.', down: 'Deciding took less time.' },
+    signs: {
+      asks: 'Paired differences, without symmetry?',
+      how: 'Sign test. The share: people whose difference is above zero (in a ranking, who put the first screen ahead)',
+      up: 'Above zero for most people.',
+      down: 'Below zero for most people.',
+    },
+    confidence_mean: { asks: 'Confidence, without proportional odds?', how: 'Mixed-effects linear model on the 1–5 points', up: 'People were more sure.', down: 'People were less sure.' },
+    worry_mean: { asks: 'Worry, without a beta distribution?', how: 'Mixed-effects linear model on the 0–10 points', up: 'Worry was higher.', down: 'Worry was lower.' },
     experience: {
       asks: 'Is a cue’s effect different with over 10 years of experience?',
       how: 'The model that does not keep the kinds of case apart, with an experience interaction',
@@ -266,6 +310,12 @@ const en: AnalysisText = {
     ai: 'AI alert: seemed − was',
     uniformity: 'Shape of the residuals',
     dispersion: 'Spread of the residuals',
+    people_normal: 'Person effects normal?',
+    cases_normal: 'Case effects normal?',
+    residuals_normal: 'Residuals normal?',
+    spread_even: 'Residuals spread evenly?',
+    same_odds: 'Same effect at every step?',
+    symmetric: 'Differences symmetric?',
     sus_score: 'SUS (0–100, higher is better)',
     tlx_raw: 'NASA-TLX (0–100, lower is better)',
     sd_people: 'Spread between people',
@@ -293,6 +343,7 @@ const en: AnalysisText = {
     ratio_of_odds_ratios: (v) => `ratio of ORs ${v}`,
     time_ratio: (v) => `${v} times`,
     share_first: (v) => `${v}% put it first`,
+    share_above: (v) => `${v}% above zero`,
     ranks: (v) => `${v} ranks`,
     points: (v) => `${v} points`,
     kendall_w: (v) => `W ${v}`,
@@ -319,6 +370,8 @@ const en: AnalysisText = {
   unclear: 'Unclear. It does not mean there is no difference.',
   modelFine: 'No clear problem was seen.',
   modelDoubt: 'The model does not fit well; read the main result with care.',
+  holds: 'No clear problem.',
+  doubt: 'Look at the chart and the second analysis.',
   colCompared: 'Comparison',
   colEffect: 'Effect (95% interval)',
   colP: 'p (raw)',

@@ -547,7 +547,7 @@ public class StudyStoreTests
         Assert.True(store.Delete(session.Id));
 
         Assert.Null(store.Get(session.Id));
-        Assert.Empty(Directory.GetFiles(folder));
+        Assert.Empty(Directory.GetFiles(folder, "*.jsonl"));
         Assert.False(store.Delete(session.Id));
         Assert.NotNull(store.Start("H01", AB).Session); // the code is free again
     }

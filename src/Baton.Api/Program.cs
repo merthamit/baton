@@ -56,7 +56,9 @@ builder.Services.AddSingleton<Baton.Api.Handover.IHandoverStore>(sp =>
 builder.Services.AddSingleton(sp =>
 {
     var options = sp.GetRequiredService<IOptions<BatonOptions>>().Value;
-    return Baton.Api.Study.StudyDefinition.Load(options.StudyFile ?? Path.Combine(AppContext.BaseDirectory, "Study", "sample-study.json"));
+    return Baton.Api.Study.StudyDefinition.Load(options.StudyFile is null
+        ? Path.Combine(AppContext.BaseDirectory, "Study", "sample-study.json")
+        : Path.GetFullPath(options.StudyFile, sp.GetRequiredService<IHostEnvironment>().ContentRootPath));
 });
 builder.Services.AddSingleton(sp =>
 {
@@ -64,12 +66,26 @@ builder.Services.AddSingleton(sp =>
     var folder = Path.IsPathRooted(options.StudyDataPath)
         ? options.StudyDataPath
         : Path.Combine(sp.GetRequiredService<IHostEnvironment>().ContentRootPath, options.StudyDataPath);
-    return new Baton.Api.Study.StudyStore(folder, sp.GetRequiredService<Baton.Api.Study.StudyDefinition>(), sp.GetRequiredService<TimeProvider>());
+    return new Baton.Api.Study.StudyStore(folder, sp.GetRequiredService<Baton.Api.Study.StudyDefinition>(), sp.GetRequiredService<TimeProvider>(),
+        string.IsNullOrWhiteSpace(options.StudyBackupPath) ? null : Path.GetFullPath(options.StudyBackupPath, sp.GetRequiredService<IHostEnvironment>().ContentRootPath));
 });
 builder.Services.AddSingleton(sp =>
 {
     var options = sp.GetRequiredService<IOptions<BatonOptions>>().Value;
-    return new Baton.Api.Study.StudyAnalyst(options.Rscript, options.AnalysisPath, sp.GetRequiredService<TimeProvider>(), options.StudyMadeUp);
+    var root = sp.GetRequiredService<IHostEnvironment>().ContentRootPath;
+    return new Baton.Api.Study.StudyExperts(
+        sp.GetRequiredService<Baton.Api.Study.StudyDefinition>(),
+        options.StudyFile is null ? null : Path.GetFullPath(options.StudyFile, root),
+        Path.Combine(Path.GetFullPath(options.StudyDataPath, root), "experts"));
+});
+builder.Services.AddSingleton(sp =>
+{
+    var options = sp.GetRequiredService<IOptions<BatonOptions>>().Value;
+    var root = sp.GetRequiredService<IHostEnvironment>().ContentRootPath;
+    return new Baton.Api.Study.StudyAnalyst(
+        Baton.Api.Study.StudyAnalyst.FindRscript(options.Rscript, root),
+        options.AnalysisPath is null ? null : Path.GetFullPath(options.AnalysisPath, root),
+        sp.GetRequiredService<TimeProvider>(), options.StudyMadeUp);
 });
 builder.Services.AddSingleton(sp => new Baton.Api.Handover.HandoverService(
     sp.GetRequiredService<WardService>(),
@@ -341,8 +357,23 @@ app.MapPost("/api/handover/{patientId}", async (string patientId, HandoverConfir
 Baton.Api.Shift.ShiftEndpoints.Map(app, source);
 Baton.Api.Study.StudyEndpoints.Map(app);
 
+// The built web app, when it was published into wwwroot: then one program serves everything and nothing else has to run.
+if (File.Exists(Path.Combine(app.Environment.WebRootPath ?? string.Empty, "index.html")))
+{
+    app.UseDefaultFiles();
+    app.UseStaticFiles();
+    app.MapFallbackToFile("/study/{*rest}", "index.html");
+}
+
 GC.KeepAlive(source);
-app.Run();
+if (settings.OpenBrowser)
+{
+    await Baton.Api.Study.StudyNetwork.RunOnDeskAsync(app);
+}
+else
+{
+    app.Run();
+}
 
 public sealed record WardResponse(DateTimeOffset At, string Source, DateTimeOffset ShiftStart, DateTimeOffset ShiftEnd, IReadOnlyList<BedSummary> Beds);
 
@@ -474,6 +505,12 @@ public sealed class BatonOptions
 
     /// <summary>Study mode: the folder for session files (one JSON-lines file per participant), relative to the content root.</summary>
     public string StudyDataPath { get; set; } = "study-data";
+
+    /// <summary>Study mode: a folder that always holds one zip of every session, best on another disk. Empty keeps none.</summary>
+    public string? StudyBackupPath { get; set; }
+
+    /// <summary>Open the study's page in this computer's browser once Baton is ready (the delivered package does).</summary>
+    public bool OpenBrowser { get; set; }
 
     /// <summary>Study mode: the sessions in <see cref="StudyDataPath"/> are invented (a trial of the report). The report and the export say so.</summary>
     public bool StudyMadeUp { get; set; }

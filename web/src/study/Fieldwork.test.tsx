@@ -1,0 +1,311 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { renderIn } from '../test/render';
+import { point } from '../fixtures';
+import { CaseScreen } from './CaseScreen';
+import { Checks } from './Checks';
+import { Closing } from './Closing';
+import { clearDrafts, draftKey, readDraft } from './draft';
+import { Questionnaires } from './Questionnaires';
+import { Researcher } from './Researcher';
+import { StudyApp } from './StudyApp';
+import type { CaseAnswer, CaseView, CheckPoint, ExpertSummary, StudyOverview } from './studyClient';
+
+vi.mock('./motion', async (original) => ({ ...(await original<typeof import('./motion')>()), partMs: 0 }));
+
+const answer = (status: number, body?: unknown) =>
+  body === undefined ? new Response(null, { status }) : new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+
+/** Replies by "METHOD /path"; every call is kept. */
+function server(routes: Record<string, (init?: RequestInit) => Response>) {
+  const calls: string[] = [];
+  vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
+    const key = `${init?.method ?? 'GET'} ${url.split('?')[0]}`;
+    calls.push(key);
+    return Promise.resolve(routes[key]?.(init) ?? answer(404, { title: 'Not found' }));
+  });
+  return calls;
+}
+
+const view: CaseView = {
+  id: 'S01',
+  patient: { age: 67, sex: 'F', story: 'Eight hours after a hip replacement.', details: [] },
+  points: [point({ at: '2026-11-24T02:00:00+03:00', total: 7, risk: 'High' })],
+  concern: null,
+  aiAlert: null,
+};
+
+const open = (over: object) => ({
+  id: 'a1', participant: 'H02', joinCode: 'KTR852', conditionSet: 'ABC', booklet: 2, startedAt: '2027-03-01T09:00:00Z', answered: 0, total: 24,
+  status: 'InProgress' as const, begun: false, current: true, ...over,
+});
+const overview: StudyOverview = {
+  studyId: 's', version: 'v1', caseCount: 72, casesEach: 24, offersAi: true,
+  sessions: [open({ id: 'd1', participant: 'H01', status: 'Completed', begun: true, answered: 24 }), open({}), open({ id: 'o1', participant: 'OLD', current: false, status: 'Completed', begun: true })],
+  conditions: 'ABC', target: 72, nextCodes: { ab: 'H03', abc: 'H03' },
+  balance: { booklets: [1, 2, 3].map((booklet) => ({ booklet, completed: booklet === 1 ? 1 : 0, open: booklet === 2 ? 1 : 0 })), fewestAnswers: 0, mostAnswers: 1 },
+  approved: 0, madeUp: false, backedUpAt: null, joinAddresses: ['http://10.0.0.5:5188/study'],
+};
+
+beforeEach(() => window.localStorage.clear());
+
+/** Every part of the case is in its place and the clock has started, in the frame after that. */
+const started = async () => {
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  await act(async () => void (await new Promise((painted) => requestAnimationFrame(painted))));
+};
+
+describe('nothing chosen is lost on a reload', () => {
+  const key = draftKey('s1', 'case-0');
+
+  it('keeps the choices of a case and goes on counting the time from where it was', async () => {
+    const now = vi.spyOn(performance, 'now').mockReturnValue(1000);
+    const first = renderIn(<CaseScreen view={view} draft={key} heading="Case 1" onSubmit={async () => null} />);
+    await started();
+    now.mockReturnValue(5000);
+    fireEvent.click(screen.getByRole('radio', { name: 'Continue as planned' }));
+    fireEvent.click(screen.getByRole('radio', { name: '8' }));
+    now.mockReturnValue(9000);
+    fireEvent(window, new Event('pagehide')); // the browser is closed eight seconds into the case
+    first.unmount();
+
+    now.mockReturnValue(500_000);
+    const onSubmit = vi.fn(async (_: CaseAnswer) => null);
+    renderIn(<CaseScreen view={view} draft={key} heading="Case 1" onSubmit={onSubmit} />);
+    await started();
+    expect(screen.getByRole('radio', { name: 'Continue as planned' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: '8' })).toBeChecked();
+    now.mockReturnValue(502_000);
+    fireEvent.click(screen.getByRole('radio', { name: 'Call the doctor' }));
+    fireEvent.click(screen.getByRole('radio', { name: /Fairly sure/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
+    now.mockRestore();
+
+    await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+    expect(onSubmit.mock.calls[0]![0]).toEqual({ decision: 'CallDoctor', worry: 8, confidence: 3, rtMs: 10_000, firstDecision: 'ContinueRoutine', firstRtMs: 4000 });
+  });
+
+  it('does not count the time in which the page could not be seen', async () => {
+    const now = vi.spyOn(performance, 'now').mockReturnValue(0);
+    const seen = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+    const look = (state: DocumentVisibilityState) => {
+      seen.mockReturnValue(state);
+      fireEvent(document, new Event('visibilitychange'));
+    };
+    const onSubmit = vi.fn(async (_: CaseAnswer) => null);
+    renderIn(<CaseScreen view={view} heading="Case 1" onSubmit={onSubmit} />);
+    await started();
+    now.mockReturnValue(3000);
+    look('hidden');
+    now.mockReturnValue(63_000);
+    look('visible');
+    now.mockReturnValue(64_000);
+    fireEvent.click(screen.getByRole('radio', { name: 'Call the doctor' }));
+    fireEvent.click(screen.getByRole('radio', { name: '8' }));
+    fireEvent.click(screen.getByRole('radio', { name: /Fairly sure/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
+    now.mockRestore();
+
+    await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+    expect(onSubmit.mock.calls[0]![0].rtMs).toBe(4000);
+  });
+
+  it('a double press saves once', async () => {
+    let done: (problem: null) => void = () => {};
+    const onSubmit = vi.fn((_: CaseAnswer) => new Promise<null>((resolve) => (done = resolve)));
+    renderIn(<CaseScreen view={view} heading="Case 1" onSubmit={onSubmit} />);
+    for (const name of ['Call the doctor', '8', /Fairly sure/]) {
+      fireEvent.click(await screen.findByRole('radio', { name }));
+    }
+    const save = screen.getByRole('button', { name: 'Save and continue' });
+    fireEvent.click(save);
+    fireEvent.click(save);
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    await act(async () => done(null));
+  });
+
+  it('keeps the questionnaires and the last page, until the session is cleared', async () => {
+    const sus = Array.from({ length: 10 }, (_, i) => `Statement ${i + 1}`);
+    const forms = renderIn(<Questionnaires sus={sus} tlx={[]} draft={draftKey('s1', 'questionnaires')} onSubmit={async () => null} />);
+    await userEvent.click(within(screen.getByRole('radiogroup', { name: /Statement 3/ })).getAllByRole('radio')[3]!);
+    forms.unmount();
+    renderIn(<Questionnaires sus={sus} tlx={[]} draft={draftKey('s1', 'questionnaires')} onSubmit={async () => null} />).unmount();
+    expect(readDraft<{ susAnswers: (number | null)[] }>(draftKey('s1', 'questionnaires'))!.susAnswers[2]).toBe(4);
+
+    const last = renderIn(<Closing screens={['News2', 'Concern']} draft={draftKey('s1', 'closing')} onSubmit={async () => null} />);
+    await userEvent.type(screen.getByLabelText(/How did you use/), 'Both.');
+    last.unmount();
+    renderIn(<Closing screens={['News2', 'Concern']} draft={draftKey('s1', 'closing')} onSubmit={async () => null} />);
+    expect(screen.getByLabelText(/How did you use/)).toHaveValue('Both.');
+
+    window.localStorage.setItem(draftKey('s2', 'closing'), '{}');
+    clearDrafts('s1');
+    expect(Object.keys(window.localStorage).filter((k) => k.startsWith('baton-draft'))).toEqual([draftKey('s2', 'closing')]);
+  });
+});
+
+describe('another device', () => {
+  it('asks for the entry code instead of showing the other participants, and opens that session', async () => {
+    const id = 'a'.repeat(32);
+    const calls = server({
+      'GET /api/study': () => answer(403, { title: 'Study step refused', type: 'urn:baton:study:local-only' }),
+      'GET /api/study/join/KTR852': () => answer(200, { sessionId: id }),
+    });
+    window.history.replaceState(null, '', '/study');
+    renderIn(<StudyApp />);
+
+    const field = await screen.findByLabelText('Entry code');
+    expect(document.title).toBe('Baton');
+    await userEvent.type(field, 'ktr-85');
+    expect(screen.getByRole('button', { name: 'Start' })).toBeDisabled();
+    await userEvent.type(field, '2');
+    await userEvent.click(screen.getByRole('button', { name: 'Start' }));
+
+    await waitFor(() => expect(window.location.search).toBe(`?session=${id}`));
+    expect(calls).toContain('GET /api/study/join/KTR852');
+    window.history.replaceState(null, '', '/');
+  });
+
+  it('says so when no session has the code', async () => {
+    server({ 'GET /api/study': () => answer(403, {}) });
+    window.history.replaceState(null, '', '/study');
+    renderIn(<StudyApp />);
+    await userEvent.type(await screen.findByLabelText('Entry code'), 'AAAAAA');
+    await userEvent.click(screen.getByRole('button', { name: 'Start' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('No session has this code.');
+    window.history.replaceState(null, '', '/');
+  });
+});
+
+describe('running the study', () => {
+  it('fixes the screens the plan fixes, warns before the experts are done and counts only this version', async () => {
+    server({ 'GET /api/study': () => answer(200, overview) });
+    renderIn(<Researcher onOpen={() => {}} />);
+
+    expect(await screen.findByLabelText('Participant code')).toHaveValue('H03');
+    expect(screen.queryByRole('button', { name: 'A + B' })).not.toBeInTheDocument();
+    expect(screen.getByRole('note')).toHaveTextContent('not approved by experts yet');
+    expect(screen.getByText('finished').closest('div')).toHaveTextContent('1 / 72');
+    expect(screen.getByRole('row', { name: /H02/ })).toHaveTextContent('KTR-852');
+    expect(screen.getByRole('row', { name: /H02/ })).toHaveTextContent('Not started');
+    expect(screen.getByRole('row', { name: /OLD/ })).toHaveTextContent('older case version');
+    expect(screen.getByText('http://10.0.0.5:5188/study')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'In progress' }));
+    expect(screen.queryByRole('row', { name: /H01/ })).not.toBeInTheDocument();
+  });
+
+  it('opens codes for a group and prints their slips', async () => {
+    const sent: unknown[] = [];
+    server({
+      'GET /api/study': () => answer(200, overview),
+      'POST /api/study/sessions/many': (init) => {
+        sent.push(JSON.parse(String(init!.body)));
+        return answer(200, { opened: 6 });
+      },
+    });
+    const print = vi.fn();
+    vi.stubGlobal('print', print);
+    const { container } = renderIn(<Researcher onOpen={() => {}} />);
+
+    const count = await screen.findByLabelText('How many people?');
+    await userEvent.clear(count);
+    await userEvent.type(count, '6');
+    await userEvent.click(screen.getByRole('button', { name: 'Create the codes' }));
+    await waitFor(() => expect(sent).toEqual([{ count: 6, conditions: ['A', 'B', 'C'] }]));
+
+    await userEvent.click(screen.getByRole('button', { name: 'Print code slips (1)' }));
+    expect(print).toHaveBeenCalledTimes(1);
+    expect(container.querySelector('.slips')).toHaveTextContent('KTR-852');
+    expect(container.querySelector('.slips')).not.toHaveTextContent('H01');
+    act(() => void fireEvent(window, new Event('afterprint')));
+    expect(container.querySelector('.slips')).toBeNull();
+    expect(document.body).not.toHaveClass('printing-slips');
+  });
+
+  it('restores a backup and says what happened', async () => {
+    server({
+      'GET /api/study': () => answer(200, overview),
+      'POST /api/study/backup': () => answer(200, { added: 3, updated: 1, unchanged: 2, deleted: 1, conflicts: ['H07'] }),
+    });
+    renderIn(<Researcher onOpen={() => {}} />);
+    await userEvent.upload(await screen.findByLabelText('Restore a backup', { selector: 'input' }), new File(['zip'], 'yedek.zip', { type: 'application/zip' }));
+
+    expect(await screen.findByText('3 sessions added, 1 completed, 2 already here.')).toBeInTheDocument();
+    expect(screen.getByText(/1 sessions were deleted here before/)).toBeInTheDocument();
+    expect(screen.getByText(/H07/)).toBeInTheDocument();
+  });
+});
+
+describe('expert answers', () => {
+  const summary: ExpertSummary = {
+    needed: 3, total: 72, agreed: 1, split: 1, waiting: 70, approved: 0, locked: false,
+    people: [{ expert: 'U1', years: 12, answers: 2, outdated: 1 }],
+    agreement: { cases: 2, same: 0.667, kappa: 0.45, low: 0.2, high: 0.7 },
+    cases: [
+      { id: 'S01', booklet: 1, status: 'Agreed', answers: 3, votes: { callDoctor: 3, increaseMonitoring: 0, continueRoutine: 0 }, draft: 'CallDoctor', decision: 'CallDoctor', replacement: null, open: false, notes: [] },
+      { id: 'S02', booklet: 1, status: 'Split', answers: 3, votes: { callDoctor: 1, increaseMonitoring: 1, continueRoutine: 1 }, draft: 'CallDoctor', decision: null, replacement: 'Y03', open: true, notes: [{ expert: 'U1', text: 'Dose missing.', needsWork: true }] },
+    ],
+  };
+
+  it('shows the agreement and the cases that wait, and applies only after the question', async () => {
+    const calls = server({
+      'GET /api/study': () => answer(200, overview),
+      'GET /api/study/experts': () => answer(200, summary),
+      'POST /api/study/experts/apply': () => answer(200, { version: 'v1-uzman1', approved: 1, replaced: 1, open: 70, keptAs: 'x.json' }),
+    });
+    renderIn(<Researcher onOpen={() => {}} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Experts' }));
+
+    expect(await screen.findByText('0.45')).toBeInTheDocument();
+    expect(screen.getByText('moderate agreement.')).toBeInTheDocument();
+    const waiting = screen.getByRole('heading', { name: 'Cases waiting for you' }).closest('section')!;
+    expect(waiting).toHaveTextContent('S02');
+    expect(waiting).toHaveTextContent('Spare Y03 will take its place');
+    expect(waiting).not.toHaveTextContent('S01');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Write agreed answers into the case file' }));
+    expect(calls).not.toContain('POST /api/study/experts/apply');
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    expect(await screen.findByText(/Written: version v1-uzman1, 1 approved cases, 70 still waiting/)).toBeInTheDocument();
+  });
+
+  it('names the file that could not be read', async () => {
+    server({
+      'GET /api/study': () => answer(200, overview),
+      'GET /api/study/experts': () => answer(200, { ...summary, people: [], cases: [], agreement: null, agreed: 0, split: 0, waiting: 72 }),
+      'POST /api/study/experts': () => answer(400, { type: 'urn:baton:study:not-an-expert-file' }),
+    });
+    renderIn(<Researcher onOpen={() => {}} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Experts' }));
+    expect(await screen.findByText(/No file has been uploaded yet/)).toBeInTheDocument();
+    await userEvent.upload(screen.getByLabelText('Upload answer file', { selector: 'input' }), new File(['{}'], 'x.json', { type: 'application/json' }));
+    expect(await screen.findByText('x.json: it was not saved by this study’s expert form.')).toBeInTheDocument();
+  });
+});
+
+describe('assumption charts', () => {
+  const dot = (over: Partial<CheckPoint>): CheckPoint => ({ check: 'qq_people', panel: 'main:B', x: 0, y: 0, low: null, high: null, ...over });
+
+  it('draws one chart per check and part, and none for what could not be computed', () => {
+    const { container } = renderIn(
+      <Checks
+        num={(n, digits = 2) => n.toFixed(digits)}
+        points={[
+          ...[-1, 0, 1].map((v) => dot({ x: v, y: v * 1.1 })),
+          ...[-1, 0, 1].map((v) => dot({ panel: 'main:C', x: v, y: v })),
+          ...[-1, 0, 1].map((v) => dot({ check: 'differences', panel: 'useful:B|A', x: v, y: 2 + v, low: v - 0.5, high: v + 0.5 })),
+          ...[1, 2].map((v) => dot({ check: 'odds_steps', panel: 'B-wrong', x: v, y: 0.5, low: 0.2, high: 1.2 })),
+        ]}
+      />,
+    );
+    expect(screen.getAllByRole('img').map((i) => i.getAttribute('aria-label'))).toEqual([
+      'Person effects (Q-Q): Main model, concern',
+      'Person effects (Q-Q): Main model, AI alert',
+      'Paired differences: Most useful, concern − NEWS2',
+      'Effect at each step (OR): Wrong concern',
+    ]);
+    expect(container.innerHTML).not.toMatch(/NaN|Infinity/);
+  });
+});

@@ -23,7 +23,7 @@ public sealed record StudyRefusal(string Code, string Message);
 public sealed record StudyStartResult(StudySession? Session, StudyRefusal? Refusal);
 
 /// <summary>One participant's session. Only the participant code identifies them; no name is ever stored.</summary>
-public sealed class StudySession(string id, string code, IReadOnlyList<StudyCondition> conditions, IReadOnlyList<StudyTrial> trials, DateTimeOffset startedAt)
+public sealed class StudySession(string id, string code, IReadOnlyList<StudyCondition> conditions, IReadOnlyList<StudyTrial> trials, DateTimeOffset startedAt, string? version = null)
 {
     public string Id { get; } = id;
 
@@ -34,6 +34,12 @@ public sealed class StudySession(string id, string code, IReadOnlyList<StudyCond
     public IReadOnlyList<StudyTrial> Trials { get; } = trials;
 
     public DateTimeOffset StartedAt { get; } = startedAt;
+
+    /// <summary>The version of the case file the session was started with; null in sessions from before it was kept.</summary>
+    public string? Version { get; } = version;
+
+    /// <summary>Six characters that open this session on another device. They come from the id, so nothing more is stored.</summary>
+    public string JoinCode { get; } = StudyJoinCode.Of(id);
 
     public DateTimeOffset? ConsentAt { get; set; }
 
@@ -60,7 +66,7 @@ public sealed class StudySession(string id, string code, IReadOnlyList<StudyCond
 /// Study sessions, one JSON-lines file each in a folder. Every event is appended and flushed before the call returns, so a
 /// restart loses nothing; a new store reads the folder back.
 /// </summary>
-public sealed class StudyStore
+public sealed partial class StudyStore
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
 
@@ -68,21 +74,30 @@ public sealed class StudyStore
     private readonly StudyDefinition study;
     private readonly TimeProvider time;
     private readonly Dictionary<string, StudySession> sessions = new(StringComparer.Ordinal);
+    private readonly HashSet<string> deleted = new(StringComparer.Ordinal);
     private readonly Lock gate = new();
 
-    public StudyStore(string folder, StudyDefinition study, TimeProvider time)
+    public StudyStore(string folder, StudyDefinition study, TimeProvider time, string? backupFolder = null)
     {
         this.folder = folder;
+        this.backupFolder = string.IsNullOrWhiteSpace(backupFolder) ? null : backupFolder;
         this.study = study;
         this.time = time;
         Directory.CreateDirectory(folder);
+        if (File.Exists(DeletedPath))
+        {
+            deleted.UnionWith(File.ReadLines(DeletedPath).Where(l => l.Length > 0));
+        }
+
         foreach (var file in Directory.GetFiles(folder, "*.jsonl"))
         {
-            if (Replay(file) is { } session)
+            if (Replay(Path.GetFileNameWithoutExtension(file), File.ReadLines(file)) is { } session)
             {
                 sessions[session.Id] = session;
             }
         }
+
+        AutoBackup();
     }
 
     public IReadOnlyList<StudySession> Sessions
@@ -95,6 +110,14 @@ public sealed class StudyStore
             }
         }
     }
+
+    /// <summary>
+    /// The sessions the results are made of: those started with this version of the case file. After the cases change, older
+    /// sessions (a pilot) stay on the list but never mix with the new ones.
+    /// </summary>
+    public IReadOnlyList<StudySession> Current => Sessions.Where(IsCurrent).ToList();
+
+    public bool IsCurrent(StudySession session) => session?.Version == study.Version;
 
     public StudySession? Get(string id)
     {
@@ -117,7 +140,7 @@ public sealed class StudyStore
             && conditions.Contains(StudyCondition.A)
             && conditions.Contains(StudyCondition.B)
             && (study.OffersAi || !conditions.Contains(StudyCondition.C));
-        if (!valid)
+        if (!valid || (study.Plan?.Conditions is { } planned && planned != string.Concat(conditions!.Order())))
         {
             return new(null, new("bad-conditions", study.OffersAi ? "Choose A+B or A+B+C." : "Choose A+B (this case file has no AI alerts)."));
         }
@@ -132,8 +155,8 @@ public sealed class StudyStore
             var ordered = conditions.Order().ToList();
             var number = StudyAssignment.ParticipantNumber(code, sessions.Count + 1);
             var trials = StudyAssignment.Assign(study, ordered, code, number);
-            var session = new StudySession(Guid.NewGuid().ToString("N"), code, ordered, trials, time.GetUtcNow());
-            Append(session.Id, new Event("start", session.StartedAt) { Code = code, Conditions = ordered, Trials = [.. trials] });
+            var session = new StudySession(NewId(), code, ordered, trials, time.GetUtcNow(), study.Version);
+            Append(session.Id, new Event("start", session.StartedAt) { Code = code, Version = study.Version, Conditions = ordered, Trials = [.. trials] });
             sessions[session.Id] = session;
             return new(session, null);
         }
@@ -362,6 +385,7 @@ public sealed class StudyStore
             Append(id, new Event("closing", now) { Closing = closing });
             session.Closing = closing;
             session.FinishedAt = now;
+            AutoBackup();
             return null;
         }
     }
@@ -377,6 +401,11 @@ public sealed class StudyStore
             }
 
             File.Delete(PathOf(id));
+
+            // Remembered, so that restoring an older backup never brings a deleted participant back. The id is random.
+            deleted.Add(id);
+            File.AppendAllText(DeletedPath, id + "\n");
+            AutoBackup();
             return true;
         }
     }
@@ -387,18 +416,32 @@ public sealed class StudyStore
 
     private void Append(string id, Event e)
     {
-        using var stream = new FileStream(PathOf(id), FileMode.Append, FileAccess.Write, FileShare.Read);
+        using var stream = new FileStream(PathOf(id), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.Read);
+
+        // A crash can cut the last line short. The next event starts on its own line, or it would be lost with the cut one.
+        var cut = false;
+        if (stream.Length > 0)
+        {
+            stream.Seek(-1, SeekOrigin.End);
+            cut = stream.ReadByte() != '\n';
+        }
+
+        stream.Seek(0, SeekOrigin.End);
         using var writer = new StreamWriter(stream);
+        if (cut)
+        {
+            writer.WriteLine();
+        }
+
         writer.WriteLine(JsonSerializer.Serialize(e, Json));
         writer.Flush();
         stream.Flush(flushToDisk: true);
     }
 
-    private static StudySession? Replay(string file)
+    private static StudySession? Replay(string id, IEnumerable<string> lines)
     {
-        var id = Path.GetFileNameWithoutExtension(file);
         StudySession? session = null;
-        foreach (var line in File.ReadLines(file).Where(l => !string.IsNullOrWhiteSpace(l)))
+        foreach (var line in lines.Where(l => !string.IsNullOrWhiteSpace(l)))
         {
             Event? e;
             try
@@ -413,7 +456,7 @@ public sealed class StudyStore
             switch (e)
             {
                 case { Type: "start", Code: { } code, Conditions: { } conditions, Trials: { } trials }:
-                    session = new StudySession(id, code, conditions, trials, e.At);
+                    session = new StudySession(id, code, conditions, trials, e.At, e.Version);
                     break;
                 case { Type: "consent" } when session is not null:
                     if (e.Agreed == true)
@@ -449,6 +492,8 @@ public sealed class StudyStore
     private sealed record Event(string Type, DateTimeOffset At)
     {
         public string? Code { get; init; }
+
+        public string? Version { get; init; }
 
         public List<StudyCondition>? Conditions { get; init; }
 

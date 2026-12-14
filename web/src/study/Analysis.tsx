@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { analysisTexts, type AnalysisText } from '../i18n/analysis';
+import { fieldworkTexts } from '../i18n/fieldwork';
 import { useT } from '../i18n/LanguageProvider';
-import { runAnalysis, screenOf, type StudyAnalysis, type StudyCondition, type StudyReport, type StudyTest, type StudyTestLabel } from './studyClient';
+import { Checks } from './Checks';
+import { runAnalysis, screenOf, tablesUrl, type StudyAnalysis, type StudyCondition, type StudyReport, type StudyTest, type StudyTestLabel } from './studyClient';
 
 const marks = [0.05, 0.1, 0.25, 0.5, 1, 2, 4, 10, 20];
-const groups: StudyTestLabel[] = ['primary', 'secondary', 'robustness', 'exploratory', 'described'];
+const groups: StudyTestLabel[] = ['primary', 'secondary', 'robustness', 'assumption', 'exploratory', 'described'];
 const notNeeded = ['no_ai', 'none_removed'];
 const limit = 0.05;
 
@@ -19,7 +21,7 @@ function direction(r: StudyTest): 'up' | 'down' | null {
   if (r.effect === 'ranks') {
     return r.estimate < 0 ? 'up' : r.estimate > 0 ? 'down' : null; // rank 1 is first
   }
-  const same = r.effect === 'points' ? 0 : r.effect === 'share_first' ? 0.5 : 1;
+  const same = r.effect === 'points' ? 0 : r.effect.startsWith('share') ? 0.5 : 1;
   return r.estimate > same ? 'up' : r.estimate < same ? 'down' : null;
 }
 
@@ -30,6 +32,9 @@ function meaning(r: StudyTest, text: AnalysisText) {
   if (r.test === 'residuals') {
     return r.p < limit ? text.modelDoubt : text.modelFine;
   }
+  if (r.test === 'assumptions') {
+    return r.p < limit ? text.doubt : text.holds;
+  }
   if (r.contrast === 'overall') {
     return r.pHolm !== null && r.pHolm < limit ? text.overallFound : text.unclear;
   }
@@ -38,10 +43,10 @@ function meaning(r: StudyTest, text: AnalysisText) {
 }
 
 /** Runs every test of the analysis plan on the completed sessions; the main result first, as a chart and in numbers. */
-export function Analysis({ report }: { report: StudyReport }) {
+export function Analysis({ report, result, onResult }: { report: StudyReport; result: StudyAnalysis | null; onResult: (result: StudyAnalysis | null) => void }) {
   const { t, lang } = useT();
   const text = analysisTexts[lang];
-  const [result, setResult] = useState<StudyAnalysis | null>(null);
+  const field = fieldworkTexts[lang];
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -53,9 +58,9 @@ export function Analysis({ report }: { report: StudyReport }) {
     setBusy(true);
     setFailed(false);
     try {
-      setResult(await runAnalysis());
+      onResult(await runAnalysis());
     } catch {
-      setResult(null);
+      onResult(null);
       setFailed(true);
     } finally {
       setBusy(false);
@@ -72,6 +77,10 @@ export function Analysis({ report }: { report: StudyReport }) {
     const way = direction(r);
     return t.analysisVerdict(way === 'up' ? 'more' : way === 'down' ? 'fewer' : 'unclear');
   };
+
+  const warnings = tests.filter((r) => (r.test === 'assumptions' || r.test === 'residuals') && r.p !== null && r.p < limit).length;
+  const left = tests.filter((r) => !r.computed && !notNeeded.includes(r.reason)).length;
+  const answers = report.screens.reduce((sum, s) => sum + s.answers, 0);
 
   // A log axis: twice the odds and half the odds sit equally far from 1.
   const low = Math.max(0.05, Math.min(0.5, ...main.map((e) => e.ciLow)));
@@ -106,6 +115,22 @@ export function Analysis({ report }: { report: StudyReport }) {
             {report.plan && result.participants < report.plan.participants && <p>{t.analysisInterim(result.participants, report.plan.participants)}</p>}
             <p>{text.draft}</p>
           </div>
+          <section className="in-short" aria-labelledby="in-short">
+            <h3 id="in-short">{field.summaryTitle}</h3>
+            <p>{field.summaryLead(num(result.participants, 0), num(answers, 0))}</p>
+            <ul>
+              {main.map((e) => {
+                const way = direction(e);
+                return (
+                  <li key={`${e.part}/${e.contrast}`}>
+                    {field.summaryMain(e.contrast.charAt(0), e.part === 'right', way === 'up' ? 'more' : way === 'down' ? 'fewer' : 'unclear', num(e.estimate))}
+                  </li>
+                );
+              })}
+              <li>{field.summaryWarn(warnings)}</li>
+              {left > 0 && <li>{field.summaryLeft(left)}</li>}
+            </ul>
+          </section>
           {main.length > 0 && (
             <>
               <ul className="effects">
@@ -153,6 +178,12 @@ export function Analysis({ report }: { report: StudyReport }) {
                 ))}
             </section>
           ))}
+          <Checks points={result.checks} num={num} />
+          <p className="study-actions no-print">
+            <a className="btn" href={tablesUrl} download>
+              {field.tables}
+            </a>
+          </p>
           <p className="study-note small">
             {t.analysisRan(result.participants, new Date(result.ranAt).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' }))}
           </p>
@@ -171,6 +202,8 @@ interface TestResultProps {
 }
 
 function TestResult({ first, rows, text, num }: TestResultProps) {
+  const field = fieldworkTexts[useT().lang];
+  const partName = (part: string) => text.parts[part] ?? field.panels[part];
   const { asks, how } = text.tests[first.test];
   const tested = first.label !== 'described';
   const basis = rows.find((r) => r.people !== null);
@@ -223,7 +256,7 @@ function TestResult({ first, rows, text, num }: TestResultProps) {
                   <tr key={`${r.part}/${r.contrast}`}>
                     <th scope="row">
                       {r.contrast.split('|').map(side).join(' ↔ ')}
-                      {text.parts[r.part] && <small>{text.parts[r.part]}</small>}
+                      {partName(r.part) && <small>{partName(r.part)}</small>}
                     </th>
                     {r.computed ? (
                       <>

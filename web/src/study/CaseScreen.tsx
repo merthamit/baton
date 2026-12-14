@@ -5,6 +5,7 @@ import { floorTierOf, riskText, shapeOf, tierOf } from '../risk';
 import { Shape } from '../ui/Icon';
 import { Cue, EdgeLight } from './Cue';
 import { Explained } from './Explained';
+import { readDraft, usePageHidden, writeDraft } from './draft';
 import { Choices } from './fields';
 import { partMs } from './motion';
 import { Reveal, type RevealState } from './Reveal';
@@ -24,40 +25,65 @@ interface CaseScreenProps {
   progress?: ReactNode;
   /** The nurse stepped out (the leave page or its question is open): that time is not decision time. */
   away?: boolean;
+  /** Where the choices and the time so far are kept, so a reload goes on from them. The practice case keeps none. */
+  draft?: string;
   /** Saves the answer; resolves to an error message, or null when saved. */
   onSubmit: (answer: CaseAnswer) => Promise<string | null>;
 }
+
+/** The choices and, in milliseconds since the whole case was on screen, the time so far. */
+interface CaseDraft {
+  decision: StudyDecision | null;
+  worry: number | null;
+  confidence: number | null;
+  elapsed: number;
+  first: { decision: StudyDecision; ms: number } | null;
+  decidedMs: number | null;
+}
+const nothing: CaseDraft = { decision: null, worry: null, confidence: null, elapsed: 0, first: null, decidedMs: null };
+const keepEveryMs = 2000;
 
 /**
  * One study case: the patient, every set scored by the engine, the cue of this trial's condition (if any), then the
  * decision, how worried (0–10) and how sure. Decision time runs from the whole case on screen to the last decision press, in whole
  * milliseconds; the first decision pressed and its time are kept too. The parts come one at a time,
  * each large in front of the case for the same short time: NEWS2, the cue if there is one, then the patient. Decision
- * time starts when all of them are in their place, so a screen with one part more does not count as slower.
+ * time starts when all of them are in their place, so a screen with one part more does not count as slower. It stands still
+ * while the page cannot be seen or the nurse has stepped out, and goes on from where it was after a reload.
  */
-export function CaseScreen({ view, glossary = noTerms, heading, note, nextLabel, progress, away = false, onSubmit }: CaseScreenProps) {
+export function CaseScreen({ view, glossary = noTerms, heading, note, nextLabel, progress, away = false, draft, onSubmit }: CaseScreenProps) {
   const { t } = useT();
   const ids = { decision: useId(), confidence: useId() };
-  const [decision, setDecision] = useState<StudyDecision | null>(null);
-  const [worry, setWorry] = useState<number | null>(null);
-  const [confidence, setConfidence] = useState<number | null>(null);
+  const kept = useRef<CaseDraft>(nothing);
+  const [decision, setDecision] = useState<StudyDecision | null>(() => (kept.current = { ...nothing, ...readDraft<CaseDraft>(draft) }).decision);
+  const [worry, setWorry] = useState(kept.current.worry);
+  const [confidence, setConfidence] = useState(kept.current.confidence);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const shownAt = useRef<number | null>(null);
-  const first = useRef<{ decision: StudyDecision; at: number } | null>(null);
-  const decidedAt = useRef<number | null>(null);
-  const awayMs = useRef(0);
   const [step, setStep] = useState(0);
+  const stopped = usePageHidden() || away;
+  const stoppedAt = useRef<number | null>(null);
+
+  /** Decision time so far. It stands still while stopped. */
+  const elapsed = () => (shownAt.current === null ? kept.current.elapsed : Math.max(0, Math.round((stoppedAt.current ?? performance.now()) - shownAt.current)));
+  const keep = (change: Partial<CaseDraft> = {}) => {
+    kept.current = { ...kept.current, elapsed: elapsed(), ...change };
+    writeDraft(draft, kept.current);
+  };
 
   useEffect(() => {
-    if (!away) {
+    if (!stopped) {
       return;
     }
-    const left = performance.now();
+    stoppedAt.current = performance.now();
     return () => {
-      awayMs.current += performance.now() - left;
+      if (shownAt.current !== null && stoppedAt.current !== null) {
+        shownAt.current += performance.now() - Math.max(stoppedAt.current, shownAt.current);
+      }
+      stoppedAt.current = null;
     };
-  }, [away]);
+  }, [stopped]);
 
   const latest = view.points.at(-1) ?? null;
   const tier = tierOf(latest) ?? floorTierOf(latest);
@@ -75,40 +101,62 @@ export function CaseScreen({ view, glossary = noTerms, heading, note, nextLabel,
       const timer = setTimeout(() => setStep((n) => n + 1), partMs);
       return () => clearTimeout(timer);
     }
-    shownAt.current = performance.now();
+    const start = () => {
+      shownAt.current = performance.now() - kept.current.elapsed;
+    };
+    start();
     // Measured from the frame the whole case is painted in, where the browser offers it.
     if (typeof requestAnimationFrame === 'function') {
-      const frame = requestAnimationFrame(() => {
-        shownAt.current = performance.now();
-      });
+      const frame = requestAnimationFrame(start);
       return () => cancelAnimationFrame(frame);
     }
     return undefined;
   }, [step, complete]);
 
+  // The time is kept every few seconds and when the page goes away, so a crash costs at most those seconds.
+  useEffect(() => {
+    if (!complete || !draft) {
+      return undefined;
+    }
+    const save = () => keep();
+    const timer = setInterval(save, keepEveryMs);
+    window.addEventListener('pagehide', save);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('pagehide', save);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keep reads refs only
+  }, [complete, draft]);
+
   const choose = (d: StudyDecision) => {
     setDecision(d);
-    const now = performance.now() - awayMs.current;
-    first.current ??= { decision: d, at: now };
-    decidedAt.current = now;
+    const ms = elapsed();
+    keep({ decision: d, decidedMs: ms, first: kept.current.first ?? { decision: d, ms } });
+  };
+  const chooseWorry = (value: number) => {
+    setWorry(value);
+    keep({ worry: value });
+  };
+  const chooseConfidence = (value: number) => {
+    setConfidence(value);
+    keep({ confidence: value });
   };
 
   const submit = async () => {
     if (!decision || worry === null || !confidence || saving) {
       return;
     }
-    const sinceShown = (at: number) => Math.max(0, Math.round(at - (shownAt.current ?? at)));
-    const decided = decidedAt.current ?? performance.now();
-    const opening = first.current ?? { decision, at: decided };
+    const decided = kept.current.decidedMs ?? elapsed();
+    const opening = kept.current.first ?? { decision, ms: decided };
     setSaving(true);
     setError(null);
     const problem = await onSubmit({
       decision,
       worry,
       confidence,
-      rtMs: sinceShown(decided),
+      rtMs: decided,
       firstDecision: opening.decision,
-      firstRtMs: sinceShown(opening.at),
+      firstRtMs: opening.ms,
     });
     setSaving(false);
     setError(problem);
@@ -196,7 +244,7 @@ export function CaseScreen({ view, glossary = noTerms, heading, note, nextLabel,
               question={t.studyWorryQ}
               columns={11}
               value={worry}
-              onChange={setWorry}
+              onChange={chooseWorry}
               options={[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((value) => ({ value, label: value }))}
               ends={t.studyWorryEnds}
               fills
@@ -207,7 +255,7 @@ export function CaseScreen({ view, glossary = noTerms, heading, note, nextLabel,
               <div className="choices choices-5">
                 {[1, 2, 3, 4, 5].map((n) => (
                   <label key={n} className="choice">
-                    <input type="radio" name={`${ids.confidence}-confidence`} value={n} checked={confidence === n} onChange={() => setConfidence(n)} />
+                    <input type="radio" name={`${ids.confidence}-confidence`} value={n} checked={confidence === n} onChange={() => chooseConfidence(n)} />
                     <span className="choice-stack">
                       <span className="mono choice-n">{n}</span>
                       <span>{t.studyConfidenceName(n)}</span>

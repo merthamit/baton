@@ -12,7 +12,10 @@ public sealed record StudyTest(
     string Test, string Label, string Part, string Contrast, string Effect, double? Estimate, double? CiLow, double? CiHigh,
     string Statistic, double? P, double? PHolm, int? People, int? Answers, double? Sd, bool Computed, string Reason, string Detail);
 
-public sealed record StudyAnalysis(int Participants, DateTimeOffset RanAt, IReadOnlyList<StudyTest> Tests);
+/// <summary>One dot or bar of a check chart: a model's assumption as the eye judges it (research/analysis/R/checks.R).</summary>
+public sealed record StudyCheckPoint(string Check, string Panel, double X, double Y, double? Low, double? High);
+
+public sealed record StudyAnalysis(int Participants, DateTimeOffset RanAt, IReadOnlyList<StudyTest> Tests, IReadOnlyList<StudyCheckPoint> Checks);
 
 public sealed record StudyAnalysisResult(StudyAnalysis? Analysis, StudyRefusal? Refusal);
 
@@ -29,6 +32,9 @@ public sealed class StudyAnalyst(string? rscript, string? folder, TimeProvider t
     private static readonly TimeSpan Limit = TimeSpan.FromMinutes(5);
 
     private readonly SemaphoreSlim one = new(1, 1);
+
+    /// <summary>The last run's tables and summary as one zip, for the paper; null before the first run.</summary>
+    public byte[]? Tables { get; private set; }
 
     /// <summary>The sessions are invented (Baton:StudyMadeUp): every result is marked as such.</summary>
     public bool MadeUp => madeUp;
@@ -57,9 +63,17 @@ public sealed class StudyAnalyst(string? rscript, string? folder, TimeProvider t
         {
             var data = Path.Combine(work, "export.csv");
             await File.WriteAllTextAsync(data, StudyCsv.Write(study, sessions, ExportVersion), cancel);
-            return await Execute(data, work, cancel)
-                ? new(new(completed, time.GetUtcNow(), Read(work)), null)
-                : new(null, new("analysis-failed", "R could not finish the analysis."));
+            if (!await Execute(data, work, cancel))
+            {
+                return new(null, new("analysis-failed", "R could not finish the analysis."));
+            }
+
+            File.Delete(data); // the raw answers have their own download
+            var tables = Path.Combine(Path.GetTempPath(), $"{Path.GetFileName(work)}.zip");
+            System.IO.Compression.ZipFile.CreateFromDirectory(work, tables);
+            Tables = await File.ReadAllBytesAsync(tables, cancel);
+            File.Delete(tables);
+            return new(new(completed, time.GetUtcNow(), Read(work), ReadChecks(work)), null);
         }
         finally
         {
@@ -78,6 +92,44 @@ public sealed class StudyAnalyst(string? rscript, string? folder, TimeProvider t
                 Text(r["statistic"]), Maybe(r["p_raw"]), Maybe(r["p_holm"]), (int?)Maybe(r["people"]), (int?)Maybe(r["answers"]), Maybe(r["sd"]),
                 r["status"] == "ok", Text(r["reason"]), Text(r["detail"])))
             .ToList();
+
+    /// <summary>checks.csv: the dots of the assumption charts; empty when R could not draw any.</summary>
+    public static IReadOnlyList<StudyCheckPoint> ReadChecks(string folder)
+    {
+        var path = Path.Combine(folder, "checks.csv");
+        return !File.Exists(path)
+            ? []
+            : Rows(path)
+                .Where(r => Maybe(r["x"]) is not null && Maybe(r["y"]) is not null)
+                .Select(r => new StudyCheckPoint(r["check"], Text(r["panel"]), Maybe(r["x"])!.Value, Maybe(r["y"])!.Value, Maybe(r["low"]), Maybe(r["high"])))
+                .ToList();
+    }
+
+    /// <summary>
+    /// Rscript: the configured one, else an R folder delivered beside Baton, else the newest R installed on this Windows
+    /// computer. Null when there is none.
+    /// </summary>
+    public static string? FindRscript(string? configured, string contentRoot)
+    {
+        if (!string.IsNullOrWhiteSpace(configured))
+        {
+            return configured;
+        }
+
+        var beside = Path.GetFullPath(Path.Combine(contentRoot, "..", "R", "bin", "Rscript.exe"));
+        if (File.Exists(beside))
+        {
+            return beside;
+        }
+
+        var installed = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "R");
+        return !OperatingSystem.IsWindows() || !Directory.Exists(installed)
+            ? null
+            : Directory.GetDirectories(installed, "R-*")
+                .OrderByDescending(d => Version.TryParse(Path.GetFileName(d)[2..], out var v) ? v : new Version(0, 0))
+                .Select(d => Path.Combine(d, "bin", "Rscript.exe"))
+                .FirstOrDefault(File.Exists);
+    }
 
     private async Task<bool> Execute(string data, string output, CancellationToken cancel)
     {

@@ -4,7 +4,7 @@ import { Analysis } from './Analysis';
 import { LineChart, type Line } from './LineChart';
 import { useSeen } from './motion';
 import { CaseSquares } from './Split';
-import { fetchReport, screenOf, type ReportScreen, type ReportTally, type StudyCondition, type StudyReport } from './studyClient';
+import { fetchReport, screenOf, type StudyAnalysis, type ReportScreen, type ReportTally, type StudyCondition, type StudyReport } from './studyClient';
 
 const percent = (part: number, whole: number) => Math.round((100 * part) / whole);
 
@@ -74,7 +74,7 @@ function Bars({ bars, baseline }: { bars: Bar[]; baseline: number | null }) {
 }
 
 /** The researcher's report: the completed sessions counted and averaged by the server. Descriptive; the test is the R model. */
-export function Report() {
+export function Report({ analysis, onAnalysis }: { analysis: StudyAnalysis | null; onAnalysis: (result: StudyAnalysis | null) => void }) {
   const { t, lang } = useT();
   const [report, setReport] = useState<StudyReport | null>(null);
   const [failed, setFailed] = useState(false);
@@ -180,7 +180,7 @@ export function Report() {
             </section>
           </div>
 
-          <Analysis report={report} />
+          <Analysis report={report} result={analysis} onResult={onAnalysis} />
 
           <section className="study-card">
             <h2>{t.reportEachTitle}</h2>

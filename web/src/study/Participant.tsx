@@ -3,9 +3,11 @@ import { ApiError } from '../api/client';
 import { useT } from '../i18n/LanguageProvider';
 import { CaseScreen } from './CaseScreen';
 import { Closing } from './Closing';
+import { clearDrafts, draftKey } from './draft';
 import { Instructions } from './Instructions';
 import { ProfileForm } from './ProfileForm';
 import { Questionnaires } from './Questionnaires';
+import { Scene } from './Scene';
 import { CaseSquares, Split } from './Split';
 import { motionAllowed } from './motion';
 import { Syringe } from './Syringe';
@@ -55,6 +57,11 @@ export function Participant({ sessionId, away, onOver }: { sessionId: string; aw
   // Over: finished, declined or deleted. Then there is nothing left to leave or delete here.
   const over = problem === 'gone' || (view !== null && view.status !== 'InProgress');
   useEffect(() => onOver?.(over), [over, onOver]);
+  useEffect(() => {
+    if (over) {
+      clearDrafts(sessionId);
+    }
+  }, [over, sessionId]);
 
   // The page starts at the top for every new step, so the patient line is read first.
   const step = view ? [view.status, view.consented, view.profiled, instructed, practiced, view.answered, recorded, rested, view.questionnairesDone].join('-') : '';
@@ -84,7 +91,7 @@ export function Participant({ sessionId, away, onOver }: { sessionId: string; aw
   if (view.status === 'Completed') {
     return (
       <div className="study-end">
-        <Syringe from={0.5} to={1} />
+        <Scene name="dawn" />
         <p>
           <strong>{t.studyThanks}</strong>
         </p>
@@ -110,7 +117,7 @@ export function Participant({ sessionId, away, onOver }: { sessionId: string; aw
     };
     return (
       <article className="study-case">
-        <Split title={t.studyConsentTitle} art={<Syringe from={1} to={0} />}>
+        <Split title={t.studyConsentTitle} art={<Scene name="evening" />}>
           <p className="study-consent">{view.consent}</p>
           {consentError && (
             <p className="study-error" role="alert">
@@ -131,13 +138,15 @@ export function Participant({ sessionId, away, onOver }: { sessionId: string; aw
   }
 
   // Saves a step and moves on. A 409 means it was already saved (a second tab, a retried request): go on from the server's state.
-  const save = async (send: () => Promise<void>, change: Partial<StudySessionView>) => {
+  const save = async (step: string, send: () => Promise<void>, change: Partial<StudySessionView>) => {
     try {
       await send();
+      clearDrafts(sessionId, step);
       setView({ ...view, ...change });
       return null;
     } catch (e) {
       if (e instanceof ApiError && e.status === 409) {
+        clearDrafts(sessionId, step);
         await load();
         return null;
       }
@@ -146,7 +155,7 @@ export function Participant({ sessionId, away, onOver }: { sessionId: string; aw
   };
 
   if (!view.profiled) {
-    return <ProfileForm onSubmit={(profile) => save(() => sendProfile(sessionId, profile), { profiled: true })} />;
+    return <ProfileForm draft={draftKey(sessionId, 'profile')} onSubmit={(profile) => save('profile', () => sendProfile(sessionId, profile), { profiled: true })} />;
   }
 
   const screens: StudyScreen[] = ['News2'];
@@ -188,7 +197,7 @@ export function Participant({ sessionId, away, onOver }: { sessionId: string; aw
           title={t.studyBreakTitle}
           art={
             <>
-              <Syringe from={0} to={view.answered / view.total} />
+              <Scene name="tea" />
               <CaseSquares done={view.answered} total={view.total} breakAfter={view.breakAfter} />
             </>
           }
@@ -226,11 +235,12 @@ export function Participant({ sessionId, away, onOver }: { sessionId: string; aw
         key={trial.index}
         view={trial.case}
         away={away}
+        draft={draftKey(sessionId, `case-${trial.index}`)}
         glossary={view.glossary}
         heading={t.studyProgress(trial.index + 1, view.total)}
         progress={<CaseSquares done={view.answered} total={view.total} breakAfter={view.breakAfter} />}
         onSubmit={async (answer) => {
-          const problem = await save(async () => {
+          const problem = await save(`case-${trial.index}`, async () => {
             await answerCase(sessionId, { trialIndex: trial.index, ...answer });
             if (motionAllowed()) {
               setRecorded(true);
@@ -249,18 +259,19 @@ export function Participant({ sessionId, away, onOver }: { sessionId: string; aw
       <Questionnaires
         sus={view.sus}
         tlx={view.tlx}
-        onSubmit={(sus, tlx) => save(() => sendQuestionnaires(sessionId, sus, tlx), { questionnairesDone: true })}
+        draft={draftKey(sessionId, 'questionnaires')}
+        onSubmit={(sus, tlx) => save('questionnaires', () => sendQuestionnaires(sessionId, sus, tlx), { questionnairesDone: true })}
       />
     );
   }
 
   // The explanation at the end is given only for a completed session, so the finished session is fetched again.
   const finish = async (closing: StudyClosing) => {
-    const problem = await save(() => sendClosing(sessionId, closing), {});
+    const problem = await save('closing', () => sendClosing(sessionId, closing), {});
     if (problem === null) {
       await load();
     }
     return problem;
   };
-  return <Closing screens={screens} onSubmit={finish} />;
+  return <Closing screens={screens} draft={draftKey(sessionId, 'closing')} onSubmit={finish} />;
 }

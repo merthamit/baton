@@ -60,7 +60,11 @@ public sealed record StudyCase(
     IReadOnlyList<StudyObservation> Observations,
     StudyConcern? Concern,
     StudyAiAlert? AiAlert,
-    StudyDecision ExpertDecision);
+    StudyDecision ExpertDecision,
+    StudyExpertReview? Experts = null);
+
+/// <summary>How many experts answered a case and how many of them chose its <c>ExpertDecision</c>. Missing until they have.</summary>
+public sealed record StudyExpertReview(int Answers, int Agreed);
 
 public sealed record StudyTlxItem(string Key, StudyText Label, StudyText Low, StudyText High);
 
@@ -68,7 +72,8 @@ public sealed record StudyTlxItem(string Key, StudyText Label, StudyText Low, St
 public sealed record StudyPower(int Participants, int RightCue, int WrongCue);
 
 /// <summary>How many participants the study aims for and why; shown on the researcher's report, never to a participant.</summary>
-public sealed record StudyPlan(int Participants, IReadOnlyList<StudyPower>? Power = null);
+/// <param name="Conditions">The screens every participant gets ("ABC" or "AB"); with it no other set can be started.</param>
+public sealed record StudyPlan(int Participants, IReadOnlyList<StudyPower>? Power = null, string? Conditions = null);
 
 /// <param name="Practice">One practice case per kind of screen, in order: NEWS2 only, with a concern, with an AI alert.</param>
 /// <param name="BreakHalfway">
@@ -78,6 +83,7 @@ public sealed record StudyPlan(int Participants, IReadOnlyList<StudyPower>? Powe
 /// The cases in file order are split into this many equal booklets and each participant answers one: more cases in the study
 /// without a longer session. Balance each booklet.
 /// </param>
+/// <param name="Spares">Extra cases for the experts: one takes the place of a case they do not agree on. Never shown to a participant.</param>
 /// <param name="Debrief">
 /// What the consent text did not say because knowing it could change the answers. Shown after the last page, never earlier.
 /// </param>
@@ -93,7 +99,8 @@ public sealed record StudyDefinition(
     bool BreakHalfway = false,
     StudyPlan? Plan = null,
     StudyText? Debrief = null,
-    int Booklets = 1)
+    int Booklets = 1,
+    IReadOnlyList<StudyCase>? Spares = null)
 {
     public static readonly IReadOnlyList<string> TlxKeys = ["mental", "physical", "temporal", "performance", "effort", "frustration"];
 
@@ -165,7 +172,7 @@ public sealed record StudyDefinition(
             yield return "At least two cases are needed.";
         }
 
-        foreach (var id in Cases.Select(c => c.Id).Concat(Practice.Select(c => c.Id)).GroupBy(id => id, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1))
+        foreach (var id in Cases.Concat(Practice).Concat(Spares ?? []).Select(c => c.Id).GroupBy(id => id, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1))
         {
             yield return $"Duplicate case id '{id.Key}'.";
         }
@@ -186,6 +193,11 @@ public sealed record StudyDefinition(
         if (Plan is { } plan && (plan.Participants < 1 || (plan.Power ?? []).Any(p => p.Participants < 1 || p.RightCue is < 0 or > 100 || p.WrongCue is < 0 or > 100)))
         {
             yield return "The plan needs a positive number of participants and percentages from 0 to 100.";
+        }
+
+        if (Plan?.Conditions is { } set && set != "AB" && !(set == "ABC" && Cases.Count > 0 && OffersAi))
+        {
+            yield return "The plan's conditions are AB, or ABC when every case has an AI alert.";
         }
 
         var kinds = Cases.Count > 0 && OffersAi ? 3 : 2;
@@ -209,7 +221,7 @@ public sealed record StudyDefinition(
             yield return problem;
         }
 
-        foreach (var problem in Cases.SelectMany(c => CaseProblems(c, needsConcern: true)))
+        foreach (var problem in Cases.Concat(Spares ?? []).SelectMany(c => CaseProblems(c, needsConcern: true)))
         {
             yield return problem;
         }

@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hemşire kılavuzu</title>
+<style>
+:root { color-scheme: light; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #f3f1fc; color: #17152c; font: 16px/1.5 'Segoe UI', system-ui, sans-serif; }
+main { max-width: 820px; margin: 0 auto; padding: 28px 20px 40px; }
+h1 { margin: 0 0 4px; font-size: 1.9rem; color: #3a28b8; }
+h2 { margin: 22px 0 6px; font-size: 1.15rem; }
+p, ol, ul { margin: 6px 0; }
+ol, ul { padding-left: 1.4em; }
+li { margin: 4px 0; }
+.box { margin: 14px 0; padding: 12px 16px; border: 1px solid #dcd8ee; border-radius: 14px; background: #fff; }
+button { float: right; padding: 8px 16px; border: 0; border-radius: 10px; background: #5b45ee; color: #fff; font: inherit; cursor: pointer; }
+@page { size: A4; margin: 13mm; }
+@media print {
+  body { background: #fff; font-size: 10pt; line-height: 1.33; }
+  main { max-width: none; padding: 0; }
+  h1 { font-size: 16pt; }
+  h2 { margin: 8px 0 1px; font-size: 11pt; }
+  p, ol, ul { margin: 2px 0; }
+  li { margin: 1px 0; }
+  .box { margin: 7px 0; padding: 5px 10px; }
+  button { display: none; }
+}
+</style>
+</head>
+<body>
+<main>
+<button type="button" onclick="print()">Yazdır</button>
+<h1>Hemşire kılavuzu</h1>
+<p>Çalışmaya zaman ayırdığınız için teşekkürler. Bu bir sınav değil; sizin kararınızı merak ediyoruz.</p>
+<ol>
+<li>Araştırmacının verdiği <b>giriş kodunu</b> yazın. Adınız istenmez.</li>
+<li>Kısa açıklamayı okuyun. Katılmak istiyorsanız onaylayın, beş kısa soruyu yanıtlayın.</li>
+<li>Önce alıştırma vakaları gelir; bunlar kaydedilmez.</li>
+<li>Sonra 24 uydurma hasta gelir. Her birinde üç şey seçersiniz: <b>ne yaparsınız, ne kadar endişelisiniz, ne kadar eminsiniz.</b></li>
+<li>Ortada bir ara vardır. Çayınızı alın, hazır olunca devam edin.</li>
+<li>Sonda ekranlar hakkında birkaç soru bulunur.</li>
+</ol>
+<div class="box">
+<ul>
+<li>Geri sayım yoktur ama kararınızın süresi ölçülür. Bir vakadayken başka işe geçmeyin; gerekirse “Testten çık” deyin.</li>
+<li>Altı noktalı kelimelere basınca anlamı açılır.</li>
+<li>Elektrik ya da bağlantı kesilirse korkmayın. Aynı kodla kaldığınız yerden sürersiniz.</li>
+<li>Vakaları çalışma bitene kadar arkadaşlarınızla konuşmayın.</li>
+<li>İstediğiniz anda çıkabilir ya da “Testi sil” ile bütün yanıtlarınızı silebilirsiniz.</li>
+</ul>
+</div>
+</main>
+</body>
+</html>
