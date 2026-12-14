@@ -51,6 +51,8 @@ export interface StudyOverview {
   approved: number;
   madeUp: boolean;
   backedUpAt: string | null;
+  /** What only an earlier automatic copy still holds, and the file to restore it from. */
+  lost: { sessions: number; experts: number; file: string } | null;
   /** Where tablets on the same network find the study; empty when only this computer can. */
   joinAddresses: string[];
 }
@@ -69,6 +71,11 @@ export interface ExpertCase {
   replacement: string | null;
   open: boolean;
   notes: { expert: string; text: string; needsWork: boolean }[];
+  /** Experts who called the case realistic, of those who answered that. */
+  realistic: number;
+  realisticAnswers: number;
+  /** What the draft was compared with. Only the researcher sees it. */
+  sources: { kind: 'guideline' | 'case'; title: string; url: string; year: number | null; by: string | null }[];
 }
 
 export interface ExpertSummary {
@@ -82,6 +89,9 @@ export interface ExpertSummary {
   agreement: { cases: number; same: number; kappa: number | null; low: number | null; high: number | null } | null;
   cases: ExpertCase[];
   locked: boolean;
+  realism: { answers: number; yes: number; notAnswered: number; cases: number; allYes: number; mostlyNo: number };
+  /** Booklets whose right and wrong cues are no longer equal in number since the experts set the key. */
+  uneven: { booklet: number; right: number; wrong: number }[];
 }
 
 export interface Restored {
@@ -109,6 +119,8 @@ export interface CaseView {
 export interface StudySessionView {
   sessionId: string;
   status: StudyStatus;
+  /** The cases have changed under this session: it takes no more answers. */
+  stopped?: boolean;
   consented: boolean;
   /** The five questions about the participant are answered. */
   profiled: boolean;
@@ -138,6 +150,9 @@ export interface CaseAnswer {
   /** The first decision pressed and its time; both differ from the final ones when the nurse changed their mind. */
   firstDecision: StudyDecision;
   firstRtMs: number;
+  /** How often "What is NEWS2?" was opened during the case, and for how long in all. */
+  infoOpens: number;
+  infoMs: number;
 }
 
 export interface StudyProfile {
@@ -181,7 +196,8 @@ export async function restoreBackup(file: File): Promise<Restored> {
 }
 
 export const fetchExperts = () => send<ExpertSummary>('/api/study/experts');
-export const expertFormUrl = (booklet?: number) => `/api/study/experts/form.html${booklet ? `?booklet=${booklet}` : ''}`;
+/** The form for one of several experts who share the cases, or with every case. */
+export const expertFormUrl = (expert?: number, experts?: number) => `/api/study/experts/form.html${expert ? `?expert=${expert}&experts=${experts}` : ''}`;
 export const addExpertFile = (text: string) => send<void>('/api/study/experts', { method: 'POST', body: text });
 export const removeExpert = (expert: string) => send<void>(`/api/study/experts/${encodeURIComponent(expert)}`, { method: 'DELETE' });
 export const applyExperts = () => send<{ version: string; approved: number; replaced: number; open: number; keptAs: string }>('/api/study/experts/apply', { method: 'POST' });
@@ -247,9 +263,25 @@ export interface StudyReport {
   people: { participant: string; finishedAt: string; screens: ReportTally[] }[];
   /** The cases in the order they were seen, a few at a time, over everyone. */
   stretches: { from: number; to: number; screens: ReportTally[] }[];
+  reliance: ReportReliance[];
+  /** Cases given out and never answered, over everybody who agreed. They are in no other number. */
+  blanks: { people: number; unfinished: number; cases: number; answered: number; unanswered: number; byScreen: Record<string, number> };
   canAnalyse: boolean;
   /** The sessions are invented; nothing here is a finding. */
   madeUp: boolean;
+}
+
+/** How often a wrong cue was followed and a right one rejected, beside the same decision on the same cases without the cue. */
+export interface ReportReliance {
+  condition: StudyCondition;
+  wrong: number;
+  wrongFollowed: number;
+  wrongOnA: number;
+  wrongOnAChosen: number;
+  right: number;
+  rightRejected: number;
+  rightOnA: number;
+  rightOnANotChosen: number;
 }
 
 export interface ReportTally {
@@ -261,7 +293,7 @@ export interface ReportTally {
 /** The tests of research/analysis/R/tests.R. */
 export type StudyTestId =
   | 'main' | 'decision' | 'worry' | 'time' | 'cues' | 'following' | 'confidence' | 'ranking' | 'perceived' | 'case_type' | 'order' | 'long' | 'people'
-  | 'residuals' | 'assumptions' | 'time_people' | 'signs' | 'confidence_mean' | 'worry_mean' | 'experience' | 'trust' | 'forms' | 'changes';
+  | 'residuals' | 'assumptions' | 'time_people' | 'signs' | 'confidence_mean' | 'worry_mean' | 'experience' | 'trust' | 'carryover' | 'halves' | 'reliance' | 'info' | 'forms' | 'changes';
 export type StudyTestLabel = 'primary' | 'secondary' | 'robustness' | 'assumption' | 'exploratory' | 'described';
 export type StudyEffectKind =
   | 'odds_ratio' | 'ratio_of_odds_ratios' | 'time_ratio' | 'share_first' | 'share_above' | 'ranks' | 'points' | 'kendall_w' | 'check' | 'share' | 'mean' | 'sd' | 'r2';

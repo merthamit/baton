@@ -180,6 +180,7 @@ test_assumptions <- function(data) {
 
   add("worry", "uniformity", function() {
     fit <- worry_model(data)
+    set.seed(1)  # DHARMa draws other numbers when the session has no random state yet, whatever its own seed says
     residuals <- DHARMa::simulateResiduals(fit$fit, n = 500, seed = 1)
     test <- suppressWarnings(DHARMa::testUniformity(residuals, plot = FALSE))
     list(p = test$p.value, statistic = sprintf("D = %.3f", test$statistic))

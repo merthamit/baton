@@ -67,6 +67,38 @@ public class StudyReportTests(WebApplicationFactory<Program> factory) : IClassFi
     }
 
     [Fact]
+    public void Following_a_wrong_cue_and_rejecting_a_right_one_stand_beside_the_same_cases_without_the_cue()
+    {
+        var study = Study; // cases 1 and 2 have a right cue (IncreaseMonitoring), 3 and 4 a wrong one (CallDoctor)
+        const StudyDecision more = StudyDecision.IncreaseMonitoring, call = StudyDecision.CallDoctor, plan = StudyDecision.ContinueRoutine;
+        var one = Session(study, "H01", (StudyCondition.B, plan, 10), (StudyCondition.A, more, 10), (StudyCondition.B, call, 10), (StudyCondition.A, call, 10));
+        var two = Session(study, "H02", (StudyCondition.A, plan, 10), (StudyCondition.B, more, 10), (StudyCondition.A, more, 10), (StudyCondition.B, plan, 10));
+
+        var found = Assert.Single(StudyReport.Of(study, [one, two]).Reliance);
+
+        // Wrong on B: called (followed) and plan (wrong, yet not followed). Wrong on A: one called anyway.
+        Assert.Equal(new StudyReliance(StudyCondition.B, Wrong: 2, WrongFollowed: 1, WrongOnA: 2, WrongOnAChosen: 1, Right: 2, RightRejected: 1, RightOnA: 2, RightOnANotChosen: 1), found);
+    }
+
+    [Fact]
+    public void Cases_left_blank_are_counted_apart_and_change_no_other_number()
+    {
+        var study = Study;
+        var half = Full(study);
+        half = new StudySession("H02", "H02", half.Conditions, half.Trials, At) { ConsentAt = At, Profile = StudySamples.Profile, Answers = { [0] = half.Answers[0] } };
+        var prepared = new StudySession("H03", "H03", half.Conditions, half.Trials, At);
+        var done = Full(study);
+        done.ConsentAt = At;
+
+        var report = StudyReport.Of(study, [done, half, prepared]);
+
+        Assert.Equal((2, 1, 8, 5, 3), (report.Blanks.People, report.Blanks.Unfinished, report.Blanks.Cases, report.Blanks.Answered, report.Blanks.Unanswered));
+        Assert.Equal((1, 2), (report.Blanks.ByScreen["A"], report.Blanks.ByScreen["B"]));
+        Assert.Equal(StudyReport.Of(study, [done]).Reliance, report.Reliance);
+        Assert.Equal(StudyReport.Of(study, [done]).Screens, report.Screens);
+    }
+
+    [Fact]
     public void The_questionnaires_are_averaged_and_the_profile_is_counted()
     {
         var study = Study;

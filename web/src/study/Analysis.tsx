@@ -202,11 +202,17 @@ interface TestResultProps {
 }
 
 function TestResult({ first, rows, text, num }: TestResultProps) {
-  const field = fieldworkTexts[useT().lang];
+  const { lang } = useT();
+  const field = fieldworkTexts[lang];
   const partName = (part: string) => text.parts[part] ?? field.panels[part];
   const { asks, how } = text.tests[first.test];
   const tested = first.label !== 'described';
   const basis = rows.find((r) => r.people !== null);
+  // "F(4, 1723.0) = 0.50" comes from R as text: whole numbers without ".0", and in Turkish a comma for decimals.
+  const figures = (statistic: string) => {
+    const short = statistic.replace(/(\d)\.0(?!\d)/g, '$1');
+    return lang === 'tr' ? short.replace(/(\d)\.(\d)/g, '$1,$2').replace(/, (?=\d)/g, '; ') : short;
+  };
   const singular = rows.some((r) => r.computed && r.detail.includes('singular'));
 
   const side = (key: string) => (key === 'overall' ? text.overall : (text.sides[key] ?? key));
@@ -236,53 +242,51 @@ function TestResult({ first, rows, text, num }: TestResultProps) {
         <p>{why(first)}</p>
       ) : (
         <div className="plan-numbers">
-          <div className="tablewrap">
-            <table className="study-table plan-table">
-              <thead>
-                <tr>
-                  <th scope="col">{text.colCompared}</th>
-                  <th scope="col">{text.colEffect}</th>
-                  {tested && (
+          <table className="study-table plan-table">
+            <thead>
+              <tr>
+                <th scope="col">{text.colCompared}</th>
+                <th scope="col">{text.colEffect}</th>
+                {tested && (
+                  <>
+                    <th scope="col">{text.colP}</th>
+                    <th scope="col">{text.colHolm}</th>
+                    <th scope="col">{text.colMeaning}</th>
+                  </>
+                )}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={`${r.part}/${r.contrast}`}>
+                  <th scope="row">
+                    {r.contrast.split('|').map(side).join(' ↔ ')}
+                    {partName(r.part) && <small>{partName(r.part)}</small>}
+                  </th>
+                  {r.computed ? (
                     <>
-                      <th scope="col">{text.colP}</th>
-                      <th scope="col">{text.colHolm}</th>
-                      <th scope="col">{text.colMeaning}</th>
+                      <td>
+                        {effect(r)}
+                        {r.statistic !== '' && <small>{figures(r.statistic)}</small>}
+                        {r.sd !== null && <small>{text.effects.sd(num(r.sd, 1))}</small>}
+                      </td>
+                      {tested && (
+                        <>
+                          <td data-label={text.colP}>{pText(r.p)}</td>
+                          <td data-label={text.colHolm}>{pText(r.pHolm)}</td>
+                          <td className="plan-meaning" data-found={r.pHolm !== null && r.pHolm < limit}>
+                            {meaning(r, text)}
+                          </td>
+                        </>
+                      )}
                     </>
+                  ) : (
+                    <td colSpan={tested ? 4 : 1}>{why(r)}</td>
                   )}
                 </tr>
-              </thead>
-              <tbody>
-                {rows.map((r) => (
-                  <tr key={`${r.part}/${r.contrast}`}>
-                    <th scope="row">
-                      {r.contrast.split('|').map(side).join(' ↔ ')}
-                      {partName(r.part) && <small>{partName(r.part)}</small>}
-                    </th>
-                    {r.computed ? (
-                      <>
-                        <td>
-                          {effect(r)}
-                          {r.statistic !== '' && <small>{r.statistic}</small>}
-                          {r.sd !== null && <small>{text.effects.sd(num(r.sd, 1))}</small>}
-                        </td>
-                        {tested && (
-                          <>
-                            <td data-label={text.colP}>{pText(r.p)}</td>
-                            <td data-label={text.colHolm}>{pText(r.pHolm)}</td>
-                            <td className="plan-meaning" data-found={r.pHolm !== null && r.pHolm < limit}>
-                              {meaning(r, text)}
-                            </td>
-                          </>
-                        )}
-                      </>
-                    ) : (
-                      <td colSpan={tested ? 4 : 1}>{why(r)}</td>
-                    )}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+              ))}
+            </tbody>
+          </table>
           {singular && <p className="study-note small">{text.singular}</p>}
         </div>
       )}

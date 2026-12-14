@@ -72,3 +72,52 @@ test_that("profile and closing answers are read per participant, free text inclu
   expect_equal(data$closing$concern_right_pct, "60")
   expect_match(data$closing$how_used, "then \"decided\"", fixed = TRUE)
 })
+
+test_that("a blank case is counted apart and never enters an analysis", {
+  whole <- simulate_study(6, c("A", "B"), cases = 12, seed = 5)
+  left <- whole
+  blank <- left$participant == "H06" & left$row_type == "trial" & as.integer(left$trial_index) >= 8
+  left$row_type[blank] <- "unanswered"
+  left[blank, c("decision", "is_correct", "followed_cue", "worry", "confidence", "rt_ms", "first_decision", "first_rt_ms", "info_opens", "info_ms")] <- ""
+  left$status[left$participant == "H06"] <- "in_progress"
+  path <- write_study_csv(left, tempfile(fileext = ".csv"))
+
+  table <- blank_table(read_study(path)$given)
+  expect_equal(sum(table$unanswered), 4)
+  expect_equal(sum(table$given), 72)
+  expect_equal(sum(table$unanswered[table$status == "completed"]), 0)
+  expect_equal(nrow(read_study(path)$trials), 60)
+  expect_equal(nrow(read_study(path, include_incomplete = TRUE)$trials), 68)
+  expect_false(anyNA(read_study(path, include_incomplete = TRUE)$trials$is_correct))
+})
+
+test_that("the replication package describes and holds every column of the export", {
+  from <- file.path("..", "..", "replication")
+  dictionary <- utils::read.csv(file.path(from, "data-dictionary.csv"), stringsAsFactors = FALSE)
+  columns <- dictionary$column[!grepl("^item: ", dictionary$column)]
+  expect_equal(columns, EXPORT_COLUMNS)
+  example <- read_study(file.path(from, "example-export.csv"))
+  expect_true(example$made_up)
+  expect_equal(nlevels(example$trials$participant), 72)
+})
+
+test_that("results are compared with the expected ones", {
+  expected <- file.path("..", "..", "replication", "expected", "tests.csv")
+  expect_output(expect_true(same_results(expected, expected)), "the same")
+  other <- utils::read.csv(expected, stringsAsFactors = FALSE)
+  other$estimate[1] <- other$estimate[1] * 1.1
+  path <- tempfile(fileext = ".csv")
+  utils::write.csv(other, path, row.names = FALSE)
+  expect_output(expect_false(same_results(path, expected)), "main")
+  other <- utils::read.csv(expected, stringsAsFactors = FALSE)
+  lost <- which(other$status == "failed")[1]  # no numbers in it to differ
+  utils::write.csv(other[-lost, ], path, row.names = FALSE)
+  expect_output(expect_false(same_results(path, expected)))
+})
+
+test_that("an export from before the explanation was timed is still read", {
+  old <- simulate_study(3, c("A", "B"), seed = 6)
+  path <- tempfile(fileext = ".csv")
+  utils::write.csv(old[, setdiff(names(old), c("info_opens", "info_ms"))], path, row.names = FALSE)
+  expect_true(all(is.na(read_study(path)$trials$info_opens)))
+})

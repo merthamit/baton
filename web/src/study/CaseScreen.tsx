@@ -1,13 +1,14 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useT } from '../i18n/LanguageProvider';
-import { ObservationTable } from '../patient/ObservationTable';
 import { floorTierOf, riskText, shapeOf, tierOf } from '../risk';
 import { Shape } from '../ui/Icon';
-import { Cue, EdgeLight } from './Cue';
+import { Cue } from './Cue';
 import { Explained } from './Explained';
 import { readDraft, usePageHidden, writeDraft } from './draft';
 import { Choices } from './fields';
 import { partMs } from './motion';
+import { MeasureTable } from './MeasureTable';
+import { News2Info } from './News2Info';
 import { Reveal, type RevealState } from './Reveal';
 import { decisions, type CaseAnswer, type CaseView, type GlossaryEntry, type StudyDecision } from './studyClient';
 
@@ -39,9 +40,15 @@ interface CaseDraft {
   elapsed: number;
   first: { decision: StudyDecision; ms: number } | null;
   decidedMs: number | null;
+  /** How often and how long "What is NEWS2?" was open before the decision now standing; what comes after it is not decision time. */
+  decidedInfo: { opens: number; ms: number } | null;
+  infoOpens: number;
+  infoMs: number;
 }
-const nothing: CaseDraft = { decision: null, worry: null, confidence: null, elapsed: 0, first: null, decidedMs: null };
+const nothing: CaseDraft = { decision: null, worry: null, confidence: null, elapsed: 0, first: null, decidedMs: null, decidedInfo: null, infoOpens: 0, infoMs: 0 };
 const keepEveryMs = 2000;
+/** The server takes no time above an hour. A case left open longer is written as an hour: refusing it would lock the person out. */
+const longestMs = 3_600_000;
 
 /**
  * One study case: the patient, every set scored by the engine, the cue of this trial's condition (if any), then the
@@ -67,6 +74,20 @@ export function CaseScreen({ view, glossary = noTerms, heading, note, nextLabel,
 
   /** Decision time so far. It stands still while stopped. */
   const elapsed = () => (shownAt.current === null ? kept.current.elapsed : Math.max(0, Math.round((stoppedAt.current ?? performance.now()) - shownAt.current)));
+  const infoSince = useRef<number | null>(null);
+  /** Moves the time "What is NEWS2?" has been open so far into the draft. */
+  const countInfo = () => {
+    if (infoSince.current !== null) {
+      const now = elapsed();
+      kept.current = { ...kept.current, infoMs: kept.current.infoMs + now - infoSince.current };
+      infoSince.current = now;
+    }
+  };
+  const toggleInfo = (open: boolean) => {
+    countInfo();
+    infoSince.current = open ? elapsed() : null;
+    keep(open ? { infoOpens: kept.current.infoOpens + 1 } : {});
+  };
   const keep = (change: Partial<CaseDraft> = {}) => {
     kept.current = { ...kept.current, elapsed: elapsed(), ...change };
     writeDraft(draft, kept.current);
@@ -118,7 +139,10 @@ export function CaseScreen({ view, glossary = noTerms, heading, note, nextLabel,
     if (!complete || !draft) {
       return undefined;
     }
-    const save = () => keep();
+    const save = () => {
+      countInfo();
+      keep();
+    };
     const timer = setInterval(save, keepEveryMs);
     window.addEventListener('pagehide', save);
     return () => {
@@ -130,8 +154,9 @@ export function CaseScreen({ view, glossary = noTerms, heading, note, nextLabel,
 
   const choose = (d: StudyDecision) => {
     setDecision(d);
+    countInfo();
     const ms = elapsed();
-    keep({ decision: d, decidedMs: ms, first: kept.current.first ?? { decision: d, ms } });
+    keep({ decision: d, decidedMs: ms, decidedInfo: { opens: kept.current.infoOpens, ms: kept.current.infoMs }, first: kept.current.first ?? { decision: d, ms } });
   };
   const chooseWorry = (value: number) => {
     setWorry(value);
@@ -146,6 +171,7 @@ export function CaseScreen({ view, glossary = noTerms, heading, note, nextLabel,
     if (!decision || worry === null || !confidence || saving) {
       return;
     }
+    const info = kept.current.decidedInfo ?? { opens: kept.current.infoOpens, ms: kept.current.infoMs };
     const decided = kept.current.decidedMs ?? elapsed();
     const opening = kept.current.first ?? { decision, ms: decided };
     setSaving(true);
@@ -154,9 +180,11 @@ export function CaseScreen({ view, glossary = noTerms, heading, note, nextLabel,
       decision,
       worry,
       confidence,
-      rtMs: decided,
+      rtMs: Math.min(decided, longestMs),
       firstDecision: opening.decision,
-      firstRtMs: opening.ms,
+      firstRtMs: Math.min(opening.ms, longestMs),
+      infoOpens: info.opens,
+      infoMs: Math.min(info.ms, longestMs),
     });
     setSaving(false);
     setError(problem);
@@ -171,7 +199,7 @@ export function CaseScreen({ view, glossary = noTerms, heading, note, nextLabel,
       </header>
 
       <div className="case-frame">
-        <section className="case-cell patient">
+        <section className="case-cell case-file">
           <Reveal state={stateOf('patient')} label={t.studyPatientTitle} className="case-patient">
             <p className="study-patient">{t.studyPatientLine(view.patient.age, view.patient.sex)}</p>
             <p className="study-story">
@@ -193,16 +221,18 @@ export function CaseScreen({ view, glossary = noTerms, heading, note, nextLabel,
           {latest && (
             <Reveal state={stateOf('news2')} label={t.studyLatest} className="case-news2">
               <div className="study-latest" data-tier={tier ?? 'none'} data-risk={latest.risk ?? undefined}>
-                <span className="study-latest-label muted">{t.studyLatest}</span>
-                <span className="score">
-                  <Shape shape={shapeOf(tier)} />
-                  <span className="score-n mono">{latest.total ?? '—'}</span>
-                </span>
+                <News2Info onToggle={toggleInfo}>
+                  <span className="study-latest-label muted">{t.studyLatest}</span>
+                  <span className="score">
+                    <Shape shape={shapeOf(tier)} />
+                    <span className="score-n mono">{latest.total ?? '—'}</span>
+                  </span>
+                </News2Info>
                 <span className="risk">{riskText(latest, t)}</span>
               </div>
-              <ObservationTable points={view.points} scale2={false} />
+              <MeasureTable points={view.points} />
               <p className="study-hint muted">
-                {t.studySubHint}
+                {t.studySubHint} {t.studyMindHint}
                 {glossary.length > 0 && ` ${t.studyTermHint}`}
               </p>
             </Reveal>
@@ -211,12 +241,7 @@ export function CaseScreen({ view, glossary = noTerms, heading, note, nextLabel,
 
         <div className="case-side">
           {hasCue && (
-            <Reveal
-              state={stateOf('cue')}
-              label={view.concern ? t.studyConcernTitle : t.studyAiTitle}
-              className="case-cell cue"
-              backdrop={<EdgeLight />}
-            >
+            <Reveal state={stateOf('cue')} label={view.concern ? t.studyConcernTitle : t.studyAiTitle} className="case-cell cue">
               <Cue view={view} />
             </Reveal>
           )}

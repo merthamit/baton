@@ -86,7 +86,7 @@ export function Researcher({ onOpen, onRemote }: ResearcherProps) {
           {text.madeUp}
         </p>
       )}
-      {tab === 'report' ? <Report analysis={analysis} onAnalysis={setAnalysis} /> : tab === 'experts' ? <Experts booklets={overview.balance.booklets.length} /> : <People overview={overview} onOpen={onOpen} onChanged={load} />}
+      {tab === 'report' ? <Report analysis={analysis} onAnalysis={setAnalysis} /> : tab === 'experts' ? <Experts /> : <People overview={overview} onOpen={onOpen} onChanged={load} />}
     </div>
   );
 }

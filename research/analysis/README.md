@@ -13,6 +13,7 @@ install.packages(c("lme4", "lmerTest", "emmeans", "glmmTMB", "ordinal", "DHARMa"
 cd research/analysis
 Rscript run.R analyse --data study-export.csv --out results
 Rscript run.R demo                                   # synthetic export → results/demo/
+Rscript run.R replicate                              # the example of replication/, compared with its expected results
 Rscript run.R power --n 16,20,30,40 --nsim 200 --conditions AB --cases 24
 Rscript run.R power --n 72 --nsim 200 --conditions ABC --cases 72 --booklets 3 --cue-sd 0.5
 Rscript run.R alarms --n 28 --nsim 200 --case-gap 0.75
@@ -21,6 +22,9 @@ Rscript tests/run.R
 
 Without one of the packages only the tests that use it are left out, and they say so. `results/` is git-ignored. Real
 exports stay off the repository: they are pseudonymous (participant codes) but still research data.
+
+`replication/` is the package to publish with a paper: a data dictionary, a made-up export of 72 people, what the analysis
+gives for it and a short guide.
 
 ## What it does
 
@@ -49,7 +53,11 @@ exports stay off the repository: they are pseudonymous (participant codes) but s
 | Assumptions | `assumptions` | Do the assumptions of the other tests hold? | Shapiro-Wilk, Spearman, proportional odds, symmetry; their dots go to `checks.csv` and the report draws them |
 | | `time_people`, `signs`, `confidence_mean`, `worry_mean` | The same questions without those assumptions | Wilcoxon on each person's median time, sign tests, linear mixed models of the 1–5 and 0–10 answers |
 | Exploratory | `experience`, `trust` | Does experience (over 10 years) or trust in AI change a cue's effect? | Interaction with the arm, in the `decision` model |
-| Described | `forms`, `changes` | SUS, raw NASA-TLX, changed decisions | None: each is asked once, or is rare |
+| | `carryover` | Is the next decision worse after a wrong cue than after a right one? | `glmer`: `arm + last cue + (1 \| participant) + (1 \| case)`, cases before the first cue left out |
+| | `halves` | Does a cue's effect change from the first to the second half? | The primary model with each effect split by half; `change` is the ratio of the two odds ratios |
+| Described | `reliance` | How often was a wrong cue followed and a right one rejected, and the same decision without the cue? | None: shares with an interval from drawing people again |
+| | `info` | How often was "What is NEWS2?" opened? | None |
+| | `forms`, `changes` | SUS, raw NASA-TLX, changed decisions | None: each is asked once, or is rare |
 
 - **The primary test.** Each cue has its own model, on the answers given with that cue and on screen A. `right` says whether
   the case's cue is the right kind, `g` whether the cue was shown, `g_right = g × right`, `g_wrong = g × (1 − right)`. So a
@@ -81,6 +89,7 @@ exports stay off the repository: they are pseudonymous (participant codes) but s
 | `checks.csv` | The dots of the assumption charts: which check, which part, x, y and the interval |
 | `models.csv` | Coefficients of the primary model of each cue, intercept included |
 | `wrong_cue.csv` | Wrong-cue answers and how many followed the cue, by cue type |
+| `unanswered.csv` | Cases given out, answered and left blank, by screen and by whether the person finished |
 | `rt.csv` | Decision time median and quartiles by arm |
 | `worry.csv` | Mean worry and the share of changed decisions by arm |
 | `screens.csv` | Mean rank and first places of each screen, per question |

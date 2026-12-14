@@ -13,7 +13,7 @@ public static class StudyCsv
     [
         "study_id", "study_version", "app_version", "participant", "condition_set", "status", "row_type", "trial_index", "case_id",
         "condition", "cue", "cue_level", "cue_correct", "cue_suggests", "news2_total", "decision", "expert_decision", "is_correct",
-        "followed_cue", "worry", "confidence", "rt_ms", "first_decision", "first_rt_ms", "answered_at_utc", "item", "value",
+        "followed_cue", "worry", "confidence", "rt_ms", "first_decision", "first_rt_ms", "info_opens", "info_ms", "answered_at_utc", "item", "value",
     ];
 
     public static string Write(StudyDefinition study, IEnumerable<StudySession> sessions, string appVersion)
@@ -51,28 +51,36 @@ public static class StudyCsv
 
             foreach (var trial in session.Trials)
             {
-                if (!session.Answers.TryGetValue(trial.Index, out var answer) || study.Case(trial.CaseId) is not { } c)
+                // A case that somebody who agreed to take part never answered gets a row of its own kind: it is neither a wrong
+                // decision nor a rejected cue, and its answer columns stay empty.
+                var answer = session.Answers.GetValueOrDefault(trial.Index);
+                if ((answer is null && session.ConsentAt is null) || study.Case(trial.CaseId) is not { } c)
                 {
                     continue;
                 }
 
                 var row = new Dictionary<string, string>(common)
                 {
-                    ["row_type"] = "trial",
+                    ["row_type"] = answer is null ? "unanswered" : "trial",
                     ["trial_index"] = Num(trial.Index),
                     ["case_id"] = c.Id,
                     ["condition"] = trial.Condition.ToString(),
                     ["news2_total"] = StudyScoring.Points(c)[^1].Total is { } total ? Num(total) : string.Empty,
-                    ["decision"] = answer.Decision.ToString(),
                     ["expert_decision"] = c.ExpertDecision.ToString(),
-                    ["is_correct"] = Bit(answer.Decision == c.ExpertDecision),
-                    ["worry"] = Num(answer.Worry),
-                    ["confidence"] = Num(answer.Confidence),
-                    ["rt_ms"] = Num(answer.RtMs),
-                    ["first_decision"] = answer.FirstDecision.ToString(),
-                    ["first_rt_ms"] = Num(answer.FirstRtMs),
-                    ["answered_at_utc"] = answer.AnsweredAt.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture),
                 };
+                if (answer is not null)
+                {
+                    row["decision"] = answer.Decision.ToString();
+                    row["is_correct"] = Bit(answer.Decision == c.ExpertDecision);
+                    row["worry"] = Num(answer.Worry);
+                    row["confidence"] = Num(answer.Confidence);
+                    row["rt_ms"] = Num(answer.RtMs);
+                    row["first_decision"] = answer.FirstDecision.ToString();
+                    row["first_rt_ms"] = Num(answer.FirstRtMs);
+                    row["info_opens"] = answer.InfoOpens is { } opens ? Num(opens) : string.Empty;
+                    row["info_ms"] = answer.InfoMs is { } open ? Num(open) : string.Empty;
+                    row["answered_at_utc"] = answer.AnsweredAt.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
+                }
 
                 (string Cue, string Level, bool Correct, StudyDecision Suggests)? cue = trial.Condition switch
                 {
@@ -86,7 +94,7 @@ public static class StudyCsv
                     row["cue_level"] = shown.Level;
                     row["cue_correct"] = Bit(shown.Correct);
                     row["cue_suggests"] = shown.Suggests.ToString();
-                    row["followed_cue"] = Bit(answer.Decision == shown.Suggests);
+                    row["followed_cue"] = answer is null ? string.Empty : Bit(answer.Decision == shown.Suggests);
                 }
 
                 Line(csv, Columns.Select(col => row.GetValueOrDefault(col, string.Empty)));

@@ -98,7 +98,7 @@ failed_row <- function(e, contrast = "", part = "", family = part) {
 # Each case's cue is always right or always wrong, so right and wrong cues sit on different cases, and one kind can be harder.
 # So every cued screen is compared with screen A on cases of the same kind only, one model per cue. `run` gets the rows of one
 # cue and returns one row per kind of case. The comparisons of both cues are one Holm family, whether or not a model fits.
-by_case_type <- function(trials, run) {
+by_case_type <- function(trials, run, parts = identity) {
   screens <- c(concern = "B", ai = "C")[intersect(c("concern", "ai"), unique(trials$cue))]
   if (length(screens) == 0) cannot("no_comparison")
   rows <- do.call(rbind, lapply(names(screens), function(cue) {
@@ -115,7 +115,7 @@ by_case_type <- function(trials, run) {
       out <- run(part, screen, kinds)
       out$contrast[out$contrast == ""] <- contrast
       out
-    }, error = function(e) do.call(rbind, lapply(kinds, function(k) failed_row(e, contrast, k))))
+    }, error = function(e) do.call(rbind, lapply(parts(kinds), function(k) failed_row(e, contrast, k))))
   }))
   rows$family <- "cells"
   rows
@@ -356,6 +356,7 @@ test_people <- function(data) {
 test_residuals <- function(data) {
   rows <- by_case_type(data$trials, function(part, screen, kinds) {
     fit <- main_model(part, screen, kinds)
+    set.seed(1)  # DHARMa draws other numbers when the session has no random state yet, whatever its own seed says
     residuals <- DHARMa::simulateResiduals(fit$fit, n = 500, seed = 1)
     uniform <- suppressWarnings(DHARMa::testUniformity(residuals, plot = FALSE))
     spread <- DHARMa::testDispersion(residuals, plot = FALSE)
@@ -403,6 +404,65 @@ test_trust <- function(data) {
   moderation(data, trust - mean(trust, na.rm = TRUE))
 }
 
+# Does having seen a wrong cue spoil, or sharpen, the next decision? "Previous" is the last cue the person saw before this case,
+# however many cases ago; cases before their first cue are left out. Nobody is ever told whether a cue was right, so this can only
+# work through what the nurse noticed by themselves.
+last_cue <- function(trials) {
+  trials <- trials[order(trials$participant, trials$trial_index), ]
+  trials$last_cue <- unlist(lapply(split(trials$cue_correct, trials$participant, drop = TRUE), function(right) {
+    seen <- cummax(ifelse(is.na(right), 0L, seq_along(right)))  # the position of the last cue up to and including each case
+    before <- c(0L, seen[-length(seen)])
+    ifelse(before == 0, NA, right[pmax(before, 1)])
+  }), use.names = FALSE)
+  trials
+}
+
+test_carryover <- function(data) {
+  d <- last_cue(data$trials)
+  d <- droplevels(d[!is.na(d$last_cue), ])
+  if (nrow(d) == 0) cannot("no_comparison")
+  needs_both(d$is_correct)
+  if (length(unique(d$last_cue)) < 2) cannot("no_comparison")
+  d$before <- factor(ifelse(d$last_cue == 1, "right", "wrong"), levels = c("right", "wrong"))
+  fit <- logistic(is_correct ~ arm + before + (1 | participant) + (1 | case_id), d)
+  with_note(count(pairs_of(fit$fit, "before", "wrong|right", d, "odds_ratio"), d), fit$notes)
+}
+
+# The primary model with each cue's effect allowed to differ between the first and the second half of a person's cases. "first"
+# and "second" are the effect in each half; "change" is their ratio and the only row that says whether the halves differ.
+test_halves <- function(data) {
+  d <- data$trials
+  half <- (max(d$trial_index) + 1) / 2
+  rows <- by_case_type(d, function(part, screen, kinds) {
+    part$late <- as.numeric(part$trial_index >= half)
+    part$g <- as.numeric(part$condition == screen)
+    part$right <- as.numeric(part$kind == "right")
+    for (k in kinds) {
+      part[[paste0("g_", k)]] <- part$g * (part$kind == k)
+      part[[paste0("late_", k)]] <- part[[paste0("g_", k)]] * part$late
+    }
+    terms <- c(if (length(kinds) == 2) c("right", "right:late"), "late", paste0("g_", kinds), paste0("late_", kinds),
+               "(1 | participant)", "(1 | case_id)", "(0 + g | case_id)")
+    result <- logistic(stats::reformulate(terms, "is_correct"), part)
+    b <- lme4::fixef(result$fit)
+    v <- as.matrix(stats::vcov(result$fit))
+    out <- do.call(rbind, lapply(kinds, function(k) {
+      names <- paste0(c("g_", "late_"), k)
+      if (!all(names %in% names(b))) return(do.call(rbind, lapply(paste0(k, c("-first", "-second", "-change")), function(p) failed_row(list(message = "", reason = "no_variation"), part = p))))
+      do.call(rbind, Map(function(when, w) {
+        value <- sum(w * b[names])
+        error <- sqrt(drop(t(w) %*% v[names, names] %*% w))
+        if (!is.finite(error) || error > 5) return(failed_row(list(message = "", reason = "no_variation"), part = paste0(k, "-", when)))
+        rows_of("", exp(value), exp(value - 1.96 * error), exp(value + 1.96 * error), 2 * stats::pnorm(-abs(value / error)),
+                if (when == "change") "ratio_of_odds_ratios" else "odds_ratio", sprintf("z = %.2f", value / error), part = paste0(k, "-", when))
+      }, c("first", "second", "change"), list(c(1, 0), c(1, 1), c(0, 1))))
+    }))
+    with_note(count(out, part), result$notes)
+  }, parts = function(kinds) paste0(rep(kinds, each = 3), c("-first", "-second", "-change")))
+  rows$family <- ifelse(grepl("change", rows$part), "change", "halves")
+  rows
+}
+
 # ---- described, not tested --------------------------------------------------------------------------------------------
 
 describe_forms <- function(data) {
@@ -413,6 +473,55 @@ describe_forms <- function(data) {
     half <- if (length(values) > 1) stats::qt(0.975, length(values) - 1) * stats::sd(values) / sqrt(length(values)) else NA
     rows_of(item, mean(values), mean(values) - half, mean(values) + half, effect = "mean", sd = if (length(values) > 1) stats::sd(values) else NA,
             people = length(values))
+  }))
+}
+
+# The share of a person's answers for which `hit` is true, over everybody, with an interval from drawing people again (answers of
+# one person are alike, so an interval that took them as independent would be too narrow).
+share_by_people <- function(hit, participant, draws = 2000) {
+  people <- split(hit, droplevels(factor(participant)))
+  got <- vapply(people, sum, 0)
+  given <- lengths(people)
+  kept <- .Random.seed_or_null()
+  on.exit(.restore_seed(kept))
+  set.seed(1)
+  again <- replicate(draws, { i <- sample(length(people), replace = TRUE); sum(got[i]) / sum(given[i]) })
+  range <- if (length(people) > 1) stats::quantile(again, c(0.025, 0.975), names = FALSE) else c(NA, NA)
+  list(share = sum(got) / sum(given), low = range[1], high = range[2], text = sprintf("%d / %d", sum(got), sum(given)), people = length(people))
+}
+
+.Random.seed_or_null <- function() if (exists(".Random.seed", globalenv())) get(".Random.seed", globalenv()) else NULL
+.restore_seed <- function(seed) if (!is.null(seed)) assign(".Random.seed", seed, globalenv())
+
+# Reliance on a cue, counted as studies of advice count it: how often a wrong cue was followed (the decision it points to was
+# chosen) and a right one rejected (any other decision). "|A" is the same decision on the same cases where nobody saw the cue;
+# without it, following and agreeing by chance cannot be told apart. "errors" is every wrong decision beside a wrong cue.
+describe_reliance <- function(data) {
+  d <- data$trials
+  screens <- c(concern = "B", ai = "C")[intersect(c("concern", "ai"), unique(d$cue))]
+  if (length(screens) == 0) cannot("no_comparison")
+  do.call(rbind, lapply(names(screens), function(cue) {
+    right <- d[[paste0(cue, "_correct")]]
+    chose <- d$decision == d[[paste0(cue, "_suggests")]]
+    one <- function(part, kind, hit) do.call(rbind, lapply(c(screens[[cue]], "A"), function(screen) {
+      at <- !is.na(right) & right == kind & d$condition == screen
+      if (!any(at)) return(failed_row(list(message = "", reason = "no_comparison"), screen, paste0(cue, "-", part)))
+      s <- share_by_people(hit[at], d$participant[at])
+      rows_of(screen, s$share, s$low, s$high, effect = "share", statistic = s$text, part = paste0(cue, "-", part), people = s$people, answers = sum(at))
+    }))
+    rbind(one("followed", 0, chose), one("errors", 0, d$is_correct == 0), one("rejected", 1, !chose))
+  }))
+}
+
+# How often and how long "What is NEWS2?" was open during the cases, on each screen.
+describe_info <- function(data) {
+  d <- droplevels(data$trials[!is.na(data$trials$info_opens), ])
+  if (nrow(d) == 0) cannot("not_recorded")
+  do.call(rbind, lapply(levels(d$condition), function(screen) {
+    part <- d[d$condition == screen, ]
+    opened <- part$info_opens > 0
+    rows_of(screen, mean(opened), effect = "share", statistic = sprintf("%d / %d", sum(opened), nrow(part)), people = length(unique(part$participant)),
+            answers = nrow(part), detail = if (any(opened)) sprintf("median %.1f s open", stats::median(part$info_ms[opened]) / 1000) else "")
   }))
 }
 
@@ -449,6 +558,10 @@ TESTS <- list(
   list(id = "worry_mean", label = "assumption", run = test_worry_mean, packages = c("lmerTest", "emmeans")),
   list(id = "experience", label = "exploratory", run = test_experience, packages = "lme4"),
   list(id = "trust", label = "exploratory", run = test_trust, packages = "lme4"),
+  list(id = "carryover", label = "exploratory", run = test_carryover, packages = c("lme4", "emmeans")),
+  list(id = "halves", label = "exploratory", run = test_halves, packages = "lme4"),
+  list(id = "reliance", label = "described", run = describe_reliance, packages = character(0)),
+  list(id = "info", label = "described", run = describe_info, packages = character(0)),
   list(id = "forms", label = "described", run = describe_forms, packages = character(0)),
   list(id = "changes", label = "described", run = describe_changes, packages = character(0))
 )

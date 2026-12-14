@@ -3,7 +3,6 @@ import { useT } from '../i18n/LanguageProvider';
 import { Analysis } from './Analysis';
 import { LineChart, type Line } from './LineChart';
 import { useSeen } from './motion';
-import { CaseSquares } from './Split';
 import { fetchReport, screenOf, type StudyAnalysis, type ReportScreen, type ReportTally, type StudyCondition, type StudyReport } from './studyClient';
 
 const percent = (part: number, whole: number) => Math.round((100 * part) / whole);
@@ -105,10 +104,16 @@ export function Report({ analysis, onAnalysis }: { analysis: StudyAnalysis | nul
   const bars = barsOf(report.screens, name, t.reportCueRight, t.reportCueWrong);
   const base = report.screens.find((s) => s.condition === 'A');
   const baseline = base ? percent(base.correct, base.answers) : null;
-  const followed = report.screens.filter((s) => s.wrongCueAnswers > 0);
   const n = report.completed;
   const lines = (values: (c: StudyCondition) => Line['values']): Line[] =>
     report.screens.map((s) => ({ condition: s.condition, name: name(s), values: values(s.condition) }));
+  /** The people may have grown in number since the page was opened; the report beside the analysis is asked for again. */
+  const analysed = (result: StudyAnalysis | null) => {
+    onAnalysis(result);
+    if (result) {
+      fetchReport().then(setReport, () => {}); // the analysis stands without it
+    }
+  };
   const newestFirst = [...report.people].reverse();
   const facts: [string, string][] = [];
   if (report.sus !== null) {
@@ -137,8 +142,12 @@ export function Report({ analysis, onAnalysis }: { analysis: StudyAnalysis | nul
           <dd>
             {n}
             {report.plan && <small> / {report.plan.participants}</small>}
-            {report.plan && <CaseSquares done={n} total={Math.max(n, report.plan.participants)} breakAfter={null} />}
           </dd>
+          {report.plan && (
+            <dd className="tile-bar" aria-hidden="true">
+              <span style={{ width: `${Math.min(100, (100 * n) / report.plan.participants)}%` }} />
+            </dd>
+          )}
         </div>
         <div>
           <dt>{t.reportInProgress}</dt>
@@ -180,11 +189,11 @@ export function Report({ analysis, onAnalysis }: { analysis: StudyAnalysis | nul
             </section>
           </div>
 
-          <Analysis report={report} result={analysis} onResult={onAnalysis} />
+          <Analysis report={report} result={analysis} onResult={analysed} />
 
           <section className="study-card">
             <h2>{t.reportEachTitle}</h2>
-            <div className="tablewrap people-table">
+            <div className="people-table">
               <table className="study-table">
                 <thead>
                   <tr>
@@ -205,7 +214,7 @@ export function Report({ analysis, onAnalysis }: { analysis: StudyAnalysis | nul
                       </th>
                       {report.screens.map((s) => {
                         const tally = p.screens.find((x) => x.condition === s.condition);
-                        return <td key={s.condition}>{tally ? t.reportOf(tally.correct, tally.answers) : '–'}</td>;
+                        return <td key={s.condition} data-label={name(s)}>{tally ? t.reportOf(tally.correct, tally.answers) : '–'}</td>;
                       })}
                     </tr>
                   ))}
@@ -219,43 +228,80 @@ export function Report({ analysis, onAnalysis }: { analysis: StudyAnalysis | nul
             <p className="study-note">{t.reportCorrectNote}</p>
             <Bars bars={bars} baseline={baseline} />
             {baseline !== null && bars.length > 1 && <p className="study-note small bar-key">{t.reportBaseline}</p>}
-            {followed.map((s) => (
-              <p key={s.condition}>{t.reportFollowed(name(s), percent(s.wrongCueFollowed, s.wrongCueAnswers))}</p>
-            ))}
           </section>
+
+          {report.reliance.length > 0 && (
+            <section className="study-card">
+              <h2>{t.relianceTitle}</h2>
+              <p className="study-note">{t.relianceNote}</p>
+              {report.reliance.map((r) => {
+                const counted = (part: number, of: number) =>
+                  of === 0 ? (
+                    '–'
+                  ) : (
+                    <span>
+                      {t.studyPercent(percent(part, of))} <small>{t.reportOf(part, of)}</small>
+                    </span>
+                  );
+                return (
+                  <table key={r.condition} className="study-table reliance">
+                    <caption>{t.studyScreenName(screenOf(r.condition))}</caption>
+                    <thead>
+                      <tr>
+                        <td />
+                        <th scope="col">{t.relianceWith}</th>
+                        <th scope="col">{t.relianceWithout}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <th scope="row">{t.relianceFollowed}</th>
+                        <td data-label={t.relianceWith}>{counted(r.wrongFollowed, r.wrong)}</td>
+                        <td data-label={t.relianceWithout}>{counted(r.wrongOnAChosen, r.wrongOnA)}</td>
+                      </tr>
+                      <tr>
+                        <th scope="row">{t.relianceRejected}</th>
+                        <td data-label={t.relianceWith}>{counted(r.rightRejected, r.right)}</td>
+                        <td data-label={t.relianceWithout}>{counted(r.rightOnANotChosen, r.rightOnA)}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                );
+              })}
+              <p className="study-note small">{t.relianceCompare}</p>
+            </section>
+          )}
 
           <section className="study-card">
             <h2>{t.reportScreensTitle}</h2>
-            <div className="tablewrap">
-              <table className="study-table">
-                <thead>
-                  <tr>
-                    <th scope="col">{t.reportColScreen}</th>
-                    <th scope="col">{t.reportColCorrect}</th>
-                    <th scope="col">{t.reportColTime}</th>
-                    <th scope="col">{t.reportColWorry}</th>
-                    <th scope="col">{t.reportColConfidence}</th>
-                    <th scope="col">{t.reportColUseful}</th>
-                    <th scope="col">{t.reportColFastest}</th>
-                    <th scope="col">{t.reportColPreferred}</th>
+            <table className="study-table">
+              <thead>
+                <tr>
+                  <th scope="col">{t.reportColScreen}</th>
+                  <th scope="col">{t.reportColCorrect}</th>
+                  <th scope="col">{t.reportColTime}</th>
+                  <th scope="col">{t.reportColWorry}</th>
+                  <th scope="col">{t.reportColConfidence}</th>
+                  <th scope="col">{t.reportColUseful}</th>
+                  <th scope="col">{t.reportColFastest}</th>
+                  <th scope="col">{t.reportColPreferred}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {report.screens.map((s) => (
+                  <tr key={s.condition}>
+                    <th scope="row">{name(s)}</th>
+                    <td data-label={t.reportColCorrect}>{t.studyPercent(percent(s.correct, s.answers))}</td>
+                    <td data-label={t.reportColTime}>{t.reportSeconds(num(s.medianSeconds))}</td>
+                    <td data-label={t.reportColWorry}>{num(s.meanWorry)}</td>
+                    <td data-label={t.reportColConfidence}>{num(s.meanConfidence)}</td>
+                    <td data-label={t.reportColUseful}>{s.mostUseful}</td>
+                    <td data-label={t.reportColFastest}>{s.fastest}</td>
+                    <td data-label={t.reportColPreferred}>{s.preferred}</td>
                   </tr>
-                </thead>
-                <tbody>
-                  {report.screens.map((s) => (
-                    <tr key={s.condition}>
-                      <th scope="row">{name(s)}</th>
-                      <td>{t.studyPercent(percent(s.correct, s.answers))}</td>
-                      <td>{t.reportSeconds(num(s.medianSeconds))}</td>
-                      <td>{num(s.meanWorry)}</td>
-                      <td>{num(s.meanConfidence)}</td>
-                      <td>{s.mostUseful}</td>
-                      <td>{s.fastest}</td>
-                      <td>{s.preferred}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                ))}
+              </tbody>
+            </table>
             <p className="study-note small">{t.reportScreensNote}</p>
           </section>
 
@@ -298,33 +344,62 @@ export function Report({ analysis, onAnalysis }: { analysis: StudyAnalysis | nul
         </>
       )}
 
+      {report.blanks.people > 0 && (
+        <section className="study-card">
+          <h2>{t.blanksTitle}</h2>
+          <p className="study-note">{t.blanksNote}</p>
+          <dl className="facts">
+            <div>
+              <dt>{t.blanksPeople}</dt>
+              <dd>{t.reportOf(report.blanks.unfinished, report.blanks.people)}</dd>
+            </div>
+            <div>
+              <dt>{t.blanksAnswered}</dt>
+              <dd>{t.reportOf(report.blanks.answered, report.blanks.cases)}</dd>
+            </div>
+            <div>
+              <dt>{t.blanksUnanswered}</dt>
+              <dd>
+                {report.blanks.unanswered}
+                {report.blanks.unanswered > 0 && (
+                  <small>
+                    {Object.entries(report.blanks.byScreen)
+                      .filter(([, cases]) => cases > 0)
+                      .map(([c, cases]) => `${t.studyScreenName(screenOf(c.toUpperCase() as StudyCondition))}: ${cases}`)
+                      .join(' · ')}
+                  </small>
+                )}
+              </dd>
+            </div>
+          </dl>
+        </section>
+      )}
+
       {report.plan?.power && report.plan.power.length > 0 && (
         <section className="study-card">
           <h2>{t.reportPlanTitle(report.plan.participants)}</h2>
           <p className="study-note">{t.reportPlanNote}</p>
-          <div className="tablewrap">
-            <table className="study-table">
-              <thead>
-                <tr>
-                  <th scope="col">{t.reportColPeople}</th>
-                  <th scope="col">{t.reportColRightCue}</th>
-                  <th scope="col">{t.reportColWrongCue}</th>
+          <table className="study-table">
+            <thead>
+              <tr>
+                <th scope="col">{t.reportColPeople}</th>
+                <th scope="col">{t.reportColRightCue}</th>
+                <th scope="col">{t.reportColWrongCue}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {report.plan.power.map((p) => (
+                <tr key={p.participants} data-target={p.participants === report.plan?.participants || undefined}>
+                  <th scope="row">
+                    {p.participants}
+                    {p.participants === report.plan?.participants && <span className="target-tag">{t.reportTarget}</span>}
+                  </th>
+                  <td data-label={t.reportColRightCue}>{t.studyPercent(p.rightCue)}</td>
+                  <td data-label={t.reportColWrongCue}>{t.studyPercent(p.wrongCue)}</td>
                 </tr>
-              </thead>
-              <tbody>
-                {report.plan.power.map((p) => (
-                  <tr key={p.participants} data-target={p.participants === report.plan?.participants || undefined}>
-                    <th scope="row">
-                      {p.participants}
-                      {p.participants === report.plan?.participants && <span className="target-tag">{t.reportTarget}</span>}
-                    </th>
-                    <td>{t.studyPercent(p.rightCue)}</td>
-                    <td>{t.studyPercent(p.wrongCue)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+              ))}
+            </tbody>
+          </table>
         </section>
       )}
 

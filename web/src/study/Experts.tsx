@@ -28,13 +28,13 @@ function CaseRow({ view, text }: { view: ExpertCase; text: FieldworkText }) {
         {text.draftSays}: {t.studyDecisionName(view.draft)}
         {view.decision && ` · ${text.expertsSay}: ${t.studyDecisionName(view.decision)}`}
       </p>
-      {view.open && <p className="small">{view.replacement ? text.replacedBy(view.replacement) : text.needsPerson}</p>}
+      {(view.open || view.replacement) && <p className="small">{view.replacement ? text.replacedBy(view.replacement) : text.needsPerson}</p>}
     </li>
   );
 }
 
 /** Expert answers: send the form, load the files that come back, see the agreement, write the agreed answers into the case file. */
-export function Experts({ booklets }: { booklets: number }) {
+export function Experts() {
   const { t, lang } = useT();
   const text = fieldworkTexts[lang];
   const [summary, setSummary] = useState<ExpertSummary | null>(null);
@@ -42,6 +42,7 @@ export function Experts({ booklets }: { booklets: number }) {
   const [messages, setMessages] = useState<{ good: boolean; text: string }[]>([]);
   const [asking, setAsking] = useState<{ remove: string } | 'apply' | null>(null);
   const [busy, setBusy] = useState(false);
+  const [people, setPeople] = useState('3');
 
   const load = useCallback(async () => {
     try {
@@ -107,7 +108,8 @@ export function Experts({ booklets }: { booklets: number }) {
 
   const num = (n: number) => n.toLocaleString(lang === 'tr' ? 'tr-TR' : 'en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const { agreement } = summary;
-  const attention = summary.cases.filter((c) => c.open || c.status === 'Split' || (c.decision !== null && c.decision !== c.draft));
+  const experts = Number(people);
+  const attention = summary.cases.filter((c) => c.open || c.replacement || c.status === 'Split' || (c.decision !== null && c.decision !== c.draft));
   const notes = summary.cases.flatMap((c) => c.notes.map((n) => ({ ...n, id: c.id })));
 
   return (
@@ -115,18 +117,50 @@ export function Experts({ booklets }: { booklets: number }) {
       <section className="study-card">
         <h2>{text.expertsTitle}</h2>
         <p className="study-note">{text.expertsNote(summary.needed)}</p>
-        <div className="button-row">
-          <a className="btn primary" href={expertFormUrl()} download>
-            {text.formAll}
-          </a>
-          {booklets > 1 &&
-            Array.from({ length: booklets }, (_, i) => (
-              <a key={i} className="btn" href={expertFormUrl(i + 1)} download>
-                {text.formPart(i + 1)}
+        <ol className="steps">
+          <li data-now={summary.people.length === 0 || undefined}>
+            <h3>{text.stepSend}</h3>
+            <div className="inline-form">
+              <label htmlFor="experts">{text.howManyExperts}</label>
+              <input id="experts" className="study-input" type="number" min={summary.needed} max={30} value={people} onChange={(e) => setPeople(e.target.value)} />
+            </div>
+            {Number.isInteger(experts) && experts >= summary.needed && experts <= 30 ? (
+              <>
+                <p>{text.formShare(Math.ceil((summary.needed * summary.cases.length) / experts), summary.needed, summary.cases.length - summary.total)}</p>
+                <div className="button-row">
+                  {Array.from({ length: experts }, (_, i) => (
+                    <a key={i} className="btn" href={expertFormUrl(i + 1, experts)} download>
+                      {text.formPart(i + 1)}
+                    </a>
+                  ))}
+                </div>
+              </>
+            ) : (
+              <p className="study-error">{text.expertsRange(summary.needed)}</p>
+            )}
+            <div className="button-row">
+              <a className="btn" href={expertFormUrl()} download>
+                {text.formAll}
               </a>
-            ))}
-          <FileButton label={text.upload} accept=".json,application/json" multiple disabled={busy} onFiles={upload} />
-        </div>
+            </div>
+          </li>
+          <li data-now={(summary.people.length > 0 && summary.waiting > 0) || undefined}>
+            <h3>{text.stepLoad}</h3>
+            <p>{summary.people.length === 0 ? text.noExperts : text.loaded(summary.people.length, summary.total - summary.waiting, summary.total)}</p>
+            <div className="button-row">
+              <FileButton label={text.upload} accept=".json,application/json" multiple disabled={busy} onFiles={upload} />
+            </div>
+          </li>
+          <li data-now={(summary.people.length > 0 && summary.waiting === 0 && !summary.locked) || undefined}>
+            <h3>{text.stepWrite}</h3>
+            <p>{summary.locked ? text.locked : text.writeNote}</p>
+            <div className="button-row">
+              <button type="button" className="btn primary" disabled={busy || summary.locked || summary.agreed === 0} onClick={() => setAsking('apply')}>
+                {text.apply}
+              </button>
+            </div>
+          </li>
+        </ol>
         <div aria-live="polite">
           {messages.map((m) => (
             <p key={m.text} className={m.good ? 'study-good' : 'study-error'}>
@@ -134,16 +168,14 @@ export function Experts({ booklets }: { booklets: number }) {
             </p>
           ))}
         </div>
-        {summary.locked && <p className="study-note">{text.locked}</p>}
+        {summary.uneven.length > 0 && (
+          <p className="study-error" role="alert">
+            {text.uneven(summary.uneven)}
+          </p>
+        )}
       </section>
 
-      {summary.people.length === 0 ? (
-        <section className="study-card">
-          <p>
-            <strong>{text.noExperts}</strong>
-          </p>
-        </section>
-      ) : (
+      {summary.people.length > 0 && (
         <>
           <dl className="tiles">
             <div>
@@ -196,11 +228,6 @@ export function Experts({ booklets }: { booklets: number }) {
                   </li>
                 ))}
               </ul>
-              <div className="study-actions">
-                <button type="button" className="btn primary" disabled={busy || summary.locked || summary.agreed === 0} onClick={() => setAsking('apply')}>
-                  {text.apply}
-                </button>
-              </div>
             </section>
             {notes.length > 0 && (
               <section className="study-card">
@@ -220,6 +247,11 @@ export function Experts({ booklets }: { booklets: number }) {
             )}
           </div>
 
+          <section className="study-card">
+            <h2>{text.realismTitle}</h2>
+            <p>{text.realism(summary.realism)}</p>
+          </section>
+
           {attention.length > 0 && (
             <section className="study-card">
               <h2>{text.attention}</h2>
@@ -233,6 +265,30 @@ export function Experts({ booklets }: { booklets: number }) {
           )}
         </>
       )}
+      <details className="study-card">
+        <summary>{text.allCases}</summary>
+        <p className="study-note">{text.allCasesNote}</p>
+        <ul className="expert-cases">
+          {summary.cases.map((c) => (
+            <li key={c.id} className="expert-case">
+              <div>
+                <strong className="mono">{c.id}</strong>
+                <span className="small">{text.realisticCount(c.realistic, c.realisticAnswers)}</span>
+              </div>
+              <ul className="case-sources">
+                {c.sources.map((s) => (
+                  <li key={s.url + s.title}>
+                    <a href={s.url} target="_blank" rel="noreferrer">
+                      {s.title}
+                    </a>
+                    {s.kind === 'guideline' && <small>{[s.by, s.year].filter(Boolean).join(', ')}</small>}
+                  </li>
+                ))}
+              </ul>
+            </li>
+          ))}
+        </ul>
+      </details>
       {asking && (
         <ConfirmDialog
           title={asking === 'apply' ? text.applyTitle : text.removeTitle(asking.remove)}

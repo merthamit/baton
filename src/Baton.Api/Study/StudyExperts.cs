@@ -30,19 +30,32 @@ public sealed record StudyExpertNote(string Expert, string Text, bool NeedsWork)
 /// <param name="Draft">What the case file says now.</param>
 /// <param name="Decision">What the experts agreed on; null until they do.</param>
 /// <param name="Replacement">The spare case that takes this case's place when the answers are put into the file.</param>
+/// <param name="Realistic">How many of the experts who answered "Is the case realistic?" said yes.</param>
+/// <param name="Sources">What the case was checked against. The researcher's eyes only: it would give the answer away.</param>
 /// <param name="Open">After that, the case still needs a person: no agreement, or a cue that no longer fits, and no spare.</param>
 public sealed record StudyExpertCase(
     string Id, int? Booklet, StudyExpertStatus Status, int Answers, IReadOnlyDictionary<string, int> Votes, StudyDecision Draft,
-    StudyDecision? Decision, string? Replacement, bool Open, IReadOnlyList<StudyExpertNote> Notes);
+    StudyDecision? Decision, string? Replacement, bool Open, IReadOnlyList<StudyExpertNote> Notes, int Realistic, int RealisticAnswers,
+    IReadOnlyList<StudySource> Sources);
 
 public sealed record StudyExpertPerson(string Expert, int? Years, int Answers, int Outdated);
+
+/// <summary>A booklet with more cues of one kind than of the other.</summary>
+public sealed record StudyUneven(int Booklet, int Right, int Wrong);
+
+/// <summary>"Is the case realistic?" over the cases of the study, for the paper: an empty answer is counted as not answered, never as no.</summary>
+/// <param name="Cases">Cases with at least one answer to the question.</param>
+/// <param name="AllYes">Of them, cases every expert called realistic.</param>
+/// <param name="MostlyNo">Of them, cases at least half of the experts would change.</param>
+public sealed record StudyRealism(int Answers, int Yes, int NotAnswered, int Cases, int AllYes, int MostlyNo);
 
 /// <summary>Agreement beyond chance over every case with two or more answers (Fleiss' kappa, also with unequal numbers).</summary>
 public sealed record StudyAgreement(int Cases, double Same, double? Kappa, double? Low, double? High);
 
 public sealed record StudyExpertSummary(
     int Needed, int Total, int Agreed, int Split, int Waiting, int Approved, IReadOnlyList<StudyExpertPerson> People,
-    StudyAgreement? Agreement, IReadOnlyList<StudyExpertCase> Cases, bool Locked);
+    StudyAgreement? Agreement, IReadOnlyList<StudyExpertCase> Cases, bool Locked, StudyRealism Realism,
+    IReadOnlyList<StudyUneven> Uneven);
 
 public sealed record StudyExpertApplied(string Version, int Approved, int Replaced, int Open, string KeptAs);
 
@@ -100,7 +113,13 @@ public sealed class StudyExperts(StudyDefinition study, string? studyFile, strin
             // A long form can be sent in parts: the newest answer to a case stands.
             var before = Read(PathOf(expert))?.Answers ?? [];
             var all = file.Answers.Concat(before.Where(b => file.Answers.All(a => a.Id != b.Id))).OrderBy(a => a.Id, StringComparer.Ordinal).ToList();
-            File.WriteAllText(PathOf(expert), JsonSerializer.Serialize(file with { Expert = expert, Answers = all }, Json));
+            File.WriteAllText(PathOf(expert) + ".part", JsonSerializer.Serialize(file with { Expert = expert, Answers = all }, Json));
+            File.Move(PathOf(expert) + ".part", PathOf(expert), overwrite: true); // a crash never leaves half a file
+            if (RemovedIn(folder) is var removed && removed.Remove(expert))
+            {
+                File.WriteAllLines(Path.Combine(folder, RemovedName), removed);
+            }
+
             return null;
         }
     }
@@ -113,9 +132,22 @@ public sealed class StudyExperts(StudyDefinition study, string? studyFile, strin
             return false;
         }
 
+        // Remembered first: a backup made earlier must not bring the answers back.
+        File.AppendAllText(Path.Combine(folder, RemovedName), found.Expert.ToUpperInvariant() + "\n");
         File.Delete(PathOf(found.Expert));
         return true;
     }
+
+    private const string RemovedName = "removed.txt";
+
+    /// <summary>Experts whose answers the researcher took out, unless they sent them again.</summary>
+    public static HashSet<string> RemovedIn(string folder)
+    {
+        var list = Path.Combine(folder, RemovedName);
+        return File.Exists(list) ? File.ReadAllLines(list).Where(l => l.Length > 0).ToHashSet(StringComparer.OrdinalIgnoreCase) : [];
+    }
+
+    public static bool IsReadable(string path) => Read(path) is not null;
 
     /// <param name="locked">Answers of participants exist, so the key may no longer change.</param>
     public StudyExpertSummary Summary(bool locked)
@@ -170,7 +202,10 @@ public sealed class StudyExperts(StudyDefinition study, string? studyFile, strin
                 answers[c.Id]
                     .Where(x => x.Answer.Realistic == false || !string.IsNullOrWhiteSpace(x.Answer.Note))
                     .Select(x => new StudyExpertNote(x.Expert, x.Answer.Note?.Trim() ?? string.Empty, x.Answer.Realistic == false))
-                    .ToList());
+                    .ToList(),
+                answers[c.Id].Count(x => x.Answer.Realistic == true),
+                answers[c.Id].Count(x => x.Answer.Realistic is not null),
+                c.Sources ?? []);
         }).ToList();
 
         var used = cases.Where(c => c.Booklet is not null).ToList();
@@ -184,7 +219,37 @@ public sealed class StudyExperts(StudyDefinition study, string? studyFile, strin
             files.Select(f => new StudyExpertPerson(f.Expert, f.Years, f.Answers.Count(a => prints.GetValueOrDefault(a.Id) == a.Print), f.Answers.Count(a => prints.GetValueOrDefault(a.Id) != a.Print))).ToList(),
             AgreementOf(all.Select(c => (IReadOnlyList<StudyDecision>)answers[c.Id].Select(x => x.Answer.Decision).ToList()).ToList()),
             cases,
-            locked);
+            locked,
+            RealismOf(used),
+            UnevenOf(study));
+    }
+
+    /// <summary>
+    /// Booklets whose right and wrong cues are no longer equal in number once experts have set the key. The old key cannot
+    /// stay, so the numbers change, and the researcher has to know before the first participant.
+    /// </summary>
+    private static List<StudyUneven> UnevenOf(StudyDefinition study) => study.Cases.All(c => c.Experts is null)
+        ? []
+        : study.Cases
+            .Chunk(study.CasesEach)
+            .Select((cases, i) =>
+            {
+                var cues = cases.Select(c => c.Concern?.Correct ?? c.AiAlert?.Correct).OfType<bool>().ToList();
+                return new StudyUneven(i + 1, cues.Count(right => right), cues.Count(right => !right));
+            })
+            .Where(u => u.Right != u.Wrong)
+            .ToList();
+
+    private static StudyRealism RealismOf(List<StudyExpertCase> used)
+    {
+        var asked = used.Where(c => c.RealisticAnswers > 0).ToList();
+        return new(
+            asked.Sum(c => c.RealisticAnswers),
+            asked.Sum(c => c.Realistic),
+            used.Sum(c => c.Answers - c.RealisticAnswers),
+            asked.Count,
+            asked.Count(c => c.Realistic == c.RealisticAnswers),
+            asked.Count(c => c.Realistic * 2 <= c.RealisticAnswers));
     }
 
     /// <summary>

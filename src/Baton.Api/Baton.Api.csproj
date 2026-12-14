@@ -14,6 +14,7 @@
 
   <ItemGroup>
     <Content Update="Study\sample-study.json" CopyToOutputDirectory="PreserveNewest" />
+    <EmbeddedResource Include="Study\expert-form.html" LogicalName="expert-form.html" />
   </ItemGroup>
 
 </Project>

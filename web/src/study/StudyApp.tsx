@@ -9,9 +9,8 @@ import { Researcher } from './Researcher';
 import { deleteStudySession } from './studyClient';
 import '../board/board.css';
 import '../board/layout.css';
-import '../patient/patient.css';
+import './tablet.css';
 import './study.css';
-import './fieldwork.css';
 
 const sessionPattern = /^[0-9a-f]{32}$/;
 

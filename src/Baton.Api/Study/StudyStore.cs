@@ -14,8 +14,11 @@ public enum StudyStatus
 /// A participant's answer: decision, confidence 1–5, decision time measured by the screen, the server's stamp, worry about
 /// the patient 0–10, and the first decision pressed with its time (it differs when they changed their mind).
 /// </summary>
+/// <param name="InfoOpens">How often "What is NEWS2?" was opened before the decision; null in sessions from before it was kept.</param>
+/// <param name="InfoMs">How long it was open before the decision. It is part of the decision time, never taken off it.</param>
 public sealed record StudyAnswer(
-    StudyDecision Decision, int Confidence, int RtMs, DateTimeOffset AnsweredAt, int Worry, StudyDecision FirstDecision, int FirstRtMs);
+    StudyDecision Decision, int Confidence, int RtMs, DateTimeOffset AnsweredAt, int Worry, StudyDecision FirstDecision, int FirstRtMs,
+    int? InfoOpens = null, int? InfoMs = null);
 
 /// <summary>Why the store refused something; <see cref="Code"/> is stable for the UI.</summary>
 public sealed record StudyRefusal(string Code, string Message);
@@ -31,12 +34,23 @@ public sealed class StudySession(string id, string code, IReadOnlyList<StudyCond
 
     public IReadOnlyList<StudyCondition> Conditions { get; } = conditions;
 
-    public IReadOnlyList<StudyTrial> Trials { get; } = trials;
+    public IReadOnlyList<StudyTrial> Trials { get; private set; } = trials;
 
     public DateTimeOffset StartedAt { get; } = startedAt;
 
     /// <summary>The version of the case file the session was started with; null in sessions from before it was kept.</summary>
-    public string? Version { get; } = version;
+    public string? Version { get; private set; } = version;
+
+    /// <summary>Gives a session without answers the cases of another version.</summary>
+    internal void MoveTo(string version, IReadOnlyList<StudyTrial> trials)
+    {
+        if (Answers.Count > 0)
+        {
+            throw new InvalidOperationException("Answers belong to the cases they were given to.");
+        }
+
+        (Version, Trials) = (version, trials);
+    }
 
     /// <summary>Six characters that open this session on another device. They come from the id, so nothing more is stored.</summary>
     public string JoinCode { get; } = StudyJoinCode.Of(id);
@@ -75,6 +89,7 @@ public sealed partial class StudyStore
     private readonly TimeProvider time;
     private readonly Dictionary<string, StudySession> sessions = new(StringComparer.Ordinal);
     private readonly HashSet<string> deleted = new(StringComparer.Ordinal);
+    private readonly HashSet<string> moved = new(StringComparer.Ordinal);
     private readonly Lock gate = new();
 
     public StudyStore(string folder, StudyDefinition study, TimeProvider time, string? backupFolder = null)
@@ -91,13 +106,51 @@ public sealed partial class StudyStore
 
         foreach (var file in Directory.GetFiles(folder, "*.jsonl"))
         {
+            if (deleted.Contains(Path.GetFileNameWithoutExtension(file)))
+            {
+                TryDelete(file); // another program held it when the participant was deleted
+                continue;
+            }
+
             if (Replay(Path.GetFileNameWithoutExtension(file), File.ReadLines(file)) is { } session)
             {
                 sessions[session.Id] = session;
             }
         }
 
+        MoveUnanswered();
         AutoBackup();
+    }
+
+    /// <summary>
+    /// The answer key has been written into the case file, and this process still runs the old one. Nothing more is taken until
+    /// Baton is started again, or the answers would belong to the old version and be left out of the results.
+    /// </summary>
+    public bool Closed { get; private set; }
+
+    /// <returns>False when it was closed already: somebody else is writing the key, or has written it.</returns>
+    public bool Close()
+    {
+        lock (gate)
+        {
+            return !Closed && (Closed = true);
+        }
+    }
+
+    /// <summary>The answer key was not written after all.</summary>
+    public void Reopen()
+    {
+        lock (gate)
+        {
+            Closed = false;
+        }
+    }
+
+    /// <summary>The participant cannot go on: the case file has changed, or is about to, while they were in the middle of it.</summary>
+    public bool IsStopped(StudySession session)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        return session.Status == StudyStatus.InProgress && (Closed || (!IsCurrent(session) && session.Answers.Count < session.Trials.Count));
     }
 
     public IReadOnlyList<StudySession> Sessions
@@ -135,18 +188,18 @@ public sealed partial class StudyStore
             return new(null, new("bad-code", "A participant code is 1–20 letters, digits or dashes (H01)."));
         }
 
-        var valid = conditions is { Count: >= 2 }
-            && conditions.Distinct().Count() == conditions.Count
-            && conditions.Contains(StudyCondition.A)
-            && conditions.Contains(StudyCondition.B)
-            && (study.OffersAi || !conditions.Contains(StudyCondition.C));
-        if (!valid || (study.Plan?.Conditions is { } planned && planned != string.Concat(conditions!.Order())))
+        if (!Allowed(conditions))
         {
             return new(null, new("bad-conditions", study.OffersAi ? "Choose A+B or A+B+C." : "Choose A+B (this case file has no AI alerts)."));
         }
 
         lock (gate)
         {
+            if (Closed)
+            {
+                return new(null, RestartNeeded);
+            }
+
             if (sessions.Values.Any(s => string.Equals(s.Code, code, StringComparison.OrdinalIgnoreCase)))
             {
                 return new(null, new("code-taken", $"Code {code} is already used. Delete that session first or choose another code."));
@@ -162,6 +215,36 @@ public sealed partial class StudyStore
         }
     }
 
+    private bool Allowed(IReadOnlyList<StudyCondition>? conditions) =>
+        conditions is { Count: >= 2 }
+        && conditions.Distinct().Count() == conditions.Count
+        && conditions.Contains(StudyCondition.A)
+        && conditions.Contains(StudyCondition.B)
+        && (study.OffersAi || !conditions.Contains(StudyCondition.C))
+        && (study.Plan?.Conditions is not { } planned || planned == string.Concat(conditions.Order()));
+
+    /// <summary>
+    /// Codes handed out before the case file changed stay good: a session nobody has answered in yet gets the new cases. With
+    /// the same code it gets the same booklet, screens and half as before. One with answers is never touched, and opening Baton
+    /// changes no file: the move is written with the session's next event.
+    /// </summary>
+    private void MoveUnanswered()
+    {
+        var number = 0;
+        foreach (var session in sessions.Values.OrderBy(s => s.StartedAt).ToList())
+        {
+            number++;
+            if (IsCurrent(session) || session.Answers.Count > 0 || session.Status != StudyStatus.InProgress || !Allowed(session.Conditions))
+            {
+                continue;
+            }
+
+            var trials = StudyAssignment.Assign(study, [.. session.Conditions], session.Code, StudyAssignment.ParticipantNumber(session.Code, number));
+            session.MoveTo(study.Version, trials);
+            moved.Add(session.Id);
+        }
+    }
+
     public StudyRefusal? Consent(string id, bool agreed)
     {
         lock (gate)
@@ -169,6 +252,11 @@ public sealed partial class StudyStore
             if (!sessions.TryGetValue(id, out var session))
             {
                 return Unknown;
+            }
+
+            if (Closed)
+            {
+                return RestartNeeded;
             }
 
             if (session.ConsentAt is not null || session.WithdrawnAt is not null)
@@ -229,7 +317,7 @@ public sealed partial class StudyStore
     public StudyRefusal? Answer(string id, StudyAnswerRequest given)
     {
         ArgumentNullException.ThrowIfNull(given);
-        var (trialIndex, decision, confidence, rtMs, worry, firstDecision, firstRtMs) = given;
+        var (trialIndex, decision, confidence, rtMs, worry, firstDecision, firstRtMs, infoOpens, infoMs) = given;
         lock (gate)
         {
             if (!sessions.TryGetValue(id, out var session))
@@ -250,6 +338,11 @@ public sealed partial class StudyStore
             if (session.Profile is null)
             {
                 return new("no-profile", "The five questions about you come before the cases.");
+            }
+
+            if (IsStopped(session))
+            {
+                return Closed ? RestartNeeded : new("other-version", "The cases have changed since this session began; its answers cannot be mixed with the new ones.");
             }
 
             if (trialIndex < 0 || trialIndex >= session.Trials.Count)
@@ -292,7 +385,12 @@ public sealed partial class StudyStore
                 return new("bad-first", "The first decision and its time are needed; it cannot come after the last one.");
             }
 
-            var answer = new StudyAnswer(decision, confidence, rtMs, time.GetUtcNow(), worry.Value, first, firstMs);
+            if (infoOpens is < 0 or > 10_000 || infoMs is < 0 or > 3_600_000 || infoOpens is null != infoMs is null)
+            {
+                return new("bad-info", "How often and how long the explanation was open go together, 0 or more.");
+            }
+
+            var answer = new StudyAnswer(decision, confidence, rtMs, time.GetUtcNow(), worry.Value, first, firstMs, infoOpens, infoMs);
             Append(id, new Event("answer", answer.AnsweredAt)
             {
                 Trial = trialIndex,
@@ -302,6 +400,8 @@ public sealed partial class StudyStore
                 Worry = worry,
                 FirstDecision = first,
                 FirstRtMs = firstMs,
+                InfoOpens = infoOpens,
+                InfoMs = infoMs,
             });
             session.Answers[trialIndex] = answer;
             return null;
@@ -395,26 +495,53 @@ public sealed partial class StudyStore
     {
         lock (gate)
         {
-            if (!sessions.Remove(id))
+            if (!sessions.ContainsKey(id))
             {
                 return false;
             }
 
-            File.Delete(PathOf(id));
-
-            // Remembered, so that restoring an older backup never brings a deleted participant back. The id is random.
-            deleted.Add(id);
+            // Remembered first, so that neither an older backup nor a file another program holds open ever brings a deleted
+            // participant back. The id is random.
             File.AppendAllText(DeletedPath, id + "\n");
+            deleted.Add(id);
+            sessions.Remove(id);
+            TryDelete(PathOf(id));
             AutoBackup();
             return true;
         }
     }
+
+    /// <summary>A file held by a virus scanner or a sync program goes at the next start instead.</summary>
+    private static void TryDelete(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // its id is in the list of deleted sessions, so it is never read again
+        }
+    }
+
+    private static readonly StudyRefusal RestartNeeded = new("restart-needed", "The case file has changed; close Baton and start it again.");
 
     private static readonly StudyRefusal Unknown = new("unknown-session", "Unknown or deleted session.");
 
     private string PathOf(string id) => Path.Combine(folder, $"{id}.jsonl");
 
     private void Append(string id, Event e)
+    {
+        if (moved.Contains(id))
+        {
+            Write(id, new Event("version", e.At) { Version = sessions[id].Version, Trials = [.. sessions[id].Trials] });
+            moved.Remove(id);
+        }
+
+        Write(id, e);
+    }
+
+    private void Write(string id, Event e)
     {
         using var stream = new FileStream(PathOf(id), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.Read);
 
@@ -473,7 +600,10 @@ public sealed partial class StudyStore
                     session.Profile = profile;
                     break;
                 case { Type: "answer", Trial: { } trial, Decision: { } decision, Confidence: { } confidence, RtMs: { } rt, Worry: { } worry, FirstDecision: { } first, FirstRtMs: { } firstRt } when session is not null:
-                    session.Answers[trial] = new StudyAnswer(decision, confidence, rt, e.At, worry, first, firstRt);
+                    session.Answers[trial] = new StudyAnswer(decision, confidence, rt, e.At, worry, first, firstRt, e.InfoOpens, e.InfoMs);
+                    break;
+                case { Type: "version", Version: { } version, Trials: { } moved } when session is { Answers.Count: 0 }:
+                    session.MoveTo(version, moved);
                     break;
                 case { Type: "questionnaires", Sus: { } sus, Tlx: { } tlx } when session is not null:
                     session.Sus = sus;
@@ -516,6 +646,10 @@ public sealed partial class StudyStore
         public StudyDecision? FirstDecision { get; init; }
 
         public int? FirstRtMs { get; init; }
+
+        public int? InfoOpens { get; init; }
+
+        public int? InfoMs { get; init; }
 
         public StudyClosing? Closing { get; init; }
 

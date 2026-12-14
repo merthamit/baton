@@ -3,6 +3,8 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 import { renderIn } from '../test/render';
 import { point } from '../fixtures';
+import { en } from '../i18n/en';
+import { tr } from '../i18n/tr';
 import { CaseScreen } from './CaseScreen';
 import { Checks } from './Checks';
 import { Closing } from './Closing';
@@ -45,7 +47,7 @@ const overview: StudyOverview = {
   sessions: [open({ id: 'd1', participant: 'H01', status: 'Completed', begun: true, answered: 24 }), open({}), open({ id: 'o1', participant: 'OLD', current: false, status: 'Completed', begun: true })],
   conditions: 'ABC', target: 72, nextCodes: { ab: 'H03', abc: 'H03' },
   balance: { booklets: [1, 2, 3].map((booklet) => ({ booklet, completed: booklet === 1 ? 1 : 0, open: booklet === 2 ? 1 : 0 })), fewestAnswers: 0, mostAnswers: 1 },
-  approved: 0, madeUp: false, backedUpAt: null, joinAddresses: ['http://10.0.0.5:5188/study'],
+  approved: 0, madeUp: false, backedUpAt: null, lost: null, joinAddresses: ['http://10.0.0.5:5188/study'],
 };
 
 beforeEach(() => window.localStorage.clear());
@@ -55,6 +57,88 @@ const started = async () => {
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   await act(async () => void (await new Promise((painted) => requestAnimationFrame(painted))));
 };
+
+describe('what NEWS2 is', () => {
+  const same = (cue: Partial<CaseView>) => renderIn(<CaseScreen view={{ ...view, concern: null, aiAlert: null, ...cue }} heading="Case 1" onSubmit={async () => null} />);
+
+  it('opens from the score and closes with Escape, a press outside, a second press and its own button', async () => {
+    same({});
+    await started();
+    const score = screen.getByRole('button', { name: /What is NEWS2\?/ });
+    const opened = () => score.getAttribute('aria-expanded');
+    const closers = [
+      () => userEvent.keyboard('{Escape}'),
+      () => userEvent.click(document.body),
+      () => userEvent.click(score),
+      () => userEvent.click(screen.getByRole('button', { name: 'Close' })),
+    ];
+    for (const close of closers) {
+      await userEvent.click(score);
+      expect(opened()).toBe('true');
+      expect(screen.getByText(/National Early Warning Score 2/)).toBeInTheDocument();
+      await close();
+      expect(opened()).toBe('false');
+      expect(screen.queryByText(/National Early Warning Score 2/)).not.toBeInTheDocument();
+    }
+    score.focus();
+    await userEvent.keyboard('{Enter}');
+    expect(opened()).toBe('true');
+  });
+
+  it('says the same on every screen and never what to do', async () => {
+    const said: string[] = [];
+    for (const cue of [{}, { concern: { level: 3, reason: 'Pale.', time: '01:30', by: 'Night nurse' } }, { aiAlert: { level: 'High' as const, message: 'High risk.' } }]) {
+      const { unmount } = same(cue);
+      await started();
+      await userEvent.click(screen.getByRole('button', { name: /What is NEWS2\?/ }));
+      said.push(document.querySelector('.news2-note')!.textContent!);
+      unmount();
+    }
+    expect(new Set(said).size).toBe(1);
+    for (const texts of [en, tr]) {
+      expect([texts.studyNews2What, ...texts.studyNews2Lines].join(' ')).not.toMatch(/doctor|doktor|hekim|call|çağır|sık ölç|more often|[5-7] (or|ve)/i);
+    }
+  });
+
+  it('counts how often and how long it was open, without taking that off the decision time', async () => {
+    const now = vi.spyOn(performance, 'now').mockReturnValue(0);
+    const onSubmit = vi.fn(async (_: CaseAnswer) => null);
+    renderIn(<CaseScreen view={view} heading="Case 1" onSubmit={onSubmit} />);
+    await started();
+    const score = screen.getByRole('button', { name: /What is NEWS2\?/ });
+    const at = (ms: number, what: () => void) => {
+      now.mockReturnValue(ms);
+      what();
+    };
+    at(1000, () => fireEvent.click(score));
+    at(4000, () => fireEvent.click(score));
+    at(5000, () => fireEvent.click(score));
+    at(7000, () => fireEvent.click(screen.getByRole('radio', { name: 'Call the doctor' }))); // closes it
+    at(7100, () => fireEvent.click(score)); // read again after the decision: not decision time
+    at(7900, () => fireEvent.click(score));
+    fireEvent.click(screen.getByRole('radio', { name: '8' }));
+    fireEvent.click(screen.getByRole('radio', { name: /Fairly sure/ }));
+    at(8000, () => fireEvent.click(screen.getByRole('button', { name: 'Save and continue' })));
+    now.mockRestore();
+    await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+    expect(onSubmit.mock.calls[0]![0]).toMatchObject({ rtMs: 7000, infoOpens: 2, infoMs: 5000 });
+  });
+});
+
+it('writes a case left open for hours as one hour, which the server accepts', async () => {
+  const now = vi.spyOn(performance, 'now').mockReturnValue(0);
+  const onSubmit = vi.fn(async (_: CaseAnswer) => null);
+  renderIn(<CaseScreen view={view} heading="Case 1" onSubmit={onSubmit} />);
+  await started();
+  now.mockReturnValue(9 * 3_600_000);
+  fireEvent.click(screen.getByRole('radio', { name: 'Call the doctor' }));
+  fireEvent.click(screen.getByRole('radio', { name: '8' }));
+  fireEvent.click(screen.getByRole('radio', { name: /Fairly sure/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
+  now.mockRestore();
+  await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+  expect(onSubmit.mock.calls[0]![0]).toMatchObject({ rtMs: 3_600_000, firstRtMs: 3_600_000 });
+});
 
 describe('nothing chosen is lost on a reload', () => {
   const key = draftKey('s1', 'case-0');
@@ -83,7 +167,7 @@ describe('nothing chosen is lost on a reload', () => {
     now.mockRestore();
 
     await waitFor(() => expect(onSubmit).toHaveBeenCalled());
-    expect(onSubmit.mock.calls[0]![0]).toEqual({ decision: 'CallDoctor', worry: 8, confidence: 3, rtMs: 10_000, firstDecision: 'ContinueRoutine', firstRtMs: 4000 });
+    expect(onSubmit.mock.calls[0]![0]).toEqual({ decision: 'CallDoctor', worry: 8, confidence: 3, rtMs: 10_000, firstDecision: 'ContinueRoutine', firstRtMs: 4000, infoOpens: 0, infoMs: 0 });
   });
 
   it('does not count the time in which the page could not be seen', async () => {
@@ -224,6 +308,14 @@ describe('running the study', () => {
     expect(document.body).not.toHaveClass('printing-slips');
   });
 
+  it('says when an earlier copy holds more than is here, and which file to restore', async () => {
+    server({ 'GET /api/study': () => answer(200, { ...overview, lost: { sessions: 2, experts: 1, file: 'x-yedek-eksik-1.zip' } }) });
+    renderIn(<Researcher onOpen={() => {}} />);
+    const warning = await screen.findByRole('alert');
+    expect(warning).toHaveTextContent('2 sessions and the answers of 1 experts');
+    expect(warning).toHaveTextContent('x-yedek-eksik-1.zip');
+  });
+
   it('restores a backup and says what happened', async () => {
     server({
       'GET /api/study': () => answer(200, overview),
@@ -244,9 +336,11 @@ describe('expert answers', () => {
     people: [{ expert: 'U1', years: 12, answers: 2, outdated: 1 }],
     agreement: { cases: 2, same: 0.667, kappa: 0.45, low: 0.2, high: 0.7 },
     cases: [
-      { id: 'S01', booklet: 1, status: 'Agreed', answers: 3, votes: { callDoctor: 3, increaseMonitoring: 0, continueRoutine: 0 }, draft: 'CallDoctor', decision: 'CallDoctor', replacement: null, open: false, notes: [] },
-      { id: 'S02', booklet: 1, status: 'Split', answers: 3, votes: { callDoctor: 1, increaseMonitoring: 1, continueRoutine: 1 }, draft: 'CallDoctor', decision: null, replacement: 'Y03', open: true, notes: [{ expert: 'U1', text: 'Dose missing.', needsWork: true }] },
+      { id: 'S01', booklet: 1, status: 'Agreed', answers: 3, votes: { callDoctor: 3, increaseMonitoring: 0, continueRoutine: 0 }, draft: 'CallDoctor', decision: 'CallDoctor', replacement: null, open: false, notes: [], realistic: 2, realisticAnswers: 2, sources: [{ kind: 'guideline', title: 'Sepsis guideline', url: 'https://example.org/g', year: 2024, by: 'An institute' }] },
+      { id: 'S02', booklet: 1, status: 'Split', answers: 3, votes: { callDoctor: 1, increaseMonitoring: 1, continueRoutine: 1 }, draft: 'CallDoctor', decision: null, replacement: 'Y03', open: false, notes: [{ expert: 'U1', text: 'Dose missing.', needsWork: true }], realistic: 1, realisticAnswers: 3, sources: [] },
     ],
+    realism: { answers: 5, yes: 3, notAnswered: 1, cases: 2, allYes: 1, mostlyNo: 1 },
+    uneven: [{ booklet: 2, right: 13, wrong: 11 }],
   };
 
   it('shows the agreement and the cases that wait, and applies only after the question', async () => {
@@ -264,6 +358,9 @@ describe('expert answers', () => {
     expect(waiting).toHaveTextContent('S02');
     expect(waiting).toHaveTextContent('Spare Y03 will take its place');
     expect(waiting).not.toHaveTextContent('S01');
+    expect(screen.getByText(/Booklet 2: 13 right, 11 wrong/)).toBeInTheDocument();
+    expect(screen.getByText(/^3 of 5 answers are “yes”.*a blank is not a “no”/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Sepsis guideline', hidden: true })).toHaveAttribute('href', 'https://example.org/g');
 
     await userEvent.click(screen.getByRole('button', { name: 'Write agreed answers into the case file' }));
     expect(calls).not.toContain('POST /api/study/experts/apply');

@@ -60,6 +60,7 @@ const overview: StudyOverview = {
   approved: 9,
   madeUp: false,
   backedUpAt: null,
+  lost: null,
   joinAddresses: [],
 };
 
@@ -361,6 +362,13 @@ describe('participant flow', () => {
     await userEvent.click(screen.getByRole('button', { name: next }));
   };
 
+  it('says so and asks nothing when the cases changed under a started session', async () => {
+    route({ '/api/study/sessions/s1': () => respond(200, session({ consented: true, profiled: true, answered: 1, stopped: true })) });
+    renderIn(<Participant sessionId="s1" />);
+    expect(await screen.findByText(/The cases of this study have changed/)).toBeInTheDocument();
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+  });
+
   it('goes from consent through the five questions, the instructions and both practices to the first case', async () => {
     const posts: string[] = [];
     let view = session();
@@ -406,7 +414,7 @@ describe('participant flow', () => {
     await answerCaseOnScreen('Call the doctor', '9', /Slightly sure/, 'Save and continue');
 
     expect(await screen.findByRole('heading', { name: 'Case 2 of 2' })).toBeInTheDocument();
-    expect(posts[2]).toMatch(/^answer \{"trialIndex":0,"decision":"CallDoctor","worry":9,"confidence":2,"rtMs":\d+,"firstDecision":"CallDoctor","firstRtMs":\d+\}$/);
+    expect(posts[2]).toMatch(/^answer \{"trialIndex":0,"decision":"CallDoctor","worry":9,"confidence":2,"rtMs":\d+,"firstDecision":"CallDoctor","firstRtMs":\d+,"infoOpens":0,"infoMs":0\}$/);
   });
 
   it('the instructions say both cues can be wrong, and mention the AI only to those who will see it', async () => {
@@ -648,7 +656,7 @@ describe('researcher screen', () => {
   const emptyReport = {
     completed: 0, inProgress: 1, withdrawn: 0, plan: { participants: 48, power: [{ participants: 48, rightCue: 84, wrongCue: 91 }] }, screens: [],
     sus: null, tlx: null, concernSeemedRight: null, aiSeemedRight: null, nurses: 0, students: 0, usedNews2: 0, usedAi: 0, aiTrust: null,
-    people: [], stretches: [], canAnalyse: true, madeUp: false,
+    people: [], stretches: [], reliance: [], blanks: { people: 0, unfinished: 0, cases: 0, answered: 0, unanswered: 0, byScreen: {} }, canAnalyse: true, madeUp: false,
   };
   const counted = { medianSeconds: 41.5, meanWorry: 5, meanConfidence: 3.5, mostUseful: 1, fastest: 0, preferred: 1 };
 
@@ -659,6 +667,8 @@ describe('researcher screen', () => {
         { ...counted, condition: 'A', answers: 16, correct: 8, rightCueAnswers: 0, rightCueCorrect: 0, wrongCueAnswers: 0, wrongCueCorrect: 0, wrongCueFollowed: 0 },
         { ...counted, condition: 'B', answers: 16, correct: 10, rightCueAnswers: 8, rightCueCorrect: 8, wrongCueAnswers: 8, wrongCueCorrect: 2, wrongCueFollowed: 4 },
       ],
+      reliance: [{ condition: 'B', wrong: 8, wrongFollowed: 4, wrongOnA: 10, wrongOnAChosen: 1, right: 8, rightRejected: 0, rightOnA: 6, rightOnANotChosen: 3 }],
+      blanks: { people: 3, unfinished: 1, cases: 12, answered: 9, unanswered: 3, byScreen: { a: 1, b: 2 } },
     };
     route({ '/api/study': () => respond(200, overview), '/api/study/report': () => respond(200, full) });
     renderIn(<Researcher onOpen={() => {}} />);
@@ -671,7 +681,10 @@ describe('researcher screen', () => {
       'NEWS2 and a colleague’s concernwhen the cue was right100%8 / 8',
       'NEWS2 and a colleague’s concernwhen the cue was wrong25%2 / 8',
     ]);
-    expect(section).toHaveTextContent('50% of the wrong cues were followed.');
+    const reliance = screen.getByRole('table', { name: 'NEWS2 and a colleague’s concern' });
+    expect(within(reliance).getAllByRole('cell').slice(1).map((c) => c.textContent)).toEqual(['50% 4 / 8', '10% 1 / 10', '0% 0 / 8', '50% 3 / 6']);
+    const blanks = screen.getByRole('heading', { name: 'Blank and unfinished answers' }).closest('section')!;
+    expect(blanks).toHaveTextContent('Cases not answered3NEWS2 only: 1 · NEWS2 and a colleague’s concern: 2');
     expect(screen.getByText('72.5 / 100')).toBeInTheDocument();
     expect(screen.queryByLabelText('Participant code')).not.toBeInTheDocument();
   });

@@ -178,3 +178,77 @@ test_that("without an effect the tests seldom find one", {
   expect_equal(result$test, c("main", "following"))
   expect_lte(max(result$false_alarms), 6 / 30)  # a true 5 % rate breaks this bound less than once in 1000 runs
 })
+
+test_that("following, errors and rejecting are the counts of the plain definition, beside the same cases on screen A", {
+  data <- made_up(18, c("A", "B", "C"), cases = 24, booklets = 1, seed = 41)
+  rows <- run_tests(data, only("reliance"))
+  d <- data$trials
+  row <- function(part, screen) rows[rows$part == part & rows$contrast == screen, ]
+  wrong_ai <- d$ai_correct == 0
+  expect_equal(row("ai-followed", "C")$statistic, sprintf("%d / %d", sum(d$followed_cue[d$cue == "ai" & d$cue_correct %in% 0L]), sum(d$cue == "ai" & d$cue_correct %in% 0L)))
+  expect_equal(row("ai-followed", "A")$estimate, mean((d$decision == d$ai_suggests)[wrong_ai & d$condition == "A"]))
+  expect_equal(row("ai-errors", "C")$estimate, mean(1 - d$is_correct[wrong_ai & d$condition == "C"]))
+  expect_equal(row("concern-rejected", "B")$estimate, mean(1 - d$is_correct[d$concern_correct == 1 & d$condition == "B"]))  # a right cue points to the right decision
+  expect_true(all(rows$ci_low <= rows$estimate & rows$ci_high >= rows$estimate))
+  expect_true(all(rows$label == "described") && all(is.na(rows$p_raw)))
+})
+
+test_that("the interval of a share takes a person's answers together", {
+  alike <- share_by_people(rep(c(1, 0), each = 24), rep(c("H01", "H02"), each = 24))
+  mixed <- share_by_people(rep(c(1, 0), 24), rep(c("H01", "H02"), each = 24))
+  expect_equal(c(alike$share, mixed$share), c(0.5, 0.5))
+  expect_equal(c(alike$low, alike$high), c(0, 1))   # two people who each always do the same say little about a third
+  expect_equal(c(mixed$low, mixed$high), c(0.5, 0.5))
+  set.seed(7); before <- .Random.seed; share_by_people(c(1, 0, 1), c("a", "b", "c")); expect_identical(.Random.seed, before)
+})
+
+test_that("the last cue is the one seen before this case, whatever screen came between", {
+  trials <- data.frame(participant = factor(rep(c("H01", "H02"), each = 5)), trial_index = rep(0:4, 2),
+                       cue_correct = c(NA, 1, NA, 0, 1, 0, NA, NA, 1, NA))
+  expect_equal(last_cue(trials[sample(10), ])$last_cue, c(NA, NA, 1, 1, 0, NA, 0, 0, 0, 1))
+})
+
+test_that("a spoiled next decision and a cue that fades are found", {
+  data <- made_up(60, c("A", "B"), cases = 24, or_correct_cue = 1, or_wrong_cue = 1, case_sd = 0.3, seed = 43)
+  d <- last_cue(data$trials)
+  set.seed(44)
+  hurt <- d$last_cue %in% 0L & stats::runif(nrow(d)) < 0.5
+  d$is_correct[hurt] <- 0L
+  data$trials <- d
+  expect_lt(run_tests(data, only("carryover"))$ci_high, 1)
+
+  helped <- d$cue_correct %in% 1L & d$trial_index < 12
+  d$is_correct <- as.integer(stats::runif(nrow(d)) < ifelse(helped, 0.95, 0.6))
+  data$trials <- d
+  rows <- run_tests(data, only("halves"))
+  expect_gt(pick(rows, "halves", "B|A", "right-first")$ci_low, 1)
+  expect_true(pick(rows, "halves", "B|A", "right-second")$ci_low < 1)
+  expect_lt(pick(rows, "halves", "B|A", "right-change")$ci_high, 1)
+  expect_equal(pick(rows, "halves", "B|A", "right-change")$estimate,
+               pick(rows, "halves", "B|A", "right-second")$estimate / pick(rows, "halves", "B|A", "right-first")$estimate)
+})
+
+test_that("a halves model that cannot be fitted still counts in both corrections", {
+  data <- made_up(30, c("A", "B", "C"), cases = 24, seed = 8)
+  data$trials$is_correct[data$trials$condition == "C" | data$trials$condition == "A"] <- 1L
+  data$trials$is_correct[data$trials$condition == "B"] <- rep_len(c(1L, 0L, 1L), sum(data$trials$condition == "B"))
+  rows <- run_tests(data, only("halves"))
+  lost <- rows[rows$contrast == "C|A", ]
+  expect_setequal(lost$part, paste0(rep(c("right", "wrong"), each = 3), c("-first", "-second", "-change")))
+  expect_true(all(lost$status == "failed"))
+})
+
+test_that("no new analysis is in the primary family", {
+  labels <- vapply(TESTS, `[[`, "", "label")
+  names(labels) <- vapply(TESTS, `[[`, "", "id")
+  expect_equal(unname(labels[c("carryover", "halves", "reliance", "info")]), c("exploratory", "exploratory", "described", "described"))
+  expect_equal(names(labels)[labels == "primary"], "main")
+})
+
+test_that("the check of the model gives the same p whatever was drawn before it", {
+  data <- made_up(16, c("A", "B"), cases = 24, seed = 4)
+  if (exists(".Random.seed", globalenv())) rm(".Random.seed", envir = globalenv())
+  first <- run_tests(data, only("residuals"))$p_raw
+  set.seed(99)
+  expect_equal(run_tests(data, only("residuals"))$p_raw, first)
+})

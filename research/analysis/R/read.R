@@ -24,6 +24,7 @@ case_cues <- function(raw, cue) {
 read_study <- function(path, include_incomplete = FALSE) {
   raw <- utils::read.csv(path, colClasses = "character", fileEncoding = "UTF-8-BOM", na.strings = character(0))
   raw <- raw[raw$status != "withdrawn", , drop = FALSE]  # withdrawn participants are never analysed
+  given <- raw[raw$row_type %in% c("trial", "unanswered"), c("participant", "status", "row_type", "condition", "cue_correct"), drop = FALSE]
   cues <- list(concern = case_cues(raw, "concern"), ai = case_cues(raw, "ai"))
   made_up <- nrow(raw) > 0 && any(raw$study_id == "synthetic" | raw$app_version == "made-up")
   keep <- if (include_incomplete) c("completed", "in_progress") else "completed"
@@ -50,6 +51,8 @@ read_study <- function(path, include_incomplete = FALSE) {
     decision = trials$decision,
     expert_decision = trials$expert_decision,
     changed = trials$first_decision != trials$decision,
+    info_opens = if (is.null(trials$info_opens)) rep(NA_real_, nrow(trials)) else number(trials$info_opens),
+    info_ms = if (is.null(trials$info_ms)) rep(NA_real_, nrow(trials)) else number(trials$info_ms),
     stringsAsFactors = FALSE
   )
 
@@ -66,5 +69,5 @@ read_study <- function(path, include_incomplete = FALSE) {
     questionnaires[[item]] <- as.numeric(part$value[match(questionnaires$participant, part$participant)])
   }
   list(trials = trials, questionnaires = questionnaires, profile = wide_items(raw, "profile"),
-       closing = wide_items(raw, "closing"), made_up = made_up)
+       closing = wide_items(raw, "closing"), given = given, made_up = made_up)
 }

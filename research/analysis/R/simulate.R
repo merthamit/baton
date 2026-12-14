@@ -4,7 +4,7 @@ DECISIONS <- c("CallDoctor", "IncreaseMonitoring", "ContinueRoutine")
 EXPORT_COLUMNS <- c("study_id", "study_version", "app_version", "participant", "condition_set", "status", "row_type",
                     "trial_index", "case_id", "condition", "cue", "cue_level", "cue_correct", "cue_suggests",
                     "news2_total", "decision", "expert_decision", "is_correct", "followed_cue", "worry", "confidence", "rt_ms",
-                    "first_decision", "first_rt_ms", "answered_at_utc", "item", "value")
+                    "first_decision", "first_rt_ms", "info_opens", "info_ms", "answered_at_utc", "item", "value")
 
 # Effects are on the logit scale except accuracy_a (a probability), the odds ratios and time_ratio (a cued screen's time
 # against screen A). cue_sd lets the cue's effect differ from case to case; case_gap makes the cases with a right cue easier
@@ -80,6 +80,13 @@ simulate_study <- function(n_participants, conditions = c("A", "B", "C"), cases 
       rows <- c(rows, list(item("closing", name, 5 * sample(6:16, 1))))
     }
     rows <- c(rows, list(item("closing", "how_used", "Synthetic remark, \"not real\"")))
+  }
+
+  # "What is NEWS2?" is looked up now and then, mostly early. Drawn last, for the same reason.
+  for (r in which(vapply(rows, function(x) x$row_type == "trial", TRUE))) {
+    opens <- stats::rbinom(1, 1, if (rows[[r]]$trial_index < 3) 0.2 else 0.02)
+    rows[[r]]$info_opens <- opens
+    rows[[r]]$info_ms <- if (opens) round(min(rows[[r]]$rt_ms, stats::runif(1, 3000, 15000))) else 0
   }
 
   out <- matrix("", length(rows), length(EXPORT_COLUMNS), dimnames = list(NULL, EXPORT_COLUMNS))

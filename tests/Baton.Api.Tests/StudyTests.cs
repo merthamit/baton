@@ -520,7 +520,7 @@ public class StudyStoreTests
         var time = new FakeTime();
         var (store, session) = Consented(folder, time);
         time.Now = time.Now.AddSeconds(30);
-        store.Answer(session.Id, StudySamples.Answer(0, StudyDecision.CallDoctor, 5, 2345) with { Worry = 9, FirstDecision = StudyDecision.IncreaseMonitoring, FirstRtMs = 1200 });
+        store.Answer(session.Id, StudySamples.Answer(0, StudyDecision.CallDoctor, 5, 2345) with { Worry = 9, FirstDecision = StudyDecision.IncreaseMonitoring, FirstRtMs = 1200, InfoOpens = 2, InfoMs = 800 });
 
         var reopened = new StudyStore(folder, StudySamples.Sample, new FakeTime());
 
@@ -534,6 +534,7 @@ public class StudyStoreTests
         Assert.Equal(2345, answer.RtMs);
         Assert.Equal(time.Now, answer.AnsweredAt);
         Assert.Equal((9, StudyDecision.IncreaseMonitoring, 1200), (answer.Worry, answer.FirstDecision, answer.FirstRtMs));
+        Assert.Equal((2, 800), (answer.InfoOpens, answer.InfoMs));
         Assert.Equal(StudySamples.Profile, back.Profile);
         Assert.Equal("code-taken", reopened.Start("H01", AB).Refusal!.Code);
     }
@@ -593,7 +594,7 @@ public class StudyCsvTests
 
         Assert.StartsWith("﻿", csv, StringComparison.Ordinal);
         Assert.Equal(
-            "study_id,study_version,app_version,participant,condition_set,status,row_type,trial_index,case_id,condition,cue,cue_level,cue_correct,cue_suggests,news2_total,decision,expert_decision,is_correct,followed_cue,worry,confidence,rt_ms,first_decision,first_rt_ms,answered_at_utc,item,value",
+            "study_id,study_version,app_version,participant,condition_set,status,row_type,trial_index,case_id,condition,cue,cue_level,cue_correct,cue_suggests,news2_total,decision,expert_decision,is_correct,followed_cue,worry,confidence,rt_ms,first_decision,first_rt_ms,info_opens,info_ms,answered_at_utc,item,value",
             csv.TrimStart('﻿').TrimEnd());
     }
 
@@ -645,7 +646,7 @@ public class StudyCsvTests
     }
 
     [Fact]
-    public void An_unfinished_session_lists_only_answered_trials()
+    public void A_case_never_answered_is_a_row_of_its_own_and_never_a_wrong_answer()
     {
         var session = Finished();
         session.Answers.Remove(2);
@@ -657,8 +658,13 @@ public class StudyCsvTests
 
         var rows = Rows(StudyCsv.Write(StudySamples.Sample, [session], "1.0.0"));
 
-        Assert.Equal(2, rows.Count);
+        Assert.Equal(["trial", "trial", "unanswered"], rows.Select(r => r["row_type"]));
         Assert.All(rows, r => Assert.Equal("in_progress", r["status"]));
+        Assert.Equal(("S03", "ai", "", "", "", ""), (rows[2]["case_id"], rows[2]["cue"], rows[2]["decision"], rows[2]["is_correct"], rows[2]["followed_cue"], rows[2]["rt_ms"]));
+
+        session.ConsentAt = null; // only a prepared code: nobody left anything blank
+        session.Answers.Clear();
+        Assert.Empty(Rows(StudyCsv.Write(StudySamples.Sample, [session], "1.0.0")));
     }
 
     [Theory]

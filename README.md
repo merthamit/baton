@@ -173,13 +173,15 @@ cue is wrong? It is a research prototype for an ethics application, not a valida
   entry code and nothing else. The same code resumes the session on any device.
 - **Nothing is lost:** each answer is written to disk at once, choices not sent yet are kept in the browser, the decision time
   stops while the page is hidden, and a lost connection is retried. Every finished session refreshes a zip in
-  `Baton:StudyBackupPath`.
-- **Experts** (second tab): download an offline form of the cases, upload the filled files, see the agreement (Fleiss' kappa) and
+  `Baton:StudyBackupPath`. If that zip holds a session that can no longer be read here, it is set aside instead of being
+  overwritten, and the screen names the file to restore.
+- **Experts** (second tab): an offline form for each expert (Baton shares the cases out so that each is read by
+  three), upload the filled files, see the agreement (Fleiss' kappa) and
   the cases without one. A case is approved by at least three experts of whom two thirds agree; one press writes the approved
   answers into a new version of the case file and keeps the old one. The answer key locks at the first participant's answer.
 - **Report** (third tab): recomputed from the completed sessions each time it opens. Line charts of correct decisions as
   participants are added and as the cases go on, every participant's score by code, right and wrong cues apart, times,
-  questionnaires, assumption charts, and the planned sample with its power (optional `plan` in the case file). *Run the analysis* runs every
+  questionnaires, how often a wrong cue was followed, assumption charts, and the planned sample with its power (optional `plan` in the case file). *Run the analysis* runs every
   test of the plan in [`research/analysis/`](research/analysis/README.md) on the same export. For each one it shows the
   question, the test, the effect with its 95% interval, the raw and the Holm-corrected p and one sentence of meaning,
   under main, secondary, robustness or exploratory. A test that cannot be computed says why. It needs R on the server
@@ -226,6 +228,9 @@ cue is wrong? It is a research prototype for an ethics application, not a valida
   validated adaptation (Sönmez et al. 2017, [doi:10.1111/jocn.13476](https://doi.org/10.1111/jocn.13476)) once its
   authors share the items.
 
+`npm run check:layout` in `web/` opens every study screen in a real browser (Edge or Chrome), from 320 to 1440 px, at 200 % zoom
+and on paper, light and dark, Turkish and English, and fails when anything overflows, is cut or overlaps. CI runs it on every push.
+
 ### A folder to hand over
 
 [`research/kit/build.ps1`](research/kit/build.ps1) builds a folder for a researcher with a 64-bit Windows computer: Baton with its
@@ -248,7 +253,8 @@ credentialed data never enters this repository; the code is tested on a syntheti
 [`research/analysis/`](research/analysis/README.md) turns the study mode's CSV export into the result tables: a
 mixed-effects logistic regression as the one main result (each cue against NEWS2 alone, on cases of the same kind), with secondary, robustness and exploratory tests beside it
 (R; `lme4`, `lmerTest`, `emmeans`, `glmmTMB`, `ordinal`, `DHARMa`). It also simulates the power of a study before anyone is
-asked to take part (`Rscript run.R power`).
+asked to take part (`Rscript run.R power`). [`replication/`](research/analysis/replication/README.md) holds a data dictionary, a
+made-up export and its expected results, so anybody can check that their computer gives the same numbers.
 
 ## Tech stack
 

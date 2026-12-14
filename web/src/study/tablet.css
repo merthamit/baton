@@ -1,0 +1,611 @@
+/* Study mode (WP2). The look of a medicine box: flat fields of print blue, white card and blister foil. Boxes have square
+   corners; whatever can be pressed has the shape of a tablet or a capsule. Pink and mint are only on tablets outside the
+   cases and on the button that goes on. Yellow, orange and red stay with NEWS2, so nothing on a case competes with the
+   risk. The cue cells for B and C share every rule, so the look never favours one condition.
+   This file: colours, what can be pressed, questions and tablets. study.css: the pages. */
+
+:root:has(.study) {
+  --display: 'Archivo Variable', var(--f-body);
+  --f-data: 'Archivo Variable', var(--f-body);
+  --bg: #e8edf2;
+  --panel: #ffffff;
+  --ink: #0c1a33;
+  --muted: #475871;
+  --line: #bfcad6;
+  --field: #0a3fb5;
+  --field-line: #7d9ee6;
+  --field-muted: #d3e0fb;
+  --foil: #d5dde6;
+  --foil-dark: #a9b7c6;
+  --accent: #0a3fb5;
+  --accent-hover: #072f8a;
+  --accent-soft: #dfe8fa;
+  --pink: #ffb8d2;
+  --pink-hover: #ffcfe0;
+  --mint: #8fd8d2;
+  --tablet-line: rgb(12 26 51 / 0.35);
+  --confirm: var(--accent);
+  --confirm-hover: var(--accent-hover);
+  --seg-track: #d5dde6;
+  --strip-bg: #0c1a33;
+  --strip-ink: #e8edf2;
+  --line-a: #a35c00;
+  --line-b: #0a3fb5;
+  --line-c: #008a80;
+}
+
+:root[data-theme='dark']:has(.study) {
+  --bg: #0a1120;
+  --panel: #121c30;
+  --ink: #ecf1f8;
+  --muted: #a9b7cd;
+  --line: #33425e;
+  --field: #0d348f;
+  --field-line: #6d8fdc;
+  --foil: #24324b;
+  --foil-dark: #55688a;
+  --accent: #9dbcff;
+  --accent-hover: #bdd2ff;
+  --accent-soft: #1c2d52;
+  --on-solid: #0a1120;
+  --seg-track: #24324b;
+  --seg-on: #0a1120;
+  --strip-bg: #050a14;
+  --strip-ink: #c5d0e0;
+  --line-a: #e0953a;
+  --line-b: #8db0ff;
+  --line-c: #3fbfb4;
+}
+
+/* ---------- what can be pressed ---------- */
+
+.study .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 8px 20px;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink);
+  font-family: var(--display);
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+}
+
+.study .btn:hover {
+  background: var(--foil);
+  border-color: var(--ink);
+}
+
+.study .btn.primary,
+.study .btn.confirm {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-solid);
+}
+
+.study .btn.primary:hover,
+.study .btn.confirm:hover {
+  border-color: var(--accent-hover);
+  background: var(--accent-hover);
+}
+
+.study .btn.danger,
+.study .btn.danger-outline {
+  border-color: var(--danger);
+}
+
+.study .btn.danger-outline {
+  color: var(--danger);
+}
+
+.study .btn.danger {
+  background: var(--danger);
+  color: var(--on-solid);
+}
+
+.study .btn:disabled {
+  border-color: var(--line);
+  background: transparent;
+  color: var(--muted);
+  opacity: 1;
+  cursor: default;
+}
+
+.study .seg {
+  flex-wrap: wrap;
+  gap: 0;
+  padding: 4px;
+  border-radius: 24px;
+}
+
+.study .seg button {
+  min-height: 36px;
+  padding: 4px 16px;
+  border-radius: 999px;
+  font-family: var(--display);
+}
+
+.study .seg button[aria-pressed='true'] {
+  background: var(--seg-on);
+  box-shadow: none;
+}
+
+.study dialog.confirm {
+  border-radius: 2px;
+}
+
+.study-input {
+  width: 100%;
+  max-width: 240px;
+  padding: 10px 14px;
+  border: 2px solid var(--ink);
+  border-radius: 2px;
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  font-size: 1.1rem;
+}
+
+.study-text {
+  max-width: none;
+  resize: vertical;
+}
+
+.study-label,
+.study-start label {
+  font-weight: 700;
+}
+
+.study-body > .study-label {
+  margin-bottom: -14px;
+}
+
+.study-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.study-actions .btn {
+  min-height: 52px;
+  padding-inline: 26px;
+  font-size: 1.05rem;
+}
+
+.study-error {
+  color: var(--bad);
+  font-weight: 700;
+}
+
+/* ---------- tablets ---------- */
+
+.tablets {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: var(--foil);
+}
+
+.tablets [data-tint='p'] {
+  fill: var(--pink);
+}
+
+.tablets [data-tint='m'] {
+  fill: var(--mint);
+}
+
+.tablets [data-tint='w'] {
+  fill: #fff;
+}
+
+.tablets [data-tint='b'] {
+  fill: #0a3fb5;
+}
+
+.tablets [data-tint='o'] {
+  fill: var(--foil-dark);
+}
+
+.tablets .torn {
+  fill: #0c1a33;
+}
+
+.tablets .score-line {
+  fill: none;
+  stroke: var(--tablet-line);
+  stroke-width: 3;
+}
+
+.blister {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.blister > span {
+  width: 20px;
+  aspect-ratio: 1;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  background: #fff linear-gradient(transparent 45%, var(--tablet-line) 45% 56%, transparent 56%);
+}
+
+.blister > [data-out] {
+  border-color: var(--field-line);
+  background: none;
+}
+
+.blister > [data-gap] {
+  margin-left: 14px;
+}
+
+/* ---------- questions ---------- */
+
+.choice-group {
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.choice-group legend,
+.rank-question {
+  margin-bottom: 10px;
+  padding: 0;
+  font-weight: 700;
+}
+
+.choices {
+  display: grid;
+  gap: 8px;
+}
+
+.choices-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.choices-3 {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.choices-5 {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.choices-7 {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.choices-11 {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+.choice-ends {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.9rem;
+}
+
+.choice {
+  position: relative;
+  display: flex;
+  min-width: 0;
+}
+
+.choice input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.choice > span,
+.rank {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 2px solid var(--accent);
+  border-radius: 999px;
+  color: var(--ink);
+  font-family: var(--display);
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.choice:hover > span,
+.rank:hover {
+  background: var(--accent-soft);
+}
+
+.choice[data-filled] > span {
+  background: var(--accent-soft);
+}
+
+.choice input:checked + span {
+  background: var(--accent);
+  color: var(--on-solid);
+}
+
+.choice input:focus-visible + span {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+
+/* A number on a tablet with its words under it. */
+.choice > span.choice-stack {
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 6px;
+  padding: 0 0 8px;
+  border: 0;
+  border-radius: 24px;
+  background: none;
+  color: inherit;
+  font-size: 0.86rem;
+  font-stretch: 82%;
+}
+
+.choice-n {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 48px;
+  border: 2px solid var(--accent);
+  border-radius: 999px;
+  font-size: 1.1rem;
+  font-stretch: 100%;
+  font-weight: 700;
+}
+
+.choice:hover .choice-n {
+  background: var(--accent-soft);
+}
+
+.choice input:checked + .choice-stack {
+  font-weight: 800;
+}
+
+.choice input:checked + .choice-stack .choice-n {
+  background: var(--accent);
+  color: var(--on-solid);
+}
+
+.sus-list {
+  display: grid;
+  gap: 28px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sus-list .choice > span {
+  font-size: 0.92rem;
+  font-stretch: 90%;
+}
+
+.ranks {
+  display: grid;
+  gap: 8px;
+}
+
+.rank {
+  justify-content: flex-start;
+  gap: 14px;
+  padding: 5px 18px 5px 6px;
+  background: transparent;
+  font-size: 1rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.rank-n {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--foil);
+  color: var(--ink);
+  font-weight: 800;
+}
+
+.rank[data-first] {
+  background: var(--accent);
+  color: var(--on-solid);
+}
+
+.tlx-item {
+  display: grid;
+  gap: 8px;
+}
+
+.tlx-item p {
+  font-weight: 700;
+}
+
+.tlx-row {
+  display: grid;
+  grid-template-columns: 7.5em minmax(0, 1fr) 7.5em 5.5em;
+  align-items: center;
+  gap: 12px;
+}
+
+.tlx-row output {
+  text-align: right;
+  font-weight: 700;
+}
+
+/* The slider is a capsule on a groove of foil; grey until it is touched. */
+.tlx-row input[type='range'] {
+  appearance: none;
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  background: linear-gradient(var(--foil), var(--foil)) center / 100% 14px no-repeat;
+  cursor: pointer;
+}
+
+.tlx-row input::-webkit-slider-thumb {
+  appearance: none;
+  width: 48px;
+  height: 30px;
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent) 50%, var(--pink) 50%);
+}
+
+.tlx-row input::-moz-range-thumb {
+  width: 48px;
+  height: 30px;
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent) 50%, var(--pink) 50%);
+}
+
+.tlx-row input[data-unset]::-webkit-slider-thumb {
+  background: var(--foil-dark);
+}
+
+.tlx-row input[data-unset]::-moz-range-thumb {
+  background: var(--foil-dark);
+}
+
+@media (max-width: 620px) {
+  .study-body .choices-5 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .study-body .choices-7 {
+    gap: 5px;
+  }
+
+  .study-body .choices-7 .choice > span {
+    padding-inline: 2px;
+  }
+
+  .tlx-row {
+    grid-template-columns: 1fr auto 1fr;
+  }
+
+  .tlx-row input[type='range'] {
+    grid-column: 1 / -1;
+    order: -1;
+  }
+
+  .tlx-row output {
+    order: 1;
+    text-align: center;
+  }
+
+  .tlx-row > :nth-child(3) {
+    order: 2;
+    text-align: right;
+  }
+}
+
+/* The ten sentences with five answers each: on a phone the numbers stand in one row and the words at their ends. */
+.sus-list .choice-ends {
+  display: none;
+}
+
+@media (max-width: 620px) {
+  .study .sus-list .choices-5 {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+
+  .sus-list .choice > span {
+    padding-inline: 2px;
+    font-size: 0;
+  }
+
+  .sus-list .choice > span::before {
+    content: attr(data-n);
+    font-size: 1rem;
+  }
+
+  .sus-list .choice-ends {
+    display: flex;
+    margin-top: 8px;
+  }
+}
+
+/* Five words do not fit side by side on a phone: one answer to a line, the words beside the number. */
+@media (max-width: 480px) {
+  .study .choices-5 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .choice > span.choice-stack {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 14px;
+    min-height: 44px;
+    padding: 0;
+    font-size: 1rem;
+    font-stretch: 100%;
+  }
+
+  .choice-n {
+    width: 72px;
+    min-height: 44px;
+  }
+}
+
+/* Something moves only to answer a press. While a case is being decided nothing else moves, because the time to the
+   decision is measured. */
+@media (prefers-reduced-motion: no-preference) {
+  .study .btn,
+  .choice > span,
+  .choice-n,
+  .rank {
+    transition:
+      background-color 0.15s,
+      transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .study .btn:not(:disabled):active,
+  .choice:active > span,
+  .rank:active {
+    transform: scale(0.96);
+  }
+
+  /* The tablet of the case just answered is pressed out. */
+  .blister > [data-fresh] {
+    position: relative;
+  }
+
+  .blister > [data-fresh]::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: var(--pink);
+    animation: press-out 0.75s 0.2s cubic-bezier(0.5, 0, 0.75, 0.4) both;
+  }
+}
+
+@keyframes press-out {
+  30% {
+    transform: scale(0.82);
+  }
+
+  to {
+    opacity: 0;
+    transform: translateY(220%) rotate(60deg);
+  }
+}

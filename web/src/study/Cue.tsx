@@ -12,22 +12,6 @@ function Strength({ filled }: { filled: number }) {
   );
 }
 
-/** Two lights that leave opposite corners and follow the edge of a cue, each with a fading tail. The same for both cues. */
-export function EdgeLight() {
-  return (
-    <svg className="edge-light" aria-hidden="true" focusable="false">
-      <rect className="edge" />
-      {['first', 'second'].map((light) => (
-        <g key={light} className={light}>
-          {['tail', 'body', 'head'].map((part) => (
-            <rect key={part} className={part} pathLength={100} />
-          ))}
-        </g>
-      ))}
-    </svg>
-  );
-}
-
 /** What a cue says: the colleague's concern or the AI alert. One component for both, so neither looks stronger. */
 export function Cue({ view }: { view: CaseView }) {
   const { t } = useT();

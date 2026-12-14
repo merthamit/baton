@@ -46,22 +46,33 @@ high (≥44 px for the main actions on touch).
 
 ## Study mode
 
-`web/src/study/study.css` sets its own tokens on pages that hold `.study`; the ward board is not affected.
+The look of a medicine box: flat fields of print blue, white card, blister foil. `web/src/study/tablet.css` holds the
+colours, everything that can be pressed and the tablets; `study.css` holds the pages. Both set their own tokens on pages
+that hold `.study`, so the ward board is not affected. Test of the look: without the logo it could still only be this study.
 
-- Violet is the only accent: buttons, selection, progress. It is not a NEWS2 colour, so nothing on a case competes with
-  the risk tiers. The concern and the AI alert share one plain cell; neither may look stronger than the other.
-  It is a tinted cell with one quiet violet for the level, its three blocks and the lights on its edge; the colour
-  does not change with the level.
-- The parts of a case arrive one at a time, large over a darkened case for 0.75 seconds, and move to their place by
-  themselves: NEWS2 with its table, the cue if there is one, the patient. One time and one movement for all; both cues have one size.
-- Pages outside the cases join a dark plate with a large heading to a light content panel. The plate carries a syringe
-  drawn in dashed lines.
-- The answer part of a case is the one dark, heavy surface on it: a large question, full-width decisions, a worry scale
-  that fills up, three lines that light as each question is answered. It is the same for every kind of screen.
-- Motion plays once when a page, a chart or the report comes into view, and not at all with reduced motion. On a case
-  only the cue moves before a press: its filled blocks glow and two lights run round its edge. A short "recorded" moment
-  sits between two cases, outside the measured decision time, and the syringe empties by one step.
+- **Shape is meaning.** Boxes have square corners. What can be pressed is a tablet or a capsule: round, outlined, filled
+  once chosen. No shadows, no gradients, no rounded cards.
+- **Colour.** Print blue (`--field`) is the ground for headings, the case bar and the answer; foil grey for cues and
+  notes. Pink and mint are on tablets outside the cases, and pink on the one button that saves an answer. Yellow, orange
+  and red stay with NEWS2, so nothing on a case competes with the risk.
+- **Type.** Archivo, wide and heavy, for headings, buttons and numbers; narrow where a table must fit a phone. Atkinson
+  Hyperlegible for text. Both carry every Turkish letter.
+- **Both cues share every rule.** Ink on foil, three capsules for the strength, no colour by level, no movement. Neither
+  the concern nor the AI alert may look stronger than the other, and nothing hints at the right decision.
+- **The blister is the progress.** One pocket for each case, pressed out when it is answered, a gap at the break.
+- **The parts of a case** arrive one at a time, large over a darkened case for 0.75 seconds, and go to their place:
+  NEWS2 with its table, the cue if there is one, the patient. One time and one movement for all.
+- **The answer** is the same blue field on every kind of screen: a large question, full-width decisions, three lines that
+  fill as each question is answered.
+- **Measurements** are rows, times are columns, as on a bedside chart: nothing is hidden beside the table on a phone.
+  Other tables turn into lists of names and values below 900 px.
+- **Motion** only answers a press, shows the arriving part, presses out the tablet after a case (outside the measured
+  time) and draws the charts once. None with reduced motion.
 - "Leave" and "Delete the test" stay in the header during a test, quieter than the decision. Time spent on the leave page
   or the delete question is not decision time. The way home is offered only after leaving, as home shows other codes.
-- Report: one colour per kind of screen in the line charts (checked for colour blindness in both themes), one colour for
-  bars, every value also in text or a table.
+- Report: one colour for each kind of screen in the line charts (checked for colour blindness in both themes), one colour
+  for bars, every value also in text or a table.
+- The expert form (`src/Baton.Api/Study/expert-form.html`) and the two guides are single files that work without a
+  network; they repeat the tokens and use the system font.
+- `npm run check:layout` opens every screen in a real browser, 320 to 1440 px wide, and fails on overflow, cut text,
+  overlapping buttons, small targets and weak contrast.

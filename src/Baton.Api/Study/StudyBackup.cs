@@ -9,6 +9,9 @@ public sealed record StudyRestore(int Added, int Updated, int Unchanged, int Del
 
 public sealed record StudyRestoreResult(StudyRestore? Restore, StudyRefusal? Refusal);
 
+/// <summary>Sessions and experts' answers that only an earlier automatic copy still holds, and the copy to restore them from.</summary>
+public sealed record StudyLost(int Sessions, int Experts, string File);
+
 // Backups, the next participant code and the code for another device: everything about the sessions as a set.
 public sealed partial class StudyStore
 {
@@ -23,10 +26,21 @@ public sealed partial class StudyStore
     [GeneratedRegex("^sessions/([0-9a-f]{32})[.]jsonl$")]
     private static partial Regex EntryName();
 
+    [GeneratedRegex("^experts/([A-Z0-9-]{1,12})[.]json$")]
+    private static partial Regex ExpertEntryName();
+
+    /// <summary>The experts' answers, next to the sessions (<see cref="StudyExperts"/> writes them) and in every backup.</summary>
+    private string ExpertFolder => Path.Combine(folder, "experts");
+
     private string DeletedPath => Path.Combine(folder, "deleted.txt");
 
     /// <summary>When the automatic copy was last written; null without one.</summary>
     public DateTimeOffset? BackedUpAt { get; private set; }
+
+    /// <summary>Something of an earlier copy is no longer readable here (a damaged disk, a file taken away); null when nothing is.</summary>
+    public StudyLost? Lost { get; private set; }
+
+    private string CopyPath => Path.Combine(backupFolder!, $"{study.StudyId}-yedek.zip");
 
     /// <summary>The session behind a typed join code, or null.</summary>
     public StudySession? Join(string? typed)
@@ -76,7 +90,16 @@ public sealed partial class StudyStore
         }
     }
 
-    /// <summary>Every session file in one zip.</summary>
+    /// <summary>Writes the automatic copy again, after something beside the sessions has changed (an expert's answers).</summary>
+    public void KeepCopy()
+    {
+        lock (gate)
+        {
+            AutoBackup();
+        }
+    }
+
+    /// <summary>Every session file and every expert's answers in one zip.</summary>
     public byte[] Backup()
     {
         lock (gate)
@@ -89,9 +112,14 @@ public sealed partial class StudyStore
                     JsonSerializer.Serialize(manifest, new Manifest(study.StudyId, study.Version, time.GetUtcNow(), sessions.Count), Json);
                 }
 
-                foreach (var id in sessions.Keys.Order(StringComparer.Ordinal))
+                foreach (var id in sessions.Keys.Where(k => File.Exists(PathOf(k))).Order(StringComparer.Ordinal))
                 {
                     zip.CreateEntryFromFile(PathOf(id), $"sessions/{id}.jsonl");
+                }
+
+                foreach (var file in Directory.Exists(ExpertFolder) ? Directory.GetFiles(ExpertFolder, "*.json") : [])
+                {
+                    zip.CreateEntryFromFile(file, $"experts/{Path.GetFileName(file)}");
                 }
             }
 
@@ -100,12 +128,13 @@ public sealed partial class StudyStore
     }
 
     /// <summary>
-    /// Brings sessions back from a backup. It only adds: a session that is already here stays unless the backup holds the same
-    /// answers and more after them, and one that was deleted here stays deleted.
+    /// Brings sessions back from a backup. It only adds: a session that is already here gets the events it lacks or can no longer
+    /// read, if all the others are the same, and one that was deleted here stays deleted.
     /// </summary>
     public StudyRestoreResult Restore(Stream backup)
     {
         var files = new Dictionary<string, string>(StringComparer.Ordinal);
+        var experts = new Dictionary<string, string>(StringComparer.Ordinal);
         try
         {
             using var zip = new ZipArchive(backup, ZipArchiveMode.Read);
@@ -129,10 +158,18 @@ public sealed partial class StudyStore
 
             foreach (var entry in zip.Entries)
             {
-                if (EntryName().Match(entry.FullName) is { Success: true } name && entry.Length <= MaxEntryBytes)
+                if (entry.Length > MaxEntryBytes)
                 {
-                    using var reader = new StreamReader(entry.Open());
-                    files[name.Groups[1].Value] = reader.ReadToEnd();
+                    continue;
+                }
+
+                if (EntryName().Match(entry.FullName) is { Success: true } name && TextOf(entry) is { } session)
+                {
+                    files[name.Groups[1].Value] = session;
+                }
+                else if (ExpertEntryName().Match(entry.FullName) is { Success: true } expert && TextOf(entry) is { } answers)
+                {
+                    experts[expert.Groups[1].Value] = answers;
                 }
             }
         }
@@ -158,10 +195,9 @@ public sealed partial class StudyStore
                 }
                 else if (sessions.ContainsKey(id))
                 {
-                    var here = File.ReadAllText(PathOf(id));
-                    if (text.Length > here.Length && text.StartsWith(here, StringComparison.Ordinal))
+                    if (Repaired(File.Exists(PathOf(id)) ? File.ReadAllText(PathOf(id)) : string.Empty, text) is { } whole)
                     {
-                        Put(session, text);
+                        Put(Replay(id, whole.Split('\n'))!, whole);
                         updated++;
                     }
                     else
@@ -180,9 +216,191 @@ public sealed partial class StudyStore
                 }
             }
 
+            // An expert who is already here keeps what they sent last.
+            var removed = StudyExperts.RemovedIn(ExpertFolder);
+            foreach (var (expert, text) in experts.Where(e => !removed.Contains(e.Key) && !StudyExperts.IsReadable(ExpertPath(e.Key))))
+            {
+                Directory.CreateDirectory(ExpertFolder);
+                File.WriteAllText(ExpertPath(expert) + ".part", text);
+                File.Move(ExpertPath(expert) + ".part", ExpertPath(expert), overwrite: true);
+            }
+
+            MoveUnanswered();
             AutoBackup();
             return new(new(added, updated, unchanged, gone, conflicts.Order(StringComparer.OrdinalIgnoreCase).ToList()), null);
         }
+    }
+
+    /// <summary>
+    /// What is here, completed from a backup of the same session: events that were cut off, and lines a damaged disk made
+    /// unreadable. Null when the backup adds nothing, or when two readable events differ and nobody can say which is right.
+    /// </summary>
+    private static string? Repaired(string here, string backup)
+    {
+        var mine = LinesOf(here);
+        var theirs = LinesOf(backup);
+        var whole = new List<string>(mine);
+        var gained = false;
+        for (var i = 0; i < theirs.Count; i++)
+        {
+            if (!IsEvent(theirs[i]) || (i < mine.Count && mine[i].Trim() == theirs[i].Trim()))
+            {
+                if (i >= whole.Count)
+                {
+                    break; // a line cut in the backup itself
+                }
+            }
+            else if (i >= whole.Count)
+            {
+                whole.Add(theirs[i]);
+                gained = true;
+            }
+            else if (IsEvent(mine[i]))
+            {
+                return null;
+            }
+            else
+            {
+                whole[i] = theirs[i];
+                gained = true;
+            }
+        }
+
+        return gained ? string.Join('\n', whole) + "\n" : null;
+    }
+
+    private static List<string> LinesOf(string text) => [.. text.Split('\n').Where(l => !string.IsNullOrWhiteSpace(l))];
+
+    private static bool IsEvent(string line)
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<Event>(line, Json) is not null;
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>The text of one file in a zip; null when that file is damaged, which says nothing about the others.</summary>
+    private static string? TextOf(ZipArchiveEntry entry)
+    {
+        try
+        {
+            using var reader = new StreamReader(entry.Open());
+            return reader.ReadToEnd();
+        }
+        catch (InvalidDataException)
+        {
+            return null;
+        }
+    }
+
+    private string ExpertPath(string expert) => Path.Combine(ExpertFolder, $"{expert}.json");
+
+    /// <summary>Earlier automatic copies, set aside because they hold more than is here. Never a zip the researcher put there.</summary>
+    private string[] SetAside() => Directory.GetFiles(backupFolder!, $"{study.StudyId}-yedek-eksik-*.zip");
+
+    /// <summary>Takes deleted participants and removed experts out of a copy. The copy may be the only one, so it is changed beside itself.</summary>
+    private void Purge(string copy)
+    {
+        var removed = StudyExperts.RemovedIn(ExpertFolder);
+        bool Goes(ZipArchiveEntry e) =>
+            (EntryName().Match(e.FullName) is { Success: true } s && deleted.Contains(s.Groups[1].Value))
+            || (ExpertEntryName().Match(e.FullName) is { Success: true } x && removed.Contains(x.Groups[1].Value));
+
+        using (var zip = ZipFile.OpenRead(copy))
+        {
+            if (!zip.Entries.Any(Goes))
+            {
+                return;
+            }
+        }
+
+        var half = copy + ".part";
+        File.Copy(copy, half, overwrite: true);
+        using (var zip = ZipFile.Open(half, ZipArchiveMode.Update))
+        {
+            foreach (var entry in zip.Entries.Where(Goes).ToList())
+            {
+                entry.Delete();
+            }
+        }
+
+        File.Move(half, copy, overwrite: true);
+    }
+
+    /// <summary>What this copy holds that is missing or unreadable here; null when it is no zip any more.</summary>
+    private (int Sessions, int Experts)? OnlyIn(string copy)
+    {
+        try
+        {
+            var removed = StudyExperts.RemovedIn(ExpertFolder);
+            using var zip = ZipFile.OpenRead(copy);
+            int lostSessions = 0, lostExperts = 0;
+            foreach (var entry in zip.Entries)
+            {
+                if (EntryName().Match(entry.FullName) is { Success: true } name && name.Groups[1].Value is var id && !deleted.Contains(id))
+                {
+                    var here = sessions.ContainsKey(id) && File.Exists(PathOf(id)) ? File.ReadAllText(PathOf(id)) : null;
+
+                    // Events are only ever added, so what is here begins with what was here.
+                    if (TextOf(entry) is { } text && here?.StartsWith(text, StringComparison.Ordinal) != true && Replay(id, text.Split('\n')) is not null
+                        && (here is null || Repaired(here, text) is not null))
+                    {
+                        lostSessions++;
+                    }
+                }
+                else if (ExpertEntryName().Match(entry.FullName) is { Success: true } expert && !removed.Contains(expert.Groups[1].Value)
+                    && !StudyExperts.IsReadable(ExpertPath(expert.Groups[1].Value)) && TextOf(entry) is not null)
+                {
+                    lostExperts++;
+                }
+            }
+
+            return (lostSessions, lostExperts);
+        }
+        catch (InvalidDataException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Looks through the copies set aside: one whose records are all here again goes, the newest other one is named.</summary>
+    private StudyLost? FindLost()
+    {
+        StudyLost? found = null;
+        foreach (var copy in SetAside().OrderByDescending(File.GetLastWriteTimeUtc).Append(CopyPath).Where(File.Exists))
+        {
+            try
+            {
+                if (copy != CopyPath)
+                {
+                    Purge(copy);
+                }
+
+                if (OnlyIn(copy) is not { } only)
+                {
+                    continue;
+                }
+
+                if (only is not (0, 0))
+                {
+                    found ??= new(only.Sessions, only.Experts, Path.GetFileName(copy));
+                }
+                else if (copy != CopyPath)
+                {
+                    TryDelete(copy);
+                }
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
+            {
+                // Held by another program or damaged: looked at again the next time.
+            }
+        }
+
+        return found;
     }
 
     private static readonly StudyRefusal NotABackup = new("not-a-backup", "This file is not a backup of study sessions.");
@@ -193,6 +411,7 @@ public sealed partial class StudyStore
         File.WriteAllText(half, text);
         File.Move(half, PathOf(session.Id), overwrite: true);
         sessions[session.Id] = session;
+        moved.Remove(session.Id);
     }
 
     private string NextCodeLocked(int screens)
@@ -203,7 +422,7 @@ public sealed partial class StudyStore
             .Where(s => IsCurrent(s) && s.Status != StudyStatus.Withdrawn && s.Conditions.Count == screens)
             .GroupBy(s => StudyAssignment.ParticipantNumber(s.Code, 0) % places)
             .ToDictionary(g => g.Key, g => g.Count());
-        var next = Enumerable.Range(1, taken.Count + places)
+        var next = Enumerable.Range(1, (taken.Count + 1) * places) // one combination can lose several people
             .Where(n => !taken.Contains(n))
             .OrderBy(n => filled.GetValueOrDefault(n % places))
             .ThenBy(n => n)
@@ -227,11 +446,12 @@ public sealed partial class StudyStore
 
     /// <summary>
     /// One copy that always matches the sessions: written at the start and after every finished or deleted session, so a
-    /// deleted participant leaves the copy too. A full disk or a missing folder never stops a session.
+    /// deleted participant leaves the copy too. If the copy holds something that is no longer readable here, it is set aside
+    /// first: it may be the only one left. A full disk or a missing folder never stops a session.
     /// </summary>
     private void AutoBackup()
     {
-        if (backupFolder is null || sessions.Count + deleted.Count == 0)
+        if (backupFolder is null)
         {
             return;
         }
@@ -239,10 +459,19 @@ public sealed partial class StudyStore
         try
         {
             Directory.CreateDirectory(backupFolder);
-            var path = Path.Combine(backupFolder, $"{study.StudyId}-yedek.zip");
-            File.WriteAllBytes(path + ".part", Backup());
-            File.Move(path + ".part", path, overwrite: true);
-            BackedUpAt = time.GetUtcNow();
+            if (sessions.Count + deleted.Count > 0 || Directory.Exists(ExpertFolder))
+            {
+                if (File.Exists(CopyPath) && OnlyIn(CopyPath) is not (0, 0))
+                {
+                    File.Copy(CopyPath, Path.Combine(backupFolder, $"{study.StudyId}-yedek-eksik-{time.GetLocalNow():yyyyMMdd-HHmmss}.zip"), overwrite: true);
+                }
+
+                File.WriteAllBytes(CopyPath + ".part", Backup());
+                File.Move(CopyPath + ".part", CopyPath, overwrite: true);
+                BackedUpAt = time.GetUtcNow();
+            }
+
+            Lost = FindLost();
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

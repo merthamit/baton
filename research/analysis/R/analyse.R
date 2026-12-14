@@ -55,6 +55,17 @@ wrong_cue_table <- function(trials) {
   }))
 }
 
+# Cases given out and never answered, by screen and by whether the person finished. They are in no other table: a blank is not a
+# wrong decision and not a rejected cue.
+blank_table <- function(given) {
+  given <- given[given$status != "withdrawn", ]
+  if (nrow(given) == 0) return(NULL)
+  do.call(rbind, lapply(split(given, list(given$status, given$condition), drop = TRUE), function(part) {
+    data.frame(status = part$status[1], condition = part$condition[1], participants = length(unique(part$participant)), given = nrow(part),
+               answered = sum(part$row_type == "trial"), unanswered = sum(part$row_type == "unanswered"), stringsAsFactors = FALSE)
+  }))
+}
+
 rt_table <- function(trials) {
   do.call(rbind, lapply(levels(droplevels(trials$arm)), function(a) {
     seconds <- trials$rt_ms[trials$arm == a] / 1000
@@ -149,6 +160,7 @@ analyse <- function(path, out, include_incomplete = FALSE) {
   write(or_empty(accuracy_table(trials), c("arm", "trials", "correct", "accuracy", "mean_confidence")), "accuracy.csv")
   write(or_empty(primary_table(trials), coefficients), "models.csv")
   write(or_empty(wrong_cue_table(trials), c("cue", "trials", "followed", "follow_rate")), "wrong_cue.csv")
+  write(or_empty(blank_table(data$given), c("status", "condition", "participants", "given", "answered", "unanswered")), "unanswered.csv")
   write(or_empty(rt_table(trials), c("arm", "trials", "median_s", "q1_s", "q3_s")), "rt.csv")
   write(or_empty(worry_table(trials), c("arm", "trials", "mean_worry", "sd_worry", "changed_rate")), "worry.csv")
   write(or_empty(screen_table(data$closing), c("question", "condition", "participants", "mean_rank", "first_places")), "screens.csv")
@@ -172,4 +184,21 @@ analyse <- function(path, out, include_incomplete = FALSE) {
   )
   writeLines(enc2utf8(lines), file.path(out, "summary.md"), useBytes = TRUE)
   invisible(out)
+}
+
+# Compares two tests.csv files row by row and prints what differs by more than `tolerance`, relative to the expected number.
+same_results <- function(path, expected_path, tolerance = 0.01) {
+  read <- function(p) utils::read.csv(p, stringsAsFactors = FALSE, na.strings = c("NA", ""), fileEncoding = "UTF-8")
+  key <- c("test", "part", "contrast")
+  expected <- read(expected_path)
+  both <- merge(expected, read(path), by = key, all = TRUE, suffixes = c(".expected", ".here"))
+  far <- function(column) {
+    a <- both[[paste0(column, ".expected")]]
+    b <- both[[paste0(column, ".here")]]
+    is.na(a) != is.na(b) | (!is.na(a) & !is.na(b) & abs(a - b) > tolerance * pmax(abs(a), 0.01))
+  }
+  differs <- far("estimate") | far("p_raw") | paste(both$status.expected) != paste(both$status.here)  # a row only one of them has: NA
+  cat(sprintf("%d comparisons, %d the same.\n", nrow(both), sum(!differs)))
+  if (any(differs)) print(both[differs, c(key, "estimate.expected", "estimate.here", "p_raw.expected", "p_raw.here")], row.names = FALSE)
+  !any(differs) && nrow(both) == nrow(expected)
 }

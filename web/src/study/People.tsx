@@ -3,8 +3,8 @@ import { ApiError } from '../api/client';
 import { fieldworkTexts } from '../i18n/fieldwork';
 import { useT } from '../i18n/LanguageProvider';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
+import { Tablets } from './Blister';
 import { FileButton } from './FileButton';
-import { Scene } from './Scene';
 import {
   backupUrl,
   deleteStudySession,
@@ -171,9 +171,11 @@ export function People({ overview, onOpen, onChanged }: PeopleProps) {
 
       <section className="study-split">
         <header className="study-plate">
-          <h2>{text.oneTitle}</h2>
-          <p>{text.oneNote(overview.casesEach)}</p>
-          <Scene name="desk" />
+          <div className="plate-words">
+            <h2>{text.oneTitle}</h2>
+            <p>{text.oneNote(overview.casesEach)}</p>
+          </div>
+          <Tablets name="desk" />
         </header>
         <form
           className="study-body study-start"
@@ -291,7 +293,7 @@ export function People({ overview, onOpen, onChanged }: PeopleProps) {
         ) : shown.length === 0 ? (
           <p className="muted">{text.nobody}</p>
         ) : (
-          <div className="tablewrap sessions-table">
+          <div className="sessions-table">
             <table className="study-table">
               <thead>
                 <tr>
@@ -313,26 +315,30 @@ export function People({ overview, onOpen, onChanged }: PeopleProps) {
                     <th scope="row" className="mono">
                       {s.participant}
                     </th>
-                    <td className="mono">{s.status === 'InProgress' ? spaced(s.joinCode) : '–'}</td>
-                    <td>{s.current ? s.booklet : '–'}</td>
-                    <td className="mono">{s.conditionSet.split('').join(' + ')}</td>
-                    <td>{when(s.startedAt)}</td>
-                    <td className="mono">
+                    <td className="mono" data-label={text.colJoin}>{s.status === 'InProgress' ? spaced(s.joinCode) : '–'}</td>
+                    <td data-label={text.colBooklet}>{s.current ? s.booklet : '–'}</td>
+                    <td className="mono" data-label={t.studyColSet}>{s.conditionSet.split('').join(' + ')}</td>
+                    <td data-label={t.studyColStarted}>{when(s.startedAt)}</td>
+                    <td className="mono" data-label={t.studyColProgress}>
                       {s.answered} / {s.total}
                     </td>
-                    <td data-status={s.status}>
-                      {s.status === 'InProgress' && !s.begun ? text.notBegun : t.studyStatusName(s.status)}
-                      {!s.current && <span className="tag">{text.oldVersion}</span>}
+                    <td data-status={s.status} data-label={t.studyColStatus}>
+                      <span>
+                        {s.status === 'InProgress' && !s.begun ? text.notBegun : t.studyStatusName(s.status)}
+                        {!s.current && <span className="tag">{text.oldVersion}</span>}
+                      </span>
                     </td>
                     <td className="study-row-actions">
-                      {s.status === 'InProgress' && (
-                        <button type="button" className="btn" onClick={() => onOpen(s.id)}>
-                          {t.studyOpen}
+                      <div>
+                        {s.status === 'InProgress' && (
+                          <button type="button" className="btn" onClick={() => onOpen(s.id)}>
+                            {t.studyOpen}
+                          </button>
+                        )}
+                        <button type="button" className="btn danger-outline" onClick={() => setDeleting(s)}>
+                          {t.studyDelete}
                         </button>
-                      )}
-                      <button type="button" className="btn danger-outline" onClick={() => setDeleting(s)}>
-                        {t.studyDelete}
-                      </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -346,6 +352,11 @@ export function People({ overview, onOpen, onChanged }: PeopleProps) {
         <h2>{text.backupTitle}</h2>
         <p className="study-note">{text.backupNote}</p>
         <p className="small">{overview.backedUpAt ? text.backupKept(when(overview.backedUpAt)) : text.backupNone}</p>
+        {overview.lost && (
+          <p className="study-error" role="alert">
+            {text.backupLost(overview.lost.sessions, overview.lost.experts, overview.lost.file)}
+          </p>
+        )}
         {problem('backup')}
         <div aria-live="polite">
           {notice.map((line) => (

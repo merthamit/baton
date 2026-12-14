@@ -7,8 +7,6 @@ interface RevealProps {
   state: RevealState;
   label: string;
   className?: string;
-  /** Behind the large card's text: the lights of a cue. */
-  backdrop?: ReactNode;
   children: ReactNode;
 }
 
@@ -16,7 +14,7 @@ interface RevealProps {
  * One part of a case. It keeps its place, unseen, while it waits; stands large in front of the case in its turn; and
  * then moves to its place. The same for every part, so the parts differ only in what they say.
  */
-export function Reveal({ state, label, className = '', backdrop, children }: RevealProps) {
+export function Reveal({ state, label, className = '', children }: RevealProps) {
   const place = useRef<HTMLElement>(null);
   const from = useRef<DOMRect | null>(null);
 
@@ -47,11 +45,10 @@ export function Reveal({ state, label, className = '', backdrop, children }: Rev
   return (
     <>
       <section ref={place} tabIndex={-1} className={`reveal-place ${className}`} aria-label={label} style={state === 'placed' ? undefined : { visibility: 'hidden' }}>
-        {backdrop}
         {children}
       </section>
       {state === 'large' && (
-        <Large label={label} className={className} backdrop={backdrop} box={from}>
+        <Large label={label} className={className} box={from}>
           {children}
         </Large>
       )}
@@ -59,7 +56,7 @@ export function Reveal({ state, label, className = '', backdrop, children }: Rev
   );
 }
 
-function Large({ label, className, backdrop, children, box }: Pick<RevealProps, 'label' | 'className' | 'backdrop' | 'children'> & { box: RefObject<DOMRect | null> }) {
+function Large({ label, className, children, box }: Pick<RevealProps, 'label' | 'className' | 'children'> & { box: RefObject<DOMRect | null> }) {
   const dialog = useRef<HTMLDialogElement>(null);
 
   // showModal() makes the case behind it inert, so nothing is answered before every part was seen; without it (older
@@ -81,7 +78,6 @@ function Large({ label, className, backdrop, children, box }: Pick<RevealProps, 
 
   return (
     <dialog ref={dialog} className={`reveal-large ${className}`} aria-label={label}>
-      {backdrop}
       <div className="reveal-body" inert>
         {children}
       </div>

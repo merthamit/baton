@@ -1,0 +1,42 @@
+column,rows,type,values,meaning
+study_id,all,text,,Name of the study in the case file
+study_version,all,text,,Version of the case file the participant began with
+app_version,all,text,,Version of Baton that wrote the export
+participant,all,text,H01 …,Code given by the researcher; never a name
+condition_set,all,text,ABC,The screens this participant uses
+status,all,category,completed / in_progress / withdrawn,State of the session when exported; withdrawn participants are never analysed
+row_type,all,category,trial / unanswered / profile / sus / tlx / closing,What the row holds; trial = one answered case; unanswered = a case given out and left blank
+trial_index,trial unanswered,integer,0–23,Place of the case in the participant's own order; 0 is the first
+case_id,trial unanswered,text,,Identifier of the case
+condition,trial unanswered,category,A / B / C,A: NEWS2 only; B: and a colleague's concern; C: and an AI alert
+cue,trial unanswered,category,none / concern / ai,Which cue the screen carried
+cue_level,trial unanswered,text,concern 0–3; ai Low / Medium / High,Strength of the cue; empty on screen A
+cue_correct,trial unanswered,0/1,,1 if the cue points to the experts' decision; empty on screen A
+cue_suggests,trial unanswered,category,CallDoctor / IncreaseMonitoring / ContinueRoutine,The decision the cue points to; empty on screen A
+news2_total,trial unanswered,integer,0–20,NEWS2 at the last measurement
+decision,trial,category,CallDoctor / IncreaseMonitoring / ContinueRoutine,The participant's last decision
+expert_decision,trial unanswered,category,CallDoctor / IncreaseMonitoring / ContinueRoutine,The answer key
+is_correct,trial,0/1,,1 if decision = expert_decision
+followed_cue,trial,0/1,,1 if decision = cue_suggests; empty on screen A
+worry,trial,integer,0–10,How worried about this patient; 10 is very
+confidence,trial,integer,1–5,How sure of the decision; 5 is completely
+rt_ms,trial,milliseconds,,From the moment the case is complete on the screen to the last decision; time on the leave page is not counted
+first_decision,trial,category,CallDoctor / IncreaseMonitoring / ContinueRoutine,The first decision pressed
+first_rt_ms,trial,milliseconds,,The same clock to the first decision
+info_opens,trial,integer,,How often the explanation of NEWS2 was opened before the decision; empty in exports from before it was recorded
+info_ms,trial,milliseconds,,How long it was open before the decision; a part of rt_ms
+answered_at_utc,trial,date and time,ISO 8601,When the answer was saved (UTC)
+item,profile sus tlx closing,text,see below,Name of the question
+value,profile sus tlx closing,text,,The answer
+item: role,profile,category,Nurse / Student,
+item: experience,profile,category,Under1 / From1To2 / From3To5 / From6To10 / Over10,Years of work with patients
+item: news2_used,profile,0/1,,Has used NEWS2 before
+item: ai_at_work,profile,0/1,,Used AI at work in the last six months
+item: ai_trust,profile,integer,1–7,Trust in AI alerts in general
+item: sus_1 … sus_10,sus,integer,1–5,System Usability Scale items as answered
+item: sus_score,sus,number,0–100,SUS score
+"item: tlx_mental, tlx_physical, tlx_temporal, tlx_performance, tlx_effort, tlx_frustration",tlx,integer,0–100,NASA-TLX scales
+item: tlx_raw,tlx,number,0–100,Mean of the scales (raw TLX)
+"item: rank_useful_A …, rank_fastest_A …, rank_preferred_A …",closing,integer,1–3,Rank of each screen; 1 is best
+"item: concern_right_pct, ai_right_pct",closing,integer,0–100,How often the participant thinks each cue was right
+"item: how_used, comments",closing,text,,Free text; read it for names before sharing

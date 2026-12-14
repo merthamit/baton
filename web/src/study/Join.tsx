@@ -2,7 +2,7 @@ import { useId, useState } from 'react';
 import { ApiError } from '../api/client';
 import { fieldworkTexts } from '../i18n/fieldwork';
 import { useT } from '../i18n/LanguageProvider';
-import { Scene } from './Scene';
+import { Tablets } from './Blister';
 import { Split } from './Split';
 import { joinSession } from './studyClient';
 
@@ -29,7 +29,7 @@ export function Join({ onOpen }: { onOpen: (sessionId: string) => void }) {
 
   return (
     <article className="study-case">
-      <Split title={text.joinTitle} note={text.joinNote} art={<Scene name="evening" />}>
+      <Split title={text.joinTitle} note={text.joinNote} art={<Tablets name="start" />}>
         <form
           className="join"
           onSubmit={(e) => {

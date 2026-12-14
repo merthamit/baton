@@ -23,6 +23,21 @@ public sealed record StudyReportScreen(
 /// <summary>Correct decisions out of answers on one kind of screen.</summary>
 public sealed record StudyTally(StudyCondition Condition, int Answers, int Correct);
 
+/// <summary>
+/// Following a cue, counted as it is in studies of advice: a wrong cue followed (the decision it points to was chosen) and a
+/// right cue rejected (any other decision). Beside each, the same cases on screen A, where nobody saw the cue: how often that
+/// decision was chosen, or not chosen, anyway.
+/// </summary>
+public sealed record StudyReliance(
+    StudyCondition Condition, int Wrong, int WrongFollowed, int WrongOnA, int WrongOnAChosen, int Right, int RightRejected, int RightOnA, int RightOnANotChosen);
+
+/// <summary>
+/// Cases that were given out and never answered, over everybody who agreed to take part. They are counted here and nowhere
+/// else: never as a wrong decision, never as a rejected cue.
+/// </summary>
+/// <param name="Unfinished">People who began and have not finished.</param>
+public sealed record StudyBlanks(int People, int Unfinished, int Cases, int Answered, int Unanswered, IReadOnlyDictionary<string, int> ByScreen);
+
 /// <summary>One completed participant, by code, in the order they finished: the report's line over participants.</summary>
 public sealed record StudyReportPerson(string Participant, DateTimeOffset FinishedAt, IReadOnlyList<StudyTally> Screens);
 
@@ -52,6 +67,8 @@ public sealed record StudyReport(
     double? AiTrust,
     IReadOnlyList<StudyReportPerson> People,
     IReadOnlyList<StudyReportStretch> Stretches,
+    IReadOnlyList<StudyReliance> Reliance,
+    StudyBlanks Blanks,
     bool CanAnalyse,
     bool MadeUp)
 {
@@ -82,8 +99,36 @@ public sealed record StudyReport(
             Mean(profiles.Select(p => p.AiTrust).OfType<int>().Select(v => (double)v)),
             done.Select(s => new StudyReportPerson(s.Code, s.FinishedAt!.Value, Tally(study, [s], _ => true))).ToList(),
             StretchesOf(study, done),
+            new[] { StudyCondition.B, StudyCondition.C }.Select(c => RelianceOf(study, done, c)).OfType<StudyReliance>().ToList(),
+            BlanksOf(sessions),
             canAnalyse,
             madeUp);
+    }
+
+    private static StudyReliance? RelianceOf(StudyDefinition study, List<StudySession> done, StudyCondition condition)
+    {
+        var rows = (
+            from session in done
+            from trial in session.Trials
+            where (trial.Condition == condition || trial.Condition == StudyCondition.A) && session.Answers.ContainsKey(trial.Index)
+            let c = study.Case(trial.CaseId)
+            let cue = condition == StudyCondition.B ? (c?.Concern is { } k ? (k.Correct, k.Suggests) : null) : c?.AiAlert is { } a ? (a.Correct, a.Suggests) : ((bool Correct, StudyDecision Suggests)?)null
+            where cue is not null
+            select (Shown: trial.Condition == condition, cue.Value.Correct, Chosen: session.Answers[trial.Index].Decision == cue.Value.Suggests)).ToList();
+        int Count(bool shown, bool correct, bool? chosen = null) => rows.Count(r => r.Shown == shown && r.Correct == correct && (chosen is null || r.Chosen == chosen));
+        return rows.Any(r => r.Shown)
+            ? new(condition, Count(true, false), Count(true, false, true), Count(false, false), Count(false, false, true),
+                Count(true, true), Count(true, true, false), Count(false, true), Count(false, true, false))
+            : null;
+    }
+
+    private static StudyBlanks BlanksOf(IReadOnlyList<StudySession> sessions)
+    {
+        var begun = sessions.Where(s => s.ConsentAt is not null && s.Status != StudyStatus.Withdrawn).ToList();
+        var blank = begun.SelectMany(s => s.Trials.Where(t => !s.Answers.ContainsKey(t.Index))).ToList();
+        var cases = begun.Sum(s => s.Trials.Count);
+        return new(begun.Count, begun.Count(s => s.Status == StudyStatus.InProgress), cases, cases - blank.Count, blank.Count,
+            blank.GroupBy(t => t.Condition).OrderBy(g => g.Key).ToDictionary(g => g.Key.ToString(), g => g.Count()));
     }
 
     private static List<StudyReportStretch> StretchesOf(StudyDefinition study, List<StudySession> done)

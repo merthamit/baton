@@ -1,16 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ApiError } from '../api/client';
 import { useT } from '../i18n/LanguageProvider';
+import { Blister, Tablets } from './Blister';
 import { CaseScreen } from './CaseScreen';
 import { Closing } from './Closing';
 import { clearDrafts, draftKey } from './draft';
 import { Instructions } from './Instructions';
 import { ProfileForm } from './ProfileForm';
 import { Questionnaires } from './Questionnaires';
-import { Scene } from './Scene';
-import { CaseSquares, Split } from './Split';
+import { Split } from './Split';
 import { motionAllowed } from './motion';
-import { Syringe } from './Syringe';
 import {
   answerCase,
   fetchStudySession,
@@ -91,7 +90,7 @@ export function Participant({ sessionId, away, onOver }: { sessionId: string; aw
   if (view.status === 'Completed') {
     return (
       <div className="study-end">
-        <Scene name="dawn" />
+        <Blister done={view.total} total={view.total} breakAfter={view.breakAfter} />
         <p>
           <strong>{t.studyThanks}</strong>
         </p>
@@ -99,6 +98,10 @@ export function Participant({ sessionId, away, onOver }: { sessionId: string; aw
         <p>{t.studyThanksNote}</p>
       </div>
     );
+  }
+
+  if (view.stopped) {
+    return <p className="study-end">{t.studyStopped}</p>;
   }
 
   if (!view.consented) {
@@ -117,7 +120,7 @@ export function Participant({ sessionId, away, onOver }: { sessionId: string; aw
     };
     return (
       <article className="study-case">
-        <Split title={t.studyConsentTitle} art={<Scene name="evening" />}>
+        <Split title={t.studyConsentTitle} art={<Tablets name="agree" />}>
           <p className="study-consent">{view.consent}</p>
           {consentError && (
             <p className="study-error" role="alert">
@@ -196,10 +199,7 @@ export function Participant({ sessionId, away, onOver }: { sessionId: string; aw
         <Split
           title={t.studyBreakTitle}
           art={
-            <>
-              <Scene name="tea" />
-              <CaseSquares done={view.answered} total={view.total} breakAfter={view.breakAfter} />
-            </>
+            <Blister done={view.answered} total={view.total} breakAfter={view.breakAfter} />
           }
         >
           <p>{t.studyBreakText(view.answered, view.total)}</p>
@@ -219,11 +219,10 @@ export function Participant({ sessionId, away, onOver }: { sessionId: string; aw
     const done = view.answered + 1;
     return (
       <div className="study-recorded" role="status">
-        <Syringe from={view.answered / view.total} to={done / view.total} />
+        <Blister done={done} total={view.total} breakAfter={view.breakAfter} fresh />
         <p>
           <strong>{t.studyRecorded}</strong>
         </p>
-        <CaseSquares done={done} total={view.total} breakAfter={view.breakAfter} />
       </div>
     );
   }
@@ -238,7 +237,7 @@ export function Participant({ sessionId, away, onOver }: { sessionId: string; aw
         draft={draftKey(sessionId, `case-${trial.index}`)}
         glossary={view.glossary}
         heading={t.studyProgress(trial.index + 1, view.total)}
-        progress={<CaseSquares done={view.answered} total={view.total} breakAfter={view.breakAfter} />}
+        progress={<Blister done={view.answered} total={view.total} breakAfter={view.breakAfter} />}
         onSubmit={async (answer) => {
           const problem = await save(`case-${trial.index}`, async () => {
             await answerCase(sessionId, { trialIndex: trial.index, ...answer });

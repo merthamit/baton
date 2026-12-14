@@ -53,9 +53,13 @@ export function Questionnaires({ sus, tlx, draft, onSubmit }: QuestionnairesProp
                         checked={susAnswers[i] === n}
                         onChange={() => change({ susAnswers: susAnswers.map((v, j) => (j === i ? n : v)) })}
                       />
-                      <span>{t.studySusScale(n)}</span>
+                      <span data-n={n}>{t.studySusScale(n)}</span>
                     </label>
                   ))}
+                </div>
+                <div className="choice-ends muted" aria-hidden="true">
+                  <span>{t.studySusScale(1)}</span>
+                  <span>{t.studySusScale(5)}</span>
                 </div>
               </fieldset>
             </li>

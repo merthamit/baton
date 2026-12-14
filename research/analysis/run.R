@@ -1,5 +1,6 @@
 # Rscript run.R analyse --data <export.csv> [--out results] [--include-incomplete]
 # Rscript run.R demo [--out results/demo]
+# Rscript run.R replicate                 the made-up example of replication/, compared with its expected results
 # Rscript run.R power [--n 16,20,30,40] [--nsim 200] [--conditions AB] [--cases 12] [--booklets 1] [--cue-sd 0] [--out results/power.csv]
 # Rscript run.R alarms [--n 28] [--nsim 200] [--conditions AB] [--cases 24] [--case-gap 0] [--cue-sd 0] [--booklets 1]
 args <- commandArgs(trailingOnly = TRUE)
@@ -22,6 +23,11 @@ if (command == "analyse") {
   path <- write_study_csv(simulate_study(20, c("A", "B", "C"), seed = 1), file.path(out, "synthetic-export.csv"))
   analyse(path, out)
   cat("Synthetic export and analysis written to", out, "\n")
+} else if (command == "replicate") {
+  from <- file.path(here, "replication")
+  out <- option("out", file.path("results", "replication"))
+  analyse(file.path(from, "example-export.csv"), out)
+  if (!same_results(file.path(out, "tests.csv"), file.path(from, "expected", "tests.csv"))) quit(status = 1)
 } else if (command == "power") {
   n <- as.integer(strsplit(option("n", "16,20,30,40"), ",")[[1]])
   conditions <- strsplit(option("conditions", "AB"), "")[[1]]
@@ -36,5 +42,5 @@ if (command == "analyse") {
                      as.integer(option("cases", "24")), case_gap = as.numeric(option("case-gap", "0")), cue_sd = as.numeric(option("cue-sd", "0")),
                      booklets = as.integer(option("booklets", "1"))))
 } else {
-  cat("Usage: Rscript run.R analyse --data <export.csv> | demo | alarms | power [--n 16,20] [--nsim 200] [--conditions AB] [--cases 12] [--booklets 1]\n")
+  cat("Usage: Rscript run.R analyse --data <export.csv> | demo | replicate | alarms | power [--n 16,20] [--nsim 200] [--conditions AB] [--cases 12] [--booklets 1]\n")
 }

@@ -5,35 +5,50 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Araştırmacı kılavuzu</title>
 <style>
-:root { color-scheme: light; }
+/* The look of study mode (src/study/tablet.css), in one file that also opens from a USB stick. */
+:root { color-scheme: light dark; --bg: #e8edf2; --panel: #fff; --ink: #0c1a33; --line: #bfcad6; --field: #0a3fb5; --foil: #d5dde6; --accent: #0a3fb5; }
+@media (prefers-color-scheme: dark) { :root { --bg: #0a1120; --panel: #121c30; --ink: #ecf1f8; --line: #33425e; --field: #0d348f; --foil: #24324b; --accent: #9dbcff; } }
 * { box-sizing: border-box; }
-body { margin: 0; background: #f3f1fc; color: #17152c; font: 16px/1.5 'Segoe UI', system-ui, sans-serif; }
-main { max-width: 820px; margin: 0 auto; padding: 28px 20px 40px; }
-h1 { margin: 0 0 4px; font-size: 1.9rem; color: #3a28b8; }
-h2 { margin: 22px 0 6px; font-size: 1.15rem; }
-p, ol, ul { margin: 6px 0; }
-ol, ul { padding-left: 1.4em; }
-li { margin: 4px 0; }
-.box { margin: 14px 0; padding: 12px 16px; border: 1px solid #dcd8ee; border-radius: 14px; background: #fff; }
-button { float: right; padding: 8px 16px; border: 0; border-radius: 10px; background: #5b45ee; color: #fff; font: inherit; cursor: pointer; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.55 'Segoe UI', system-ui, sans-serif; }
+main { max-width: 860px; margin: 0 auto; padding: 0 0 40px; background: var(--panel); overflow-wrap: break-word; }
+main > * { margin: 0; padding: 0 28px; }
+header { display: grid; gap: 10px; justify-items: start; padding: 28px; background: var(--field); color: #fff; }
+h1 { margin: 0; font-size: clamp(1.8rem, 1.2rem + 2.4vw, 2.6rem); font-weight: 800; letter-spacing: -.03em; line-height: 1.05; }
+h2 { padding-top: 28px; font-size: 1.3rem; font-weight: 800; letter-spacing: -.02em; line-height: 1.2; }
+header p { margin: 0; }
+main > p { padding-top: 10px; }
+ol, ul { margin: 0; padding-left: 1.3em; }
+main > ol, main > ul { padding: 10px 28px 0 calc(28px + 1.3em); }
+li { margin: 6px 0; }
+.box { margin-top: 28px; padding: 18px 28px; background: var(--foil); }
+button { min-height: 44px; padding: 6px 22px; border: 2px solid #fff; border-radius: 99px; background: none; color: inherit; font: inherit; font-weight: 700; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+header :focus-visible { outline-color: #fff; }
+@media (max-width: 560px) { main > *, header, .box { padding-inline: 18px; } main > ol, main > ul { padding-inline: calc(18px + 1.3em) 18px; } }
 @page { size: A4; margin: 13mm; }
 @media print {
-  body { background: #fff; font-size: 10pt; line-height: 1.33; }
+  :root { color-scheme: light; --bg: #fff; --panel: #fff; --ink: #000; --line: #aaa; --foil: #fff; }
+  body { font-size: 10pt; line-height: 1.33; }
   main { max-width: none; padding: 0; }
+  main > * { padding-inline: 0; }
+  header { gap: 2px; padding: 0 0 4px; background: none; color: #000; }
   h1 { font-size: 16pt; }
-  h2 { margin: 8px 0 1px; font-size: 11pt; }
-  p, ol, ul { margin: 2px 0; }
+  h2 { padding-top: 7px; font-size: 11pt; }
+  main > p { padding-top: 2px; }
+  main > ol, main > ul { padding: 1px 0 0 1.3em; }
   li { margin: 1px 0; }
-  .box { margin: 7px 0; padding: 5px 10px; }
+  .box { margin-top: 8px; padding: 5px 0 0; border-top: 2px solid #000; }
   button { display: none; }
 }
 </style>
 </head>
 <body>
 <main>
-<button type="button" onclick="print()">Yazdır</button>
+<header>
 <h1>Araştırmacı kılavuzu</h1>
 <p>Kurulum yok, internet gerekmez, üyelik istemez. Cevaplar yalnız bu bilgisayarda durur.</p>
+<button type="button" onclick="print()">Yazdır</button>
+</header>
 
 <h2>1. Açın</h2>
 <ol>
@@ -46,10 +61,10 @@ button { float: right; padding: 8px 16px; border: 0; border-radius: 10px; backgr
 <h2>2. Önce uzmanlar</h2>
 <p>Vakaların doğru cevabını uzman hemşire ve hekimler belirler. Hemşirelerden önce bitmeli: ilk hemşire cevap verince doğru cevaplar kilitlenir.</p>
 <ol>
-<li><b>Uzmanlar</b> sekmesinden formu indirip uzmanlara gönderin. Üç kişi bütün vakaları (72 vaka, 6 yedek) doldurabilir ya da kitapçıkları paylaştırabilirsiniz. Her vakaya en az üç uzman gerekir.</li>
+<li><b>Uzmanlar</b> sekmesinden formları indirin. Kaç uzmanınız olduğunu yazın; Baton 78 vakayı (72 vaka, 6 yedek) paylaştırır ve her vakayı üç uzmana verir. Herkese kendi formunu (U1, U2…) gönderin.</li>
 <li>Uzman formu tarayıcıda doldurur ve <b>Yanıtları dosyaya kaydet</b> der. Size gelen dosyaları <b>Cevap dosyası yükle</b> ile seçin.</li>
 <li>Ekran, uzmanların ne kadar uyuştuğunu (kappa) ve uzlaşamadıkları vakaları gösterir.</li>
-<li><b>Uzlaşılanları vaka dosyasına işle</b> düğmesine basın. Sonra siyah pencereyi kapatıp Baton’u yeniden açın.</li>
+<li><b>Uzlaşılanları vaka dosyasına işle</b> düğmesine basın. Sonra siyah pencereyi kapatıp Baton’u yeniden açın. “Doğru ve yanlış uyarı sayısı eşit değil” yazarsa hemşirelere başlamadan önce bu vakaları düzeltin.</li>
 </ol>
 
 <h2>3. Hemşirelerle</h2>
@@ -64,7 +79,7 @@ button { float: right; padding: 8px 16px; border: 0; border-radius: 10px; backgr
 <p>Kitapçıkları ve ekranları uygulama eşit dağıtır. <b>Denge</b> kutusundan izleyebilirsiniz. Hedef 72 kişi.</p>
 
 <h2>4. Yedek</h2>
-<p>Her biten kişiden sonra “yedek” klasörüne kendiliğinden kopya yazılır. Her günün sonunda <b>Yedeği indir</b> deyip dosyayı USB belleğe koyun. Bilgisayar değişirse yeni bilgisayarda <b>Yedekten yükle</b> deyin.</p>
+<p>Her biten kişiden sonra “yedek” klasörüne kendiliğinden kopya yazılır. Her günün sonunda <b>Yedeği indir</b> deyip dosyayı USB belleğe koyun. Bilgisayar değişirse yeni bilgisayarda <b>Yedekten yükle</b> deyin. Ekranda “önceki kopyada burada olmayan kayıt var” yazarsa, adı yazan dosyayı aynı düğmeyle yükleyin.</p>
 
 <h2>5. Analiz</h2>
 <p><b>Rapor</b> sekmesinde <b>Analiz yap</b> düğmesine basın. Bir iki dakikada bütün testler, grafikler ve Türkçe yorumlar çıkar. <b>Yazdır veya PDF kaydet</b> ile raporu, <b>Tabloları indir</b> ile sayıları alın. Ara analize bakıp kişi sayısını değiştirmeyin; asıl sonuç hedef kişi sayısına ulaşınca okunur.</p>

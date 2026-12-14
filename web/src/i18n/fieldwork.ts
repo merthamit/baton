@@ -19,6 +19,8 @@ const tr = {
     n === 0 ? `Bekliyor: ${total} vakanın hiçbiri henüz onaylı değil` : n < total ? `${total} vakanın ${n} tanesi onaylı` : `${total} vakanın hepsi onaylı`,
   notApproved: 'Vakaların doğru cevapları henüz uzman onaylı değil. Gerçek katılımcıdan önce Uzmanlar sekmesini tamamlayın: ilk cevaptan sonra doğru cevaplar kilitlenir.',
   backupTitle: 'Yedek',
+  backupLost: (sessions: number, experts: number, file: string) =>
+    `Önceki otomatik kopyada burada olmayan kayıt var: ${[sessions > 0 && `${sessions} oturum`, experts > 0 && `${experts} uzmanın cevapları`].filter(Boolean).join(' ve ')}. Silmedim, sakladım. Geri almak için “Yedekten yükle”ye basıp yedek klasöründeki ${file} dosyasını seçin.`,
   backupKept: (when: string) => `Otomatik kopya: ${when}`,
   backupNone: 'Otomatik kopya yok',
   backupDownload: 'Yedeği indir',
@@ -73,8 +75,17 @@ const tr = {
   expertsTitle: 'Uzman cevapları',
   expertsNote: (needed: number) =>
     `Doğru cevabı uzmanlar belirler. Formu gönderin, gelen dosyaları buraya yükleyin. Bir vaka, en az ${needed} uzman cevaplayıp üçte ikisi aynı kararı verince onaylanır.`,
-  formAll: 'Formun tamamı',
-  formPart: (n: number) => `Yalnız kitapçık ${n}`,
+  howManyExperts: 'Kaç uzman var?',
+  expertsRange: (needed: number) => `En az ${needed}, en çok 30 uzman yazın.`,
+  stepSend: '1. Formları gönderin',
+  stepLoad: '2. Gelen dosyaları yükleyin',
+  stepWrite: '3. Doğru cevapları yazın',
+  loaded: (people: number, done: number, total: number) => `${people} uzmanın dosyası yüklü. ${total} vakadan ${done} tanesi yeterli cevap aldı.`,
+  writeNote: 'Bütün vakalar cevaplanınca yapın. İlk hemşireden önce bitmeli; sonra doğru cevaplar kilitlenir.',
+  formShare: (cases: number, needed: number, spares: number) =>
+    `Her uzman en çok ${cases} vaka okur${spares > 0 ? ` (${spares} yedek vaka da paylaşılır)` : ''}, her vakayı ${needed} uzman okur. Herkese kendi formunu gönderin.`,
+  formAll: 'Bütün vakaların formu',
+  formPart: (n: number) => `U${n} formu`,
   upload: 'Cevap dosyası yükle',
   uploaded: (n: number) => `${n} dosya yüklendi.`,
   uploadBad: (name: string, why: string) => `${name}: ${why}`,
@@ -109,10 +120,20 @@ const tr = {
   needsPerson: 'Uygun yedek yok. Vakayı yeniden yazıp uzmanlara sorun',
   notes: 'Uzman notları',
   needsWork: 'Düzeltilmeli',
+  realismTitle: 'Vakalar gerçekçi mi?',
+  realism: (r: { answers: number; yes: number; notAnswered: number; cases: number; allYes: number; mostlyNo: number }) =>
+    r.answers === 0
+      ? 'Bu soruyu henüz kimse cevaplamadı.'
+      : `${r.answers} cevabın ${r.yes} tanesi “evet”. ${r.cases} vakanın ${r.allYes} tanesine herkes “evet” dedi; ${r.mostlyNo} vakada uzmanların en az yarısı “düzeltilmeli” dedi.${r.notAnswered > 0 ? ` ${r.notAnswered} kez boş bırakıldı; boş, “hayır” sayılmaz.` : ''}`,
+  allCases: 'Bütün vakalar ve kaynakları',
+  allCasesNote: 'Vakalar önce yazıldı, sonra bu kaynaklarla karşılaştırılıp düzeltildi. Kaynakları yalnız siz görürsünüz; hemşireye ve uzmana gösterilmez.',
+  realisticCount: (yes: number, of: number) => (of === 0 ? 'Gerçekçilik: cevap yok' : `Gerçekçi diyen: ${yes} / ${of}`),
   apply: 'Uzlaşılanları vaka dosyasına işle',
   applyTitle: 'Uzmanların kararları doğru cevap olarak yazılsın mı? Eski dosya yanında saklanır.',
   applied: (version: string, approved: number, open: number) =>
     `Yazıldı: sürüm ${version}, ${approved} onaylı vaka${open > 0 ? `, ${open} vaka hâlâ sizi bekliyor` : ''}. Baton’u kapatıp yeniden açın.`,
+  uneven: (booklets: { booklet: number; right: number; wrong: number }[]) =>
+    `Uzmanların kararlarıyla doğru ve yanlış uyarı sayısı eşit değil: ${booklets.map((b) => `Kitapçık ${b.booklet}: ${b.right} doğru, ${b.wrong} yanlış`).join('; ')}. Katılımcı almadan önce vakaları düzeltin ya da yeni yedek vaka ekleyin.`,
   locked: 'Katılımcılar cevap vermeye başladığı için doğru cevaplar kilitli.',
 
   // report
@@ -191,6 +212,8 @@ const en: typeof tr = {
   approved: (n, total) => (n === 0 ? `Waiting: none of the ${total} cases is approved yet` : n < total ? `${n} of ${total} cases approved` : `All ${total} cases approved`),
   notApproved: 'The right answers of the cases are not approved by experts yet. Finish the Experts tab before a real participant: the first answer locks them.',
   backupTitle: 'Backup',
+  backupLost: (sessions, experts, file) =>
+    `An earlier automatic copy holds records that are not here: ${[sessions > 0 && `${sessions} sessions`, experts > 0 && `the answers of ${experts} experts`].filter(Boolean).join(' and ')}. It has been kept. To bring them back, press “Restore a backup” and choose ${file} in the backup folder.`,
   backupKept: (when) => `Automatic copy: ${when}`,
   backupNone: 'No automatic copy',
   backupDownload: 'Download backup',
@@ -242,8 +265,17 @@ const en: typeof tr = {
   expertsTitle: 'Expert answers',
   expertsNote: (needed) =>
     `Experts set the right answer. Send them the form and upload the files they return. A case is approved once at least ${needed} experts answered and two thirds chose the same decision.`,
-  formAll: 'Whole form',
-  formPart: (n) => `Booklet ${n} only`,
+  howManyExperts: 'How many experts?',
+  expertsRange: (needed) => `Enter at least ${needed} and at most 30 experts.`,
+  stepSend: '1. Send the forms',
+  stepLoad: '2. Upload the files that come back',
+  stepWrite: '3. Write the right answers',
+  loaded: (people, done, total) => `Files of ${people} experts are loaded. ${done} of ${total} cases have enough answers.`,
+  writeNote: 'Do this once every case is answered. It must be done before the first nurse; after that the right answers are locked.',
+  formShare: (cases, needed, spares) =>
+    `Each expert reads at most ${cases} cases${spares > 0 ? ` (${spares} spare cases are shared out too)` : ''}; each case is read by ${needed} experts. Send everyone their own form.`,
+  formAll: 'Form with every case',
+  formPart: (n) => `Form U${n}`,
   upload: 'Upload answer file',
   uploaded: (n) => `${n} files uploaded.`,
   uploadBad: (name, why) => `${name}: ${why}`,
@@ -279,10 +311,20 @@ const en: typeof tr = {
   needsPerson: 'No spare fits. Rewrite the case and ask the experts again',
   notes: 'Expert notes',
   needsWork: 'Needs work',
+  realismTitle: 'Are the cases realistic?',
+  realism: (r) =>
+    r.answers === 0
+      ? 'Nobody has answered this yet.'
+      : `${r.yes} of ${r.answers} answers are “yes”. In ${r.allYes} of ${r.cases} cases everybody said “yes”; in ${r.mostlyNo} cases at least half of the experts said “needs work”.${r.notAnswered > 0 ? ` It was left blank ${r.notAnswered} times; a blank is not a “no”.` : ''}`,
+  allCases: 'All cases and their sources',
+  allCasesNote: 'The cases were written first, then compared with these sources and corrected. Only you see the sources; nurses and experts do not.',
+  realisticCount: (yes, of) => (of === 0 ? 'Realistic: no answers' : `Called realistic: ${yes} / ${of}`),
   apply: 'Write agreed answers into the case file',
   applyTitle: 'Write the experts’ decisions as the right answers? The old file is kept next to it.',
   applied: (version, approved, open) =>
     `Written: version ${version}, ${approved} approved cases${open > 0 ? `, ${open} still waiting for you` : ''}. Close Baton and open it again.`,
+  uneven: (booklets) =>
+    `With the experts’ decisions the right and the wrong cues are no longer equal in number: ${booklets.map((b) => `Booklet ${b.booklet}: ${b.right} right, ${b.wrong} wrong`).join('; ')}. Change the cases or add a spare case before the first participant.`,
   locked: 'Participants have started answering, so the right answers are locked.',
 
   summaryTitle: 'In short',

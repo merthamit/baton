@@ -11,7 +11,8 @@ public sealed record StudyConsentRequest(bool Agreed);
 /// first decision pressed and to the last one. Missing values are refused, never read as 0.
 /// </summary>
 public sealed record StudyAnswerRequest(
-    int TrialIndex, StudyDecision Decision, int Confidence, int RtMs, int? Worry, StudyDecision? FirstDecision, int? FirstRtMs);
+    int TrialIndex, StudyDecision Decision, int Confidence, int RtMs, int? Worry, StudyDecision? FirstDecision, int? FirstRtMs,
+    int? InfoOpens = null, int? InfoMs = null);
 
 public sealed record StudyQuestionnaireRequest(IReadOnlyList<int>? Sus, IReadOnlyDictionary<string, int>? Tlx);
 
@@ -36,9 +37,11 @@ public sealed record TrialView(int Index, CaseView Case);
 
 public sealed record TlxView(string Key, string Label, string Low, string High);
 
+/// <param name="Stopped">The case file has changed under this session, so it takes no more answers.</param>
 public sealed record StudySessionView(
     string SessionId,
     StudyStatus Status,
+    bool Stopped,
     bool Consented,
     bool Profiled,
     bool QuestionnairesDone,
@@ -76,13 +79,13 @@ public sealed record StudyBalance(IReadOnlyList<StudyBookletCount> Booklets, int
 public sealed record StudyOverview(
     string StudyId, string Version, int CaseCount, int CasesEach, bool OffersAi, IReadOnlyList<StudySessionSummary> Sessions,
     string? Conditions, int Target, IReadOnlyDictionary<string, string> NextCodes, StudyBalance Balance, int Approved, bool MadeUp,
-    DateTimeOffset? BackedUpAt, IReadOnlyList<string> JoinAddresses);
+    DateTimeOffset? BackedUpAt, IReadOnlyList<string> JoinAddresses, StudyLost? Lost);
 
 /// <summary>Study mode (WP2) endpoints under /api/study.</summary>
 public static class StudyEndpoints
 {
     private static readonly HashSet<string> Conflicts =
-        ["data-exists", "no-case-file", "nothing-agreed", "analysis-off", "too-few", "code-taken", "not-consented", "no-profile", "profile-given", "already-answered", "out-of-order", "finished", "cases-left", "questionnaires-left", "consent-given", "withdrawn"];
+        ["restart-needed", "other-version", "data-exists", "no-case-file", "nothing-agreed", "analysis-off", "too-few", "code-taken", "not-consented", "no-profile", "profile-given", "already-answered", "out-of-order", "finished", "cases-left", "questionnaires-left", "consent-given", "withdrawn"];
 
     public static string AppVersion { get; } =
         typeof(StudyEndpoints).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "0.0.0";
@@ -158,7 +161,8 @@ public static class StudyEndpoints
             study.Cases.Count(c => c.Experts is not null),
             analyst.MadeUp,
             store.BackedUpAt,
-            StudyNetwork.Addresses(server))));
+            StudyNetwork.Addresses(server),
+            store.Lost)));
 
         app.MapGet("/api/study/join/{code}", async (string code, StudyStore store, CancellationToken cancel) =>
         {
@@ -191,26 +195,57 @@ public static class StudyEndpoints
 
         here.MapGet("/experts", (StudyExperts experts, StudyStore store) => Results.Ok(experts.Summary(Locked(store))));
 
-        here.MapGet("/experts/form.html", (int? booklet, StudyDefinition study) =>
+        here.MapGet("/experts/form.html", (int? expert, int? experts, StudyDefinition study) =>
         {
-            if (booklet is { } b && (b < 1 || b > study.Booklets))
+            var of = experts ?? StudyExperts.Needed;
+            if (of < StudyExperts.Needed || of > 30 || expert < 1 || expert > of)
             {
-                return Refused(new("bad-booklet", $"The booklets are 1 to {study.Booklets}."));
+                return Refused(new("bad-expert", $"The cases can be split among {StudyExperts.Needed} to 30 experts."));
             }
 
-            var name = booklet is { } n ? $"uzman-formu-kitapcik-{n}.html" : "uzman-formu.html";
-            return Results.File(System.Text.Encoding.UTF8.GetBytes(StudyExpertForm.Write(study, booklet)), "text/html; charset=utf-8", name);
+            var name = expert is { } n ? $"uzman-formu-U{n}.html" : "uzman-formu.html";
+            return Results.File(System.Text.Encoding.UTF8.GetBytes(StudyExpertForm.Write(study, expert, of)), "text/html; charset=utf-8", name);
         });
 
-        here.MapPost("/experts", (StudyExpertFile body, StudyExperts experts) => Done(experts.Add(body)));
+        here.MapPost("/experts", (StudyExpertFile body, StudyExperts experts, StudyStore store) =>
+        {
+            var refusal = experts.Add(body);
+            store.KeepCopy();
+            return Done(refusal);
+        });
 
-        here.MapDelete("/experts/{expert}", (string expert, StudyExperts experts) =>
-            experts.Remove(expert) ? Results.NoContent() : Refused(new("unknown-session", "No answers from this expert.")));
+        here.MapDelete("/experts/{expert}", (string expert, StudyExperts experts, StudyStore store) =>
+        {
+            if (!experts.Remove(expert))
+            {
+                return Refused(new("unknown-session", "No answers from this expert."));
+            }
+
+            store.KeepCopy();
+            return Results.NoContent();
+        });
 
         here.MapPost("/experts/apply", (StudyExperts experts, StudyStore store) =>
         {
-            var (applied, refusal) = experts.Apply(Locked(store));
-            return applied is not null ? Results.Ok(applied) : Refused(refusal!);
+            // Closed before looking whether anybody has answered: an answer that came in between would belong to the old key.
+            if (!store.Close())
+            {
+                return Refused(new("restart-needed", "The answers are already in the file; start Baton again."));
+            }
+
+            StudyExpertApplied? applied = null;
+            try
+            {
+                (applied, var refusal) = experts.Apply(Locked(store));
+                return applied is not null ? Results.Ok(applied) : Refused(refusal!);
+            }
+            finally
+            {
+                if (applied is null)
+                {
+                    store.Reopen();
+                }
+            }
         });
 
         here.MapPost("/sessions", (StudyStartRequest body, StudyStore store) =>
@@ -232,6 +267,7 @@ public static class StudyEndpoints
             return Results.Ok(new StudySessionView(
                 s.Id,
                 s.Status,
+                store.IsStopped(s),
                 s.ConsentAt is not null,
                 s.Profile is not null,
                 s.Sus is not null,

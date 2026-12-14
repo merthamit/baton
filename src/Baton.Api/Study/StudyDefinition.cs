@@ -61,7 +61,14 @@ public sealed record StudyCase(
     StudyConcern? Concern,
     StudyAiAlert? AiAlert,
     StudyDecision ExpertDecision,
-    StudyExpertReview? Experts = null);
+    StudyExpertReview? Experts = null,
+    IReadOnlyList<StudySource>? Sources = null);
+
+/// <summary>
+/// A guideline, or a published case report, the case was checked against. Only the researcher sees it: it would tell a participant
+/// or an expert what the answer is.
+/// </summary>
+public sealed record StudySource(string Kind, string Title, string Url, int? Year = null, string? By = null);
 
 /// <summary>How many experts answered a case and how many of them chose its <c>ExpertDecision</c>. Missing until they have.</summary>
 public sealed record StudyExpertReview(int Answers, int Agreed);
@@ -305,6 +312,11 @@ public sealed record StudyDefinition(
             {
                 yield return $"Case {c.Id}: concern reason and by are required.";
             }
+        }
+
+        if (c.Sources?.Any(s => s.Kind is not ("guideline" or "case") || string.IsNullOrWhiteSpace(s.Title) || !Uri.TryCreate(s.Url, UriKind.Absolute, out var at) || at.Scheme != Uri.UriSchemeHttps) == true)
+        {
+            yield return $"Case {c.Id}: a source is a guideline or a case, with a title and an https address.";
         }
 
         if (c.AiAlert is { Message: null })

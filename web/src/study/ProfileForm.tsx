@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { useT } from '../i18n/LanguageProvider';
+import { Tablets } from './Blister';
 import { useDraft } from './draft';
 import { Choices, StepActions } from './fields';
-import { Scene } from './Scene';
 import { Split } from './Split';
 import { experiences, roles, type StudyExperience, type StudyProfile, type StudyRole } from './studyClient';
 
@@ -39,7 +39,7 @@ export function ProfileForm({ draft, onSubmit }: { draft?: string; onSubmit: (pr
   ];
   return (
     <article className="study-case">
-      <Split title={t.studyProfileTitle} note={t.studyProfileIntro} art={<Scene name="desk" />}>
+      <Split title={t.studyProfileTitle} note={t.studyProfileIntro} art={<Tablets name="about" />}>
         <Choices question={t.studyRoleQ} columns={2} value={role} onChange={(value) => change({ role: value })} options={roles.map((value) => ({ value, label: t.studyRoleName(value) }))} />
         <Choices
           question={t.studyExperienceQ}

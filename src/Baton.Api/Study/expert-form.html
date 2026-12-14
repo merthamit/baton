@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Uzman formu</title>
+<style>
+/* The look of study mode (web/src/study/tablet.css) in one file that needs no network. */
+:root{color-scheme:light dark;--bg:#e8edf2;--panel:#fff;--ink:#0c1a33;--muted:#475871;--line:#bfcad6;--field:#0a3fb5;--field-muted:#d3e0fb;--foil:#d5dde6;--accent:#0a3fb5;--soft:#dfe8fa;--on:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#0a1120;--panel:#121c30;--ink:#ecf1f8;--muted:#a9b7cd;--line:#33425e;--field:#0d348f;--foil:#24324b;--accent:#9dbcff;--soft:#1c2d52;--on:#0a1120}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 'Segoe UI',system-ui,sans-serif}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+h1,h2,.q,.num{font-weight:800;letter-spacing:-.02em;line-height:1.15;margin:0}
+h1{font-size:clamp(1.7rem,1.2rem + 2vw,2.5rem)}
+h2{font-size:1.5rem}
+p,ul,dl{margin:0}
+header{position:sticky;top:0;z-index:1;background:var(--field);color:#fff}
+header>div,main{max-width:860px;margin:0 auto;padding:12px 16px}
+header>div{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px}
+header .num{font-size:1.25rem}
+.track{flex-basis:100%;height:12px;border-radius:99px;background:rgb(255 255 255/.24);overflow:hidden}
+.track span{display:block;height:100%;border-radius:99px;background:#fff}
+main{padding-block:24px 48px}
+section{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;padding:24px;background:var(--panel);overflow-wrap:break-word}
+#intro{padding:0}
+#intro>div{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;padding:24px}
+#intro>div:first-child{background:var(--field);color:#fff}
+.story{font-size:1.1rem}
+.muted{color:var(--muted)}
+.small{font-size:.9rem}
+dl>div{display:grid;grid-template-columns:8.5em minmax(0,1fr);gap:2px 14px;padding:8px 0;border-top:1px solid var(--line)}
+dt{font-weight:700}
+dd{margin:0}
+table{width:100%;border-collapse:collapse;table-layout:fixed;font-variant-numeric:tabular-nums}
+th,td{padding:6px 2px;border-top:1px solid var(--line);font-weight:400;text-align:center}
+th:first-child{width:7em;text-align:left}
+thead th{border-top:0;color:var(--muted)}
+tr>:last-child{font-weight:700}
+thead tr>:last-child{color:var(--ink)}
+fieldset{min-width:0;margin:0;padding:0;border:0}
+legend,.label{padding:0;margin-bottom:10px;font-weight:700}
+table+p{margin-top:8px}
+legend.q{margin-bottom:14px;font-size:1.4rem}
+#intro dl>div{grid-template-columns:14em minmax(0,1fr)}
+.opts{display:grid;gap:8px}
+.five{grid-template-columns:repeat(5,minmax(0,1fr))}
+.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.opts label{position:relative;display:flex}
+.opts input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.opts span,button{display:flex;flex:1;align-items:center;justify-content:center;min-width:0;min-height:50px;padding:8px 14px;border:2px solid var(--accent);border-radius:99px;font-weight:700;line-height:1.2;text-align:center}
+.opts label:hover :not(:checked)+span{background:var(--soft)}
+.opts :checked+span{background:var(--accent);color:var(--on)}
+.opts :focus-visible+span{outline:3px solid var(--accent);outline-offset:3px}
+.ends{display:flex;justify-content:space-between;margin-top:6px;font-size:.9rem;color:var(--muted)}
+textarea,input[type=text],input[type=number]{display:block;width:100%;padding:10px 12px;border:2px solid var(--ink);border-radius:2px;background:var(--panel);color:inherit;font:inherit}
+.who{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:16px}
+button{flex:none;padding-inline:22px;background:none;color:inherit;border-color:currentColor;font:inherit;font-weight:700;cursor:pointer}
+button.go{border-color:var(--accent);background:var(--accent);color:var(--on)}
+.row{display:flex;flex-wrap:wrap;gap:10px}
+.row .go{margin-left:auto}
+.all{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:8px}
+.all button{min-height:44px;padding:4px;border-color:var(--line)}
+.all [data-state=done]{border-color:var(--accent);background:var(--accent);color:var(--on)}
+.all [data-state=part]{border-color:var(--accent);background:var(--soft)}
+.all [aria-current]{outline:3px solid var(--ink);outline-offset:2px}
+summary{min-height:44px;padding:8px 0;font-weight:700;cursor:pointer}
+#said{font-weight:700}
+@media(max-width:560px){
+ section,#intro>div{padding:20px 16px}
+ dl>div,#intro dl>div{grid-template-columns:minmax(0,1fr)}
+ table{font-size:.84rem}
+ th:first-child{width:5em}
+ th,td{padding-inline:0}
+ nav.row button{flex:1 1 40%}
+ .row .go{margin-left:0}
+}
+@page{margin:13mm}
+@media print{
+ :root{color-scheme:light;--bg:#fff;--panel:#fff;--ink:#000;--muted:#444;--line:#aaa;--accent:#000;--foil:#fff}
+ header,nav,#end,#start,.screen{display:none!important}
+ body{font-size:10pt}
+ main{max-width:none;padding:0}
+ section,section[hidden]{display:grid!important;gap:10px;padding:12px 0;border-top:3px solid #000;break-inside:avoid}
+ #intro>div{padding:0 0 10px}
+ #intro>div:first-child{background:none;color:#000}
+ .opts{grid-template-columns:repeat(5,minmax(0,1fr))}
+ .opts.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .opts span{min-height:0;padding:4px 8px;border-width:1px}
+ .opts :checked+span{background:none;color:#000;outline:3px solid #000}
+ th,td{padding-block:2px}
+ dl>div{padding-block:3px}
+}
+</style>
+</head>
+<body>
+<header hidden><div><p class="num" id="where"></p><p id="count" role="status"></p><div class="track" aria-hidden="true"><span></span></div></div></header>
+<main>
+<section id="intro">
+<div><h1>Uzman değerlendirme formu</h1>
+<p>Her vakada, yalnız ekrandaki bilgiyle, hemşirenin yapması gereken <b>en uygun tek işi</b> seçin. Toplam {{count}} hasta var; hepsi uydurmadır.</p></div>
+<div>
+<dl>
+<div><dt>Doktoru çağırmalı</dt><dd>Hekim hastayı şimdi değerlendirmeli.</dd></div>
+<div><dt>Daha sık ölçmeli</dt><dd>Hekim şimdi gerekmez; ölçüm aralığı kısaltılmalı.</dd></div>
+<div><dt>Plana göre devam etmeli</dt><dd>Ek bir şey gerekmez.</dd></div>
+</dl>
+<p>Lütfen öteki uzmanlarla konuşmadan doldurun.</p>
+<p class="screen">Yanıtlarınız bu bilgisayarda, bu tarayıcıda saklanır. Ara verip aynı dosyayı açınca kaldığınız yerden sürer. Bitince dosyayı kaydedip araştırmacıya gönderirsiniz.</p>
+<div class="who"><label class="label">Uzman kodunuz (ad yazmayın)<input type="text" id="expert" maxlength="12" autocomplete="off" placeholder="U1" value="{{expert}}"></label><label class="label">Meslekte kaç yıl?<input type="number" id="years" min="0" max="60" inputmode="numeric"></label></div>
+<p id="need" role="alert"></p>
+<div class="row"><button type="button" class="go" id="start">Başla</button></div>
+</div>
+</section>
+{{cases}}
+<section id="end" hidden>
+<h2 tabindex="-1">Bitir ve kaydet</h2>
+<p id="left"></p>
+<div class="row"><button type="button" id="back-to-cases">Vakalara dön</button><button type="button" class="go" id="save">Yanıtları dosyaya kaydet</button></div>
+<p id="said" role="alert"></p>
+</section>
+<nav hidden aria-label="Vakalar">
+<div class="row" style="margin-top:20px"><button type="button" id="back">Önceki</button><button type="button" id="open">Yanıtsıza git</button><button type="button" class="go" id="next">Sonraki</button></div>
+<details style="margin-top:16px"><summary>Bütün vakalar</summary><div class="all"></div></details>
+<div class="row" style="margin-top:8px"><button type="button" id="to-end">Bitir ve kaydet</button></div>
+</nav>
+</main>
+<script>
+const about = {{about}};
+// The form of one expert has a name of its own. In the form for everybody (part 0) the typed code gives it.
+let key = about.part === '0' ? null : 'baton-uzman-' + about.studyId + '-' + about.part;
+const el = (id) => document.getElementById(id);
+const total = about.ids.length;
+const cases = about.ids.map(({ id }) => document.querySelector('[data-case="' + id + '"]'));
+const names = ['decision', 'sure', 'realistic'];
+const field = (id, name) => { const f = document.getElementsByName(id + '-' + name); return name === 'note' ? f[0].value.trim() : ([...f].find((x) => x.checked) || {}).value; };
+const read = () => about.ids.map(({ id, print }) => ({ id, print, decision: field(id, 'decision'), sure: field(id, 'sure'), realistic: field(id, 'realistic'), note: field(id, 'note') }));
+const stateOf = (a) => { const n = names.filter((x) => a[x]).length; return n === names.length ? 'done' : n ? 'part' : 'none'; };
+// Where the expert is: -1 the first page, 0 … the cases, total the last page.
+let at = -1;
+
+about.ids.forEach((_, i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = i + 1; b.onclick = () => go(i); document.querySelector('.all').append(b); });
+
+function show() {
+  const all = read(); const states = all.map(stateOf); const done = states.filter((s) => s === 'done').length;
+  el('count').textContent = done + ' vaka tamam, ' + (total - done) + ' kaldı';
+  document.querySelector('.track span').style.width = (100 * done) / total + '%';
+  document.querySelectorAll('.all button').forEach((b, i) => {
+    b.dataset.state = states[i];
+    b.setAttribute('aria-label', 'Vaka ' + (i + 1) + ', ' + { done: 'tamam', part: 'yarım', none: 'yanıtsız' }[states[i]]);
+    b.toggleAttribute('aria-current', i === at);
+  });
+  el('left').textContent = done === total ? 'Bütün vakalar tamam. Dosyayı kaydedip araştırmacıya gönderin.' : (total - done) + ' vaka yanıtsız ya da yarım. Şimdi kaydedip sonra tamamlayabilirsiniz.';
+  el('open').disabled = done === total;
+  return all;
+}
+function keep() {
+  const all = show();
+  if (!key) return;
+  try { localStorage.setItem(key, JSON.stringify({ expert: el('expert').value, years: el('years').value, at, answers: all })); }
+  catch { el('said').textContent = el('need').textContent = 'Bu tarayıcı yanıtları saklayamıyor. Ara vermeden doldurup dosyayı kaydedin.'; }
+}
+function go(to) {
+  at = to;
+  el('intro').hidden = at >= 0;
+  el('end').hidden = at !== total;
+  cases.forEach((c, i) => { c.hidden = i !== at; });
+  document.querySelector('header').hidden = at < 0;
+  document.querySelector('nav').hidden = at < 0 || at === total;
+  el('back').disabled = at === 0;
+  el('next').textContent = at === total - 1 ? 'Bitir' : 'Sonraki';
+  el('where').textContent = at < total ? 'Vaka ' + (at + 1) + ' / ' + total : 'Son adım';
+  el('said').textContent = '';
+  keep();
+  scrollTo(0, 0);
+  const title = at === total ? el('end').querySelector('h2') : (cases[at] || el('intro')).querySelector('h2');
+  if (title) title.focus({ preventScroll: true });
+}
+const codeOf = () => el('expert').value.trim().toUpperCase();
+const codeOk = () => /^[A-Z0-9-]{1,12}$/.test(codeOf());
+
+let resume = 0;
+function load() { try {
+  const old = JSON.parse(localStorage.getItem(key) || 'null');
+  if (old) {
+    el('expert').value = old.expert || el('expert').value; el('years').value = el('years').value || old.years;
+    for (const a of old.answers) {
+      if (!about.ids.some((x) => x.id === a.id && x.print === a.print)) continue;
+      for (const name of names) for (const x of document.getElementsByName(a.id + '-' + name)) x.checked = x.value === a[name];
+      document.getElementsByName(a.id + '-note')[0].value = a.note || '';
+    }
+    resume = Math.min(Math.max(old.at ?? 0, 0), total);
+    if (read().some((a) => stateOf(a) !== 'none')) el('start').textContent = 'Kaldığım yerden sürdür';
+  }
+} catch { /* nothing kept in this browser */ } }
+if (key) load();
+document.addEventListener('input', keep);
+show();
+
+el('start').onclick = () => {
+  if (!codeOk()) { el('need').textContent = 'Önce uzman kodunuzu yazın: yalnız harf ve rakam, örneğin U1.'; el('expert').focus(); return; }
+  if (!key) { key = 'baton-uzman-' + about.studyId + '-0-' + codeOf(); el('expert').readOnly = true; load(); }
+  go(resume);
+};
+el('back').onclick = () => go(at - 1);
+el('next').onclick = () => go(at + 1);
+el('to-end').onclick = () => go(total);
+el('back-to-cases').onclick = () => el('open').onclick();
+el('open').onclick = () => {
+  const states = read().map(stateOf);
+  const after = states.findIndex((s, i) => i > at && s !== 'done');
+  go(after >= 0 ? after : Math.max(0, states.findIndex((s) => s !== 'done')));
+};
+el('save').onclick = () => {
+  const answers = read().filter((a) => a.decision).map((a) => ({ id: a.id, print: a.print, decision: a.decision, sure: a.sure ? Number(a.sure) : null, realistic: a.realistic ? a.realistic === 'true' : null, note: a.note || null }));
+  if (!answers.length) { el('said').textContent = 'Henüz yanıtlanmış vaka yok.'; return; }
+  const expert = codeOf(); const years = el('years').value;
+  const file = new Blob([JSON.stringify({ studyId: about.studyId, expert, years: years === '' ? null : Math.round(Number(years)), answers }, null, 1)], { type: 'application/json' });
+  const link = document.createElement('a'); link.href = URL.createObjectURL(file); link.download = 'uzman-' + expert + '.json'; link.click();
+  el('said').textContent = 'Dosya kaydedildi: uzman-' + expert + '.json. ' + (answers.length < total ? (total - answers.length) + ' vakada karar yok; tamamlayıp yeniden kaydedebilirsiniz.' : 'Teşekkürler.');
+};
+</script>
+</body>
+</html>
