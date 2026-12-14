@@ -394,7 +394,7 @@ export function People({ overview, onOpen, onChanged }: PeopleProps) {
           </a>
           <FileButton label={text.backupRestore} accept=".zip,application/zip" disabled={busy} onFiles={restore} />
           <a className="btn" href={exportUrl} download>
-            {t.studyDownload}
+            {text.csvAll}
           </a>
         </div>
       </section>

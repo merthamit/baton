@@ -113,6 +113,28 @@ public class StudyFieldworkTests(WebApplicationFactory<Program> factory) : IClas
     }
 
     [Fact]
+    public void A_kind_of_case_without_a_spare_is_found()
+    {
+        var kinds = new[] { StudyDecision.CallDoctor, StudyDecision.IncreaseMonitoring, StudyDecision.ContinueRoutine };
+        var one = StudySamples.Sample.Cases.First(c => c.Concern is not null);
+        var all = kinds.SelectMany(d => kinds.Select(s => one with { Id = $"{d}-{s}", ExpertDecision = d, Concern = one.Concern! with { Suggests = s, Correct = s == d } })).ToList();
+        var study = StudySamples.Sample with { Cases = all, Spares = all.Take(8).ToList() };
+
+        Assert.Equal((StudyDecision.ContinueRoutine, StudyDecision.ContinueRoutine), Assert.Single(StudyExperts.WithoutSpare(study)));
+        Assert.Empty(StudyExperts.WithoutSpare(study with { Spares = all }));
+    }
+
+    /// <summary>The real case file is not in this repository: name it in BATON_CHECK_STUDY to check it before it is handed over.</summary>
+    [Fact]
+    public void The_real_case_file_has_a_spare_for_every_kind_of_case()
+    {
+        if (Environment.GetEnvironmentVariable("BATON_CHECK_STUDY") is { Length: > 0 } path)
+        {
+            Assert.Empty(StudyExperts.WithoutSpare(StudyDefinition.Load(path)));
+        }
+    }
+
+    [Fact]
     public async Task One_persons_csv_has_only_that_person()
     {
         var client = Client();

@@ -842,6 +842,6 @@ describe('researcher screen', () => {
     route({ '/api/study': () => respond(200, overview) });
     renderIn(<Researcher onOpen={() => {}} />);
 
-    expect(await screen.findByRole('link', { name: 'Download CSV' })).toHaveAttribute('href', '/api/study/export.csv');
+    expect(await screen.findByRole('link', { name: 'Download everybody’s CSV' })).toHaveAttribute('href', '/api/study/export.csv');
   });
 });

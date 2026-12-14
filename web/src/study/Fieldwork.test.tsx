@@ -354,7 +354,7 @@ describe('who may see what', () => {
     openApp();
     await screen.findByRole('heading', { name: 'What is Baton?' });
     expect(screen.getAllByRole('button', { name: 'Report' }).length).toBeGreaterThan(0);
-    for (const hidden of ['Participants', 'Experts', 'Members', 'Download CSV']) {
+    for (const hidden of ['Participants', 'Experts', 'Members', 'Create the codes']) {
       expect(screen.queryByRole('button', { name: hidden })).not.toBeInTheDocument();
     }
   });

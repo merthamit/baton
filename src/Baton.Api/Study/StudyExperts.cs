@@ -225,6 +225,18 @@ public sealed class StudyExperts(StudyDefinition study, string? studyFile, strin
     }
 
     /// <summary>
+    /// The kinds of case (decision and what the cue suggests) that no spare could stand in for. A case of such a kind would
+    /// have to be rewritten by hand when the experts do not agree on it.
+    /// </summary>
+    public static IReadOnlyList<(StudyDecision Decision, StudyDecision? Suggests)> WithoutSpare(StudyDefinition study)
+    {
+        ArgumentNullException.ThrowIfNull(study);
+        return study.Cases.Select(Kind).Distinct().Except((study.Spares ?? []).Select(Kind)).ToList();
+
+        static (StudyDecision, StudyDecision?) Kind(StudyCase c) => (c.ExpertDecision, c.Concern?.Suggests);
+    }
+
+    /// <summary>
     /// Booklets whose right and wrong cues are no longer equal in number once experts have set the key. The old key cannot
     /// stay, so the numbers change, and the researcher has to know before the first participant.
     /// </summary>
