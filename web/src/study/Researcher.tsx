@@ -9,11 +9,12 @@ import { Members } from './Members';
 import { People } from './People';
 import { Report } from './Report';
 import type { Door } from './SignIn';
+import { Visits } from './Visits';
 import { fetchStudy, refusalOf, signOut, type StudyAnalysis, type StudyOverview } from './studyClient';
 
 const refreshMs = 15_000;
 const aboutRead = 'baton.aboutRead';
-const tabs = ['about', 'people', 'experts', 'report', 'members'] as const;
+const tabs = ['about', 'people', 'experts', 'report', 'members', 'visits'] as const;
 
 interface ResearcherProps {
   onOpen: (sessionId: string) => void;
@@ -70,7 +71,7 @@ export function Researcher({ onOpen, onRemote, onSignIn }: ResearcherProps) {
   }
 
   const viewer = overview.role === 'Viewer';
-  const mine = tabs.filter((x) => (x === 'members' ? overview.online && overview.role === 'Admin' : !viewer || x === 'about' || x === 'report'));
+  const mine = tabs.filter((x) => (x === 'members' ? overview.online && overview.role === 'Admin' : x === 'visits' ? overview.closed && overview.role === 'Admin' : !viewer || x === 'about' || x === 'report'));
   const tab = mine.includes(chosen) ? chosen : 'about';
 
   // The computer goes to the nurse now: first it forgets who signed in.
@@ -91,7 +92,7 @@ export function Researcher({ onOpen, onRemote, onSignIn }: ResearcherProps) {
       window.scrollTo(0, 0); // its buttons are at the bottom of a long page
     }
   };
-  const names = { about: aboutTexts[lang].tab, people: t.studyTabPeople, experts: text.tabExperts, report: t.studyTabReport, members: text.tabMembers(overview.waiting) };
+  const names = { about: aboutTexts[lang].tab, people: t.studyTabPeople, experts: text.tabExperts, report: t.studyTabReport, members: text.tabMembers(overview.waiting), visits: text.tabVisits };
   return (
     <div className="study-researcher">
       <div className="study-tabs">
@@ -134,7 +135,7 @@ export function Researcher({ onOpen, onRemote, onSignIn }: ResearcherProps) {
           {text.madeUp}
         </p>
       )}
-      {tab === 'members' ? <Members onChanged={load} /> : tab === 'about' ? <About overview={overview} onGo={open} /> : tab === 'report' ? <Report analysis={analysis} onAnalysis={setAnalysis} /> : tab === 'experts' ? <Experts online={overview.online} /> : <People overview={overview} onOpen={handOver} onChanged={load} />}
+      {tab === 'visits' ? <Visits online={overview.online} /> : tab === 'members' ? <Members onChanged={load} /> : tab === 'about' ? <About overview={overview} onGo={open} /> : tab === 'report' ? <Report analysis={analysis} onAnalysis={setAnalysis} /> : tab === 'experts' ? <Experts online={overview.online} /> : <People overview={overview} onOpen={handOver} onChanged={load} />}
     </div>
   );
 }

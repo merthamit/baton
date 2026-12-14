@@ -45,6 +45,7 @@ public sealed class StudyDoorTests(WebApplicationFactory<Program> factory) : ICl
     [InlineData("GET", "/api/study/analysis/progress")]
     [InlineData("GET", "/api/study/analysis/tables.zip")]
     [InlineData("GET", "/api/study/members")]
+    [InlineData("GET", "/api/study/visits")]
     [InlineData("DELETE", "/api/study/members/x")]
     [InlineData("POST", "/api/study/sessions")]
     [InlineData("POST", "/api/study/sessions/x/edit")]
@@ -131,7 +132,7 @@ public sealed class StudyDoorTests(WebApplicationFactory<Program> factory) : ICl
         Assert.Equal(HttpStatusCode.NoContent, await Ask(client, admin, path, HttpMethod.Post, new { role = "Viewer" }));
         var own = await SignIn(client, "SOME ONE", Own);
         Assert.Equal(HttpStatusCode.OK, await Ask(client, own, "/api/study/report"));
-        foreach (var closed in new[] { "/api/study/export.csv", "/api/study/backup.zip", "/api/study/experts", "/api/study/experts/form.html", "/api/study/members" })
+        foreach (var closed in new[] { "/api/study/export.csv", "/api/study/backup.zip", "/api/study/experts", "/api/study/experts/form.html", "/api/study/members", "/api/study/visits" })
         {
             Assert.Equal(HttpStatusCode.Forbidden, await Ask(client, own, closed));
         }
@@ -207,12 +208,81 @@ public sealed class StudyDoorTests(WebApplicationFactory<Program> factory) : ICl
         return context;
     }
 
+    private static StudyVisits Visits(string folder, TimeProvider time) =>
+        new(Path.Combine(folder, "visits.json"), time, Microsoft.Extensions.Logging.Abstractions.NullLogger<StudyVisits>.Instance);
+
+    [Fact]
+    public async Task The_admin_sees_who_was_here_and_what_they_took()
+    {
+        const string Own = "my-own-password";
+        var client = Client();
+        await client.PostAsJsonAsync("/api/study/register", new { name = "Some One", password = Own });
+        await client.PostAsJsonAsync("/api/study/sign-in", new { name = "Some One", password = Own }); // no role yet
+        await client.PostAsJsonAsync("/api/study/sign-in", new { name = "my-secret-typed-here", password = "x" });
+        var admin = await SignIn(client, "admin");
+        async Task<JsonElement> Get(string path, string cookie)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, path);
+            request.Headers.Add("Cookie", cookie);
+            return JsonDocument.Parse(await (await client.SendAsync(request)).Content.ReadAsStringAsync()).RootElement;
+        }
+
+        var id = (await Get("/api/study/members", admin))[0].GetProperty("id").GetString();
+        await Ask(client, admin, $"/api/study/members/{id}", HttpMethod.Post, new { role = "Researcher" });
+        var own = await SignIn(client, "Some One", Own);
+        await Ask(client, own, "/api/study");
+        await Ask(client, own, "/api/study/export.csv");
+        Assert.Equal(HttpStatusCode.Forbidden, await Ask(client, own, "/api/study/visits"));
+
+        var visits = await Get("/api/study/visits", admin);
+        Assert.Equal(
+            ["DownloadedCsv Some One", "SignedIn Some One", "SignedIn ", "WrongPassword ", "Waiting Some One", "Registered Some One"],
+            visits.GetProperty("all").EnumerateArray().Select(v => $"{v.GetProperty("kind").GetString()} {v.GetProperty("name").GetString()}"));
+        Assert.Equal("Some One", visits.GetProperty("last")[0].GetProperty("name").GetString());
+        Assert.DoesNotContain("my-secret-typed-here", visits.GetRawText(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_visit_is_written_once_until_there_was_a_pause()
+    {
+        var time = new Clock();
+        var folder = StudySamples.TempFolder();
+        var visits = Visits(folder, time);
+        visits.Add(StudyVisitKind.SignedIn, "a", "Some One");
+        for (var i = 0; i < 20; i++)
+        {
+            time.Now += TimeSpan.FromMinutes(5);
+            visits.Seen("a", "Some One");
+        }
+
+        Assert.Single(visits.List.All);
+        Assert.Equal(time.Now, Assert.Single(visits.List.Last).At);
+
+        time.Now += TimeSpan.FromMinutes(31);
+        visits.Seen("a", "Some One");
+        Assert.Equal(StudyVisitKind.CameBack, visits.List.All[0].Kind);
+
+        for (var i = 0; i < 300; i++)
+        {
+            visits.Add(StudyVisitKind.WrongPassword, null, null); // somebody guessing does not push the others out
+        }
+
+        Assert.Equal(3, visits.List.All.Count);
+        Assert.Equal(300, visits.List.All[0].Times);
+
+        var again = Visits(folder, time); // after a restart
+        Assert.Equal(3, again.List.All.Count);
+        Assert.Equal("Some One", Assert.Single(again.List.Last).Name);
+        File.WriteAllText(Path.Combine(folder, "visits.json"), "broken");
+        Assert.Empty(Visits(folder, time).List.All);
+    }
+
     [Fact]
     public async Task A_ticket_ends_after_12_hours_and_cannot_be_made_up_or_stretched()
     {
         var time = new Clock();
         var folder = StudySamples.TempFolder();
-        StudyDoor Door(string password) => new(password, false, folder, new StudyAccounts(Path.Combine(folder, "members.json"), time), time);
+        StudyDoor Door(string password) => new(password, false, folder, new StudyAccounts(Path.Combine(folder, "members.json"), time), Visits(folder, time), time);
         using var door = Door(Password);
         var signed = new DefaultHttpContext();
         Assert.Equal(StudySignIn.Done, await door.SignIn(null, Password, signed, CancellationToken.None));

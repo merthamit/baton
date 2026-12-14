@@ -161,6 +161,7 @@ public static class StudyEndpoints
         {
             var who = door.Who(request.HttpContext);
             var viewer = who == StudyVisitor.Viewer;
+            door.Seen(request.HttpContext);
             return Results.Ok(new StudyOverview(
                 study.StudyId,
                 study.Version,
@@ -208,6 +209,8 @@ public static class StudyEndpoints
 
         admin.MapGet("/members", (StudyAccounts accounts) => Results.Ok(accounts.All));
 
+        admin.MapGet("/visits", (StudyVisits visits) => Results.Ok(visits.List));
+
         admin.MapPost("/members/{id}", (string id, MemberRoleRequest body, StudyAccounts accounts) =>
             accounts.Give(id, body.Role) ? Results.NoContent() : Refused(new("unknown-session", "No such account.")));
 
@@ -237,8 +240,11 @@ public static class StudyEndpoints
             return refusal is null ? Results.Ok(new { opened = opened.Count }) : Refused(refusal);
         });
 
-        here.MapGet("/backup.zip", (StudyDefinition study, StudyStore store, TimeProvider time) =>
-            Results.File(store.Backup(), "application/zip", $"{study.StudyId}-yedek-{time.GetLocalNow():yyyyMMdd-HHmm}.zip"));
+        here.MapGet("/backup.zip", (HttpContext context, StudyDefinition study, StudyStore store, TimeProvider time) =>
+        {
+            door.Took(context, StudyVisitKind.DownloadedBackup);
+            return Results.File(store.Backup(), "application/zip", $"{study.StudyId}-yedek-{time.GetLocalNow():yyyyMMdd-HHmm}.zip");
+        });
 
         here.MapPost("/backup", async (HttpRequest request, StudyStore store, CancellationToken cancel) =>
         {
@@ -374,21 +380,35 @@ public static class StudyEndpoints
 
         seen.MapGet("/analysis/progress", (StudyAnalyst analyst) => Results.Ok(analyst.Progress));
 
-        seen.MapGet("/analysis/tables.zip", (StudyDefinition study, StudyAnalyst analyst) => analyst.Tables is { } tables
-            ? Results.File(tables, "application/zip", $"{study.StudyId}-analiz.zip")
-            : Refused(new("unknown-session", "Run the analysis first.")));
+        seen.MapGet("/analysis/tables.zip", (HttpContext context, StudyDefinition study, StudyAnalyst analyst) =>
+        {
+            if (analyst.Tables is not { } tables)
+            {
+                return Refused(new("unknown-session", "Run the analysis first."));
+            }
 
-        here.MapGet("/export.csv", (StudyDefinition study, StudyStore store, StudyAnalyst analyst, TimeProvider time) =>
+            door.Took(context, StudyVisitKind.DownloadedAnalysis);
+            return Results.File(tables, "application/zip", $"{study.StudyId}-analiz.zip");
+        });
+
+        here.MapGet("/export.csv", (HttpContext context, StudyDefinition study, StudyStore store, StudyAnalyst analyst, TimeProvider time) =>
         {
             var csv = StudyCsv.Write(study, store.Current, analyst.ExportVersion);
             var name = $"{study.StudyId}-{time.GetUtcNow():yyyyMMdd-HHmm}.csv";
+            door.Took(context, StudyVisitKind.DownloadedCsv);
             return Results.File(System.Text.Encoding.UTF8.GetBytes(csv), "text/csv", name);
         });
 
-        here.MapGet("/sessions/{id}/export.csv", (string id, StudyDefinition study, StudyStore store, StudyAnalyst analyst) =>
-            store.Get(id) is { } session && store.IsCurrent(session)
-                ? Results.File(System.Text.Encoding.UTF8.GetBytes(StudyCsv.Write(study, [session], analyst.ExportVersion)), "text/csv", $"{study.StudyId}-{session.Code}.csv")
-                : Refused(new("unknown-session", "No such session in this version of the cases.")));
+        here.MapGet("/sessions/{id}/export.csv", (string id, HttpContext context, StudyDefinition study, StudyStore store, StudyAnalyst analyst) =>
+        {
+            if (store.Get(id) is not { } session || !store.IsCurrent(session))
+            {
+                return Refused(new("unknown-session", "No such session in this version of the cases."));
+            }
+
+            door.Took(context, StudyVisitKind.DownloadedCsv, session.Code);
+            return Results.File(System.Text.Encoding.UTF8.GetBytes(StudyCsv.Write(study, [session], analyst.ExportVersion)), "text/csv", $"{study.StudyId}-{session.Code}.csv");
+        });
 
         here.MapPost("/sessions/{id}/edit", (string id, StudyEditRequest body, StudyStore store) => Done(store.Edit(id, body)));
     }

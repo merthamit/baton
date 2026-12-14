@@ -153,6 +153,21 @@ async function screensOf(samples) {
       await page.route('**/api/study', (route) => route.fulfill({ status: 401, contentType: 'application/problem+json', body: '{"type":"urn:baton:study:choose-password"}' }));
       await go(`${base}/study`, '.password')(page);
     } },
+    { name: 'visits', open: async (page) => {
+      await page.route('**/api/study', async (route) => { const r = await route.fetch(); await route.fulfill({ json: { ...(await r.json()), online: true, closed: true } }); });
+      const at = (m) => new Date(Date.now() - m * 60_000).toISOString();
+      const one = { account: 'a', name: 'Uzun Adlı Bir Araştırmacı Hemşire Adayı', detail: null, times: 1 };
+      await page.route('**/api/study/visits', (route) => route.fulfill({ json: {
+        last: [{ account: 'a', name: one.name, at: at(0) }, { account: '', name: '', at: at(2000) }],
+        all: [
+          { ...one, at: at(1), kind: 'DownloadedCsv', detail: 'P07' }, { ...one, at: at(5), kind: 'SignedIn' }, { ...one, at: at(6), kind: 'WrongPassword', times: 3 },
+          { at: at(90), kind: 'WrongPassword', account: null, name: null, detail: null, times: 1 }, { at: at(2000), kind: 'CameBack', account: '', name: '', detail: null, times: 1 },
+        ],
+      } }));
+      await go(`${base}/study`, '.tiles')(page);
+      await page.locator('.study-tabs .seg button').nth(5).click();
+      await page.locator('.visits').waitFor();
+    } },
     { name: 'members', open: async (page) => {
       await page.route('**/api/study', async (route) => { const r = await route.fetch(); await route.fulfill({ json: { ...(await r.json()), online: true, closed: true, waiting: 2 } }); });
       await page.route('**/api/study/members', (route) => route.fulfill({ json: [

@@ -21,6 +21,8 @@ docker compose up -d --build
 - The password in `.env` is the admin's (name: `admin`). Change it there and run `docker compose up -d`; every sign-in ends
   at once. A sign-in lasts 12 hours.
 - Others register on the page and see nothing until the admin gives them a role under Members: *report only* (explanation,
-  report, analysis) or *researcher* (everything except the members, also deleting). Removing somebody ends their access at
+  report, analysis) or *researcher* (everything except the members and the visits, also deleting). Removing somebody ends their access at
   once. Accounts are in `data/veri/accounts`, passwords only as a hash.
+- The admin sees under Visits who of the research team was here, when, and what they downloaded (no addresses, nothing about
+  nurses; the newest 1000 lines, in the same folder). The page where people register says so.
 - Before real participants: ethics approval, and permission to keep the answers on this server and in its country.

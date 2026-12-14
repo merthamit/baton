@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { walk } from './walk.mjs';
 
 const widths = [320, 375, 768, 1024, 1440];
-const researcher = /^(about|members|researcher|experts|report|guide)/;
+const researcher = /^(about|members|visits|researcher|experts|report|guide)/;
 
 /** Runs in the page. Returns one line for each thing that is wrong. */
 function inspect({ paper, smallest }) {

@@ -104,6 +104,23 @@ public sealed class StudyAccounts
         }
     }
 
+    /// <summary>The account with this name, for the list of visits.</summary>
+    public StudyAccount? Named(string? name)
+    {
+        lock (gate)
+        {
+            return all.FirstOrDefault(a => Same(a.Name, Clean(name)))?.Shown;
+        }
+    }
+
+    public string NameOf(string id)
+    {
+        lock (gate)
+        {
+            return all.FirstOrDefault(a => a.Id == id)?.Name ?? string.Empty;
+        }
+    }
+
     /// <summary>The account of this name and password, whatever its role; null when either is wrong.</summary>
     public StudyAccount? Find(string? name, string? password)
     {

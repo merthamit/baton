@@ -211,6 +211,25 @@ export const choosePassword = (password: string) => send<void>('/api/study/passw
 
 export const fetchMembers = () => send<Member[]>('/api/study/members');
 
+export type StudyVisitKind = 'SignedIn' | 'CameBack' | 'Registered' | 'Waiting' | 'WrongPassword' | 'DownloadedCsv' | 'DownloadedBackup' | 'DownloadedAnalysis';
+
+/** `account` is empty for the admin and null for a name nobody has. */
+export interface StudyVisit {
+  at: string;
+  kind: StudyVisitKind;
+  account: string | null;
+  name: string | null;
+  detail: string | null;
+  times: number;
+}
+
+export interface StudyVisits {
+  last: { account: string; name: string; at: string }[];
+  all: StudyVisit[];
+}
+
+export const fetchVisits = () => send<StudyVisits>('/api/study/visits');
+
 export const giveRole = (id: string, role: MemberRole) =>
   send<void>(`/api/study/members/${encodeURIComponent(id)}`, { method: 'POST', body: JSON.stringify({ role }) });
 

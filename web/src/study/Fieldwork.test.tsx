@@ -349,12 +349,32 @@ describe('who may see what', () => {
     await waitFor(() => expect(within(choice).getByRole('button', { name: 'Researcher' })).toHaveAttribute('aria-pressed', 'true'));
   });
 
+  it('shows the admin who was here and what they downloaded', async () => {
+    const at = new Date().toISOString();
+    const one = { at, account: 'a', name: 'Some One', detail: null, times: 1 };
+    server({
+      'GET /api/study': () => answer(200, inside),
+      'GET /api/study/visits': () =>
+        answer(200, {
+          last: [{ account: 'a', name: 'Some One', at }],
+          all: [{ ...one, kind: 'DownloadedCsv', detail: 'P07' }, { ...one, kind: 'SignedIn' }, { ...one, kind: 'WrongPassword', account: null, name: null, times: 4 }],
+        }),
+    });
+    openApp();
+    await userEvent.click(await screen.findByRole('button', { name: 'Visits' }));
+    expect(await screen.findByText('Here now')).toBeInTheDocument();
+    expect(screen.getByText('Downloaded the CSV of P07')).toBeInTheDocument();
+    expect(screen.getByText('Signed in')).toBeInTheDocument();
+    expect(screen.getByText('A name nobody has')).toBeInTheDocument();
+    expect(screen.getByText('Wrong password, 4 times')).toBeInTheDocument();
+  });
+
   it('shows a viewer the explanation and the report only', async () => {
     server({ 'GET /api/study': () => answer(200, { ...inside, role: 'Viewer', sessions: [] }) });
     openApp();
     await screen.findByRole('heading', { name: 'What is Baton?' });
     expect(screen.getAllByRole('button', { name: 'Report' }).length).toBeGreaterThan(0);
-    for (const hidden of ['Participants', 'Experts', 'Members', 'Create the codes']) {
+    for (const hidden of ['Participants', 'Experts', 'Members', 'Visits', 'Create the codes']) {
       expect(screen.queryByRole('button', { name: hidden })).not.toBeInTheDocument();
     }
   });

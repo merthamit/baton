@@ -43,6 +43,7 @@ public sealed class StudyDoor : IDisposable
 
     private readonly TimeProvider time;
     private readonly StudyAccounts accounts;
+    private readonly StudyVisits visits;
     private readonly bool ask;
     private readonly string deskPath;
     private readonly byte[]? webKey;
@@ -50,10 +51,11 @@ public sealed class StudyDoor : IDisposable
     private readonly SemaphoreSlim codes = new(5, 5);
     private DeskPassword? desk;
 
-    public StudyDoor(string? password, bool askPassword, string folder, StudyAccounts accounts, TimeProvider time)
+    public StudyDoor(string? password, bool askPassword, string folder, StudyAccounts accounts, StudyVisits visits, TimeProvider time)
     {
         this.time = time;
         this.accounts = accounts;
+        this.visits = visits;
         ask = askPassword;
         deskPath = Path.Combine(folder, "admin.json");
         if (!string.IsNullOrWhiteSpace(password))
@@ -127,6 +129,7 @@ public sealed class StudyDoor : IDisposable
         }
 
         var who = string.Empty;
+        var called = string.Empty;
         await tries.WaitAsync(cancel);
         try
         {
@@ -134,19 +137,24 @@ public sealed class StudyDoor : IDisposable
             {
                 if (accounts.Find(name, password) is not { } account)
                 {
+                    var meant = accounts.Named(name);
+                    visits.Add(StudyVisitKind.WrongPassword, meant?.Id, meant?.Name);
                     await Task.Delay(TimeSpan.FromMilliseconds(500), cancel);
                     return StudySignIn.Wrong;
                 }
 
                 if (account.Role == MemberRole.Waiting)
                 {
+                    visits.Add(StudyVisitKind.Waiting, account.Id, account.Name);
                     return StudySignIn.Waiting;
                 }
 
                 who = account.Id;
+                called = account.Name;
             }
             else if (!IsAdminPassword(password))
             {
+                visits.Add(StudyVisitKind.WrongPassword, string.Empty, string.Empty);
                 await Task.Delay(TimeSpan.FromMilliseconds(500), cancel);
                 return StudySignIn.Wrong;
             }
@@ -158,6 +166,7 @@ public sealed class StudyDoor : IDisposable
 
         var until = time.GetUtcNow().Add(Stay);
         context.Response.Cookies.Append(Cookie, Ticket(until, who), Options(until, Online));
+        visits.Add(StudyVisitKind.SignedIn, who, called);
         return StudySignIn.Done;
     }
 
@@ -173,7 +182,13 @@ public sealed class StudyDoor : IDisposable
         await tries.WaitAsync(cancel);
         try
         {
-            return accounts.Register(name, password);
+            var refusal = accounts.Register(name, password);
+            if (refusal is null && accounts.Named(name) is { } account)
+            {
+                visits.Add(StudyVisitKind.Registered, account.Id, account.Name);
+            }
+
+            return refusal;
         }
         finally
         {
@@ -188,6 +203,34 @@ public sealed class StudyDoor : IDisposable
             : !StudyEndpoints.IsThisComputer(context.Connection.RemoteIpAddress, context.Connection.LocalIpAddress) ? StudyVisitor.Nobody
             : ask ? Holder(context.Request.Cookies[Cookie])
             : StudyVisitor.Admin;
+    }
+
+    /// <summary>The researcher's page is open. Where nobody signs in there is nobody to tell apart.</summary>
+    public void Seen(HttpContext context)
+    {
+        if (Closed)
+        {
+            var (account, name) = Visitor(context);
+            visits.Seen(account, name);
+        }
+    }
+
+    /// <summary>Somebody inside takes data with them.</summary>
+    public void Took(HttpContext context, StudyVisitKind what, string? detail = null)
+    {
+        if (Closed)
+        {
+            var (account, name) = Visitor(context);
+            visits.Add(what, account, name, detail);
+        }
+    }
+
+    // Only for somebody Who has let in: the ticket has been checked.
+    private (string Account, string Name) Visitor(HttpContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        var account = context.Request.Cookies[Cookie]?.Split('.') is [_, var id, _] ? id : string.Empty;
+        return (account, account.Length == 0 ? string.Empty : accounts.NameOf(account));
     }
 
     /// <summary>The wait after a wrong entry code; on the web only a few at a time, so that codes cannot be tried in bulk.</summary>

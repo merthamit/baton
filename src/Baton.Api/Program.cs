@@ -89,12 +89,15 @@ builder.Services.AddSingleton(sp =>
 });
 static string AccountsFolder(IServiceProvider sp) => Path.Combine(
     Path.GetFullPath(sp.GetRequiredService<IOptions<BatonOptions>>().Value.StudyDataPath, sp.GetRequiredService<IHostEnvironment>().ContentRootPath), "accounts");
+builder.Services.AddSingleton(sp => new Baton.Api.Study.StudyVisits(
+    Path.Combine(AccountsFolder(sp), "visits.json"), sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ILogger<Baton.Api.Study.StudyVisits>>()));
 builder.Services.AddSingleton(sp => new Baton.Api.Study.StudyAccounts(Path.Combine(AccountsFolder(sp), "members.json"), sp.GetRequiredService<TimeProvider>()));
 builder.Services.AddSingleton(sp =>
 {
     var options = sp.GetRequiredService<IOptions<BatonOptions>>().Value;
     return new Baton.Api.Study.StudyDoor(
-        options.Password, options.AskPassword, AccountsFolder(sp), sp.GetRequiredService<Baton.Api.Study.StudyAccounts>(), sp.GetRequiredService<TimeProvider>());
+        options.Password, options.AskPassword, AccountsFolder(sp), sp.GetRequiredService<Baton.Api.Study.StudyAccounts>(),
+        sp.GetRequiredService<Baton.Api.Study.StudyVisits>(), sp.GetRequiredService<TimeProvider>());
 });
 builder.Services.AddSingleton(sp => new Baton.Api.Handover.HandoverService(
     sp.GetRequiredService<WardService>(),

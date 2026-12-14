@@ -1,3 +1,4 @@
+import type { StudyVisitKind } from '../study/studyClient';
 import type { Lang } from './LanguageProvider';
 
 const tr = {
@@ -30,7 +31,7 @@ const tr = {
   signInBack: 'Katılımcıyım, giriş kodum var',
   registerLink: 'Üyeliğim yok, kayıt olmak istiyorum',
   registerTitle: 'Kayıt ol',
-  registerNote: 'Yönetici size yetki verene kadar hiçbir şey göremezsiniz.',
+  registerNote: 'Yönetici size yetki verene kadar hiçbir şey göremezsiniz. Yönetici, ne zaman girdiğinizi ve ne indirdiğinizi görür.',
   registerGo: 'Kayıt ol',
   registerBack: 'Üyeliğim var, giriş yapacağım',
   registered: 'Kaydınız alındı. Yönetici onaylayınca aynı ad ve şifreyle girersiniz.',
@@ -52,12 +53,37 @@ const tr = {
   roleMeans: {
     Waiting: 'Hiçbir şey göremez.',
     Viewer: 'Tanıtımı ve raporu görür, analiz yapabilir. Hemşire kodlarını göremez, cevapları indiremez.',
-    Researcher: 'Sizin gibi her şeyi görür, indirir ve silebilir. Yalnız bu üye listesini göremez.',
+    Researcher: 'Sizin gibi her şeyi görür, indirir ve silebilir. Yalnız üyeleri ve girişleri göremez.',
   },
   roleOf: (name: string) => `${name} için yetki`,
   memberRemove: 'Üyeliği sil',
   memberRemoveName: (name: string) => `${name}: üyeliği sil`,
   memberRemoveTitle: (name: string) => `${name} adlı üyenin üyeliği silinsin mi?`,
+
+  // the admin's list of visits
+  tabVisits: 'Girişler',
+  visitsTitle: 'Kim ne zaman girdi?',
+  visitsNote: 'Araştırma ekibinin girişleri ve indirdikleri. Bu listeyi yalnız siz görürsünüz. Hemşireler burada yer almaz.',
+  visitsDeskNote: 'Araştırma ekranının ne zaman açıldığı ve neyin indirildiği. Bu bilgisayarda tek şifre olduğu için kimin girdiği ayırt edilemez.',
+  visitsLast: 'Son görülme',
+  visitsAll: 'Bütün hareketler',
+  visitsMore: (n: number) => `Hepsini göster (${n})`,
+  visitHere: 'Şu an sitede',
+  visitToday: 'Bugün',
+  visitYesterday: 'Dün',
+  visitAdmin: 'Yönetici',
+  visitDesk: 'Araştırmacı',
+  visitUnknown: 'Kayıtlı olmayan bir ad',
+  visitKinds: {
+    SignedIn: () => 'Şifresiyle girdi',
+    CameBack: () => 'Siteye geri döndü',
+    Registered: () => 'Kayıt oldu, yetki bekliyor',
+    Waiting: () => 'Girmek istedi, yetkisi yok',
+    WrongPassword: (_, times) => (times > 1 ? `Yanlış şifre, ${times} kez` : 'Yanlış şifre'),
+    DownloadedCsv: (code) => (code ? `${code} kodlu hemşirenin CSV’sini indirdi` : 'Herkesin CSV’sini indirdi'),
+    DownloadedBackup: () => 'Yedeği indirdi',
+    DownloadedAnalysis: () => 'Analiz tablolarını indirdi',
+  } as Record<StudyVisitKind, (detail: string | null, times: number) => string>,
 
   // researcher: overview
   finished: 'bitiren',
@@ -294,7 +320,7 @@ const en: typeof tr = {
   signInBack: 'I am a participant with an entry code',
   registerLink: 'I am not a member yet: register',
   registerTitle: 'Register',
-  registerNote: 'You see nothing until the admin gives you a role.',
+  registerNote: 'You see nothing until the admin gives you a role. The admin sees when you were here and what you downloaded.',
   registerGo: 'Register',
   registerBack: 'I am a member: sign in',
   registered: 'You are registered. Once the admin has approved it, sign in with the same name and password.',
@@ -316,12 +342,37 @@ const en: typeof tr = {
   roleMeans: {
     Waiting: 'Sees nothing.',
     Viewer: 'Sees the explanation and the report and can run the analysis. No entry codes, no download of the answers.',
-    Researcher: 'Sees, downloads and deletes everything, as you do. Only this list stays with you.',
+    Researcher: 'Sees, downloads and deletes everything, as you do. Only the members and the visits stay with you.',
   },
   roleOf: (name) => `Role of ${name}`,
   memberRemove: 'Remove',
   memberRemoveName: (name) => `Remove ${name}`,
   memberRemoveTitle: (name) => `Remove the member ${name}?`,
+
+  // the admin's list of visits
+  tabVisits: 'Visits',
+  visitsTitle: 'Who was here, and when?',
+  visitsNote: 'When the research team signed in and what they downloaded. Only you see this list. Nurses are not in it.',
+  visitsDeskNote: 'When the researcher’s screen was opened and what was downloaded. This computer has one password, so it cannot tell who it was.',
+  visitsLast: 'Last seen',
+  visitsAll: 'Everything',
+  visitsMore: (n) => `Show all (${n})`,
+  visitHere: 'Here now',
+  visitToday: 'Today',
+  visitYesterday: 'Yesterday',
+  visitAdmin: 'Admin',
+  visitDesk: 'Researcher',
+  visitUnknown: 'A name nobody has',
+  visitKinds: {
+    SignedIn: () => 'Signed in',
+    CameBack: () => 'Came back',
+    Registered: () => 'Registered, waits for a role',
+    Waiting: () => 'Tried to sign in without a role',
+    WrongPassword: (_, times) => (times > 1 ? `Wrong password, ${times} times` : 'Wrong password'),
+    DownloadedCsv: (code) => (code ? `Downloaded the CSV of ${code}` : 'Downloaded everybody’s CSV'),
+    DownloadedBackup: () => 'Downloaded the backup',
+    DownloadedAnalysis: () => 'Downloaded the tables of the analysis',
+  },
 
   finished: 'finished',
   openNow: 'in progress',
