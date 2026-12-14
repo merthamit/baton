@@ -189,6 +189,28 @@ public sealed class StudyDoorTests(WebApplicationFactory<Program> factory) : ICl
     }
 
     [Fact]
+    public async Task A_page_is_asked_for_each_time_and_its_files_are_kept()
+    {
+        var site = StudySamples.TempFolder();
+        Directory.CreateDirectory(Path.Combine(site, "assets"));
+        await File.WriteAllTextAsync(Path.Combine(site, "index.html"), "<p>page</p>");
+        await File.WriteAllTextAsync(Path.Combine(site, "assets", "index-abc.js"), "1");
+        using var client = factory.WithWebHostBuilder(b =>
+        {
+            b.UseSetting("Baton:Source", "InMemory");
+            b.UseSetting("Baton:StudyDataPath", StudySamples.TempFolder());
+            b.UseSetting("webroot", site);
+        }).CreateClient();
+
+        foreach (var page in new[] { "/study", "/study/anything", "/index.html" })
+        {
+            Assert.Equal("no-cache", (await client.GetAsync(page)).EnsureSuccessStatusCode().Headers.CacheControl?.ToString());
+        }
+
+        Assert.Contains("immutable", (await client.GetAsync("/assets/index-abc.js")).Headers.CacheControl?.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Without_a_password_there_is_nothing_to_sign_in_to()
     {
         var client = Client(password: null);

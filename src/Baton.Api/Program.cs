@@ -392,9 +392,16 @@ Baton.Api.Study.StudyEndpoints.Map(app);
 // The built web app, when it was published into wwwroot: then one program serves everything and nothing else has to run.
 if (File.Exists(Path.Combine(app.Environment.WebRootPath ?? string.Empty, "index.html")))
 {
+    // A page names its scripts and styles by their content. An old page out of the browser's memory would ask for files that an
+    // update has removed and stand there without its styles; so a page is asked for each time, and what it names is kept.
+    var files = new StaticFileOptions
+    {
+        OnPrepareResponse = file => file.Context.Response.Headers.CacheControl =
+            file.Context.Request.Path.StartsWithSegments("/assets") ? "public, max-age=31536000, immutable" : "no-cache",
+    };
     app.UseDefaultFiles();
-    app.UseStaticFiles();
-    app.MapFallbackToFile("/study/{*rest}", "index.html");
+    app.UseStaticFiles(files);
+    app.MapFallbackToFile("/study/{*rest}", "index.html", files);
 }
 
 GC.KeepAlive(source);
