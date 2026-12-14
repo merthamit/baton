@@ -593,4 +593,10 @@ run_test <- function(spec, data, has_package = function(p) requireNamespace(p, q
   rows[, TEST_COLUMNS]
 }
 
-run_tests <- function(data, tests = TESTS, ...) do.call(rbind, lapply(tests, run_test, data = data, ...))
+run_tests <- function(data, tests = TESTS, ..., done = function(id) NULL) {
+  do.call(rbind, lapply(tests, function(test) {
+    rows <- run_test(test, data = data, ...)
+    done(test$id)
+    rows
+  }))
+}

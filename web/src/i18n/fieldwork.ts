@@ -137,6 +137,12 @@ const tr = {
   locked: 'Katılımcılar cevap vermeye başladığı için doğru cevaplar kilitli.',
 
   // report
+  progressName: 'Analizin ilerlemesi',
+  progressStart: 'Analiz başlıyor, kalan süre birazdan burada yazacak.',
+  progressLeft: (seconds: number) =>
+    seconds <= 5 ? 'Birkaç saniye kaldı' : seconds < 90 ? `Yaklaşık ${Math.ceil(seconds / 5) * 5} saniye kaldı` : `Yaklaşık ${Math.ceil(seconds / 60)} dakika kaldı`,
+  progressDone: (percent: number) => `%${percent} bitti`,
+  progressStay: 'Bitene kadar bu sayfayı kapatmayın.',
   summaryTitle: 'Kısaca',
   summaryLead: (people: string, answers: string) => `${people} kişinin ${answers} cevabı incelendi.`,
   summaryMain: (condition: string, right: boolean, verdict: 'more' | 'fewer' | 'unclear', or: string) =>
@@ -327,6 +333,12 @@ const en: typeof tr = {
     `With the experts’ decisions the right and the wrong cues are no longer equal in number: ${booklets.map((b) => `Booklet ${b.booklet}: ${b.right} right, ${b.wrong} wrong`).join('; ')}. Change the cases or add a spare case before the first participant.`,
   locked: 'Participants have started answering, so the right answers are locked.',
 
+  progressName: 'Progress of the analysis',
+  progressStart: 'The analysis is starting; the time left will appear here shortly.',
+  progressLeft: (seconds: number) =>
+    seconds <= 5 ? 'A few seconds left' : seconds < 90 ? `About ${Math.ceil(seconds / 5) * 5} seconds left` : `About ${Math.ceil(seconds / 60)} minutes left`,
+  progressDone: (percent: number) => `${percent}% done`,
+  progressStay: 'Keep this page open until it is finished.',
   summaryTitle: 'In short',
   summaryLead: (people, answers) => `${answers} answers of ${people} people were analysed.`,
   summaryMain: (condition, right, verdict, or) =>

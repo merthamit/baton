@@ -191,6 +191,57 @@ public class StudyReportTests(WebApplicationFactory<Program> factory) : IClassFi
         Assert.Equal("too-few", (await on.Run(Study, [], CancellationToken.None)).Refusal!.Code); // nobody has finished
     }
 
+    private sealed class Clock : TimeProvider
+    {
+        public long Seconds { get; set; }
+
+        public override long TimestampFrequency => 1;
+
+        public override long GetTimestamp() => Seconds;
+    }
+
+    [Fact]
+    public void The_time_left_follows_the_steps_R_has_finished()
+    {
+        var time = new Clock();
+        var clock = new StudyProgressClock(time);
+        clock.Read("progress 0.500");
+        Assert.Equal(new StudyProgress(false, 0, null), clock.Now); // nothing is running
+
+        clock.Start();
+        time.Seconds = 10;
+        clock.Read("progress 0.000"); // R needed 10 seconds to start
+        time.Seconds = 11;
+        clock.Read("progress 0.020");
+        Assert.Equal(new StudyProgress(true, 0.02, null), clock.Now); // too early to tell
+
+        time.Seconds = 20;
+        clock.Read("progress 0.250");
+        Assert.Equal(new StudyProgress(true, 0.25, 30), clock.Now);
+        time.Seconds = 25;
+        clock.Read("Written to somewhere");
+        clock.Read("progress lots");
+        clock.Read("progress 7");
+        Assert.Equal(new StudyProgress(true, 0.25, 25), clock.Now);
+        time.Seconds = 90;
+        Assert.Equal(0, clock.Now.SecondsLeft); // a slow step never shows a negative time
+
+        clock.Stop();
+        Assert.False(clock.Now.Running);
+    }
+
+    [Fact]
+    public async Task The_progress_is_served_when_nothing_runs()
+    {
+        var client = factory.WithWebHostBuilder(b =>
+        {
+            b.UseSetting("Baton:Source", "InMemory");
+            b.UseSetting("Baton:StudyDataPath", StudySamples.TempFolder());
+        }).CreateClient();
+
+        Assert.False((await client.GetFromJsonAsync<JsonElement>("/api/study/analysis/progress")).GetProperty("running").GetBoolean());
+    }
+
     [Fact]
     public async Task Invented_sessions_are_marked_in_the_report_and_in_the_export()
     {

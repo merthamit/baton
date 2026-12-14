@@ -307,6 +307,8 @@ public static class StudyEndpoints
             return result.Analysis is { } analysis ? Results.Ok(analysis) : Refused(result.Refusal!);
         });
 
+        here.MapGet("/analysis/progress", (StudyAnalyst analyst) => Results.Ok(analyst.Progress));
+
         here.MapGet("/analysis/tables.zip", (StudyDefinition study, StudyAnalyst analyst) => analyst.Tables is { } tables
             ? Results.File(tables, "application/zip", $"{study.StudyId}-analiz.zip")
             : Refused(new("unknown-session", "Run the analysis first.")));

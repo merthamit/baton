@@ -147,6 +147,28 @@ test_lines <- function(tests) {
   }))
 }
 
+# How long each step takes, in seconds on one computer with 72 people. Only the ratios matter: they turn "this step is done" into
+# the share of the work that is done. A step that is not listed counts as one second.
+STEP_SECONDS <- c(main = 3, worry = 9, time = 1.5, cues = 1, following = 1, confidence = 3.5, ranking = 0.3, perceived = 0.1, decision = 1,
+                  case_type = 1, order = 2.5, long = 0.1, people = 0.1, residuals = 2, assumptions = 12, time_people = 0.1, signs = 0.1,
+                  confidence_mean = 0.2, worry_mean = 0.5, experience = 2, trust = 2.5, carryover = 1, halves = 2.5, reliance = 0.5,
+                  info = 0.1, forms = 0.1, changes = 0.1, checks = 5, tables = 1.5)
+
+# Returns a function to call when a step is done. It prints "progress 0.42" for the study app, which shows the time left.
+progress_of <- function(steps, seconds = STEP_SECONDS) {
+  weight <- stats::setNames(ifelse(steps %in% names(seconds), seconds[steps], 1), steps)
+  finished <- character(0)
+  say <- function() {
+    cat(sprintf("progress %.3f\n", sum(weight[finished]) / sum(weight)))
+    flush(stdout())
+  }
+  say()
+  function(step) {
+    finished <<- union(finished, step)
+    say()
+  }
+}
+
 analyse <- function(path, out, include_incomplete = FALSE) {
   dir.create(out, recursive = TRUE, showWarnings = FALSE)
   data <- read_study(path, include_incomplete)
@@ -154,9 +176,11 @@ analyse <- function(path, out, include_incomplete = FALSE) {
   write <- function(table, name) utils::write.csv(table, file.path(out, name), row.names = FALSE, fileEncoding = "UTF-8")
   coefficients <- c("screen", "term", "estimate", "std_error", "odds_ratio", "ci_low", "ci_high", "p_value", "notes")
 
-  tests <- run_tests(data)
+  done <- progress_of(c(vapply(TESTS, `[[`, "", "id"), "checks", "tables"))
+  tests <- run_tests(data, done = done)
   write(tests, "tests.csv")
   write(study_checks(data), "checks.csv")
+  done("checks")
   write(or_empty(accuracy_table(trials), c("arm", "trials", "correct", "accuracy", "mean_confidence")), "accuracy.csv")
   write(or_empty(primary_table(trials), coefficients), "models.csv")
   write(or_empty(wrong_cue_table(trials), c("cue", "trials", "followed", "follow_rate")), "wrong_cue.csv")
@@ -183,6 +207,7 @@ analyse <- function(path, out, include_incomplete = FALSE) {
     paste0("R ", getRversion(), "; ", paste(sprintf("%s %s", installed, vapply(installed, function(p) as.character(utils::packageVersion(p)), "")), collapse = ", "), ".")
   )
   writeLines(enc2utf8(lines), file.path(out, "summary.md"), useBytes = TRUE)
+  done("tables")
   invisible(out)
 }
 

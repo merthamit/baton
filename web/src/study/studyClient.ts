@@ -343,6 +343,14 @@ export const tablesUrl = '/api/study/analysis/tables.zip';
 
 export const runAnalysis = () => send<StudyAnalysis>('/api/study/analysis', { method: 'POST' });
 
+export interface StudyProgress {
+  running: boolean;
+  done: number;
+  secondsLeft: number | null;
+}
+
+export const fetchProgress = (signal?: AbortSignal) => send<StudyProgress>('/api/study/analysis/progress', { signal });
+
 export const fetchReport = (signal?: AbortSignal) => send<StudyReport>('/api/study/report', { signal });
 
 /** The kind of screen behind a condition letter. */

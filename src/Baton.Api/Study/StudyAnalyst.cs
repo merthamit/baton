@@ -19,6 +19,81 @@ public sealed record StudyAnalysis(int Participants, DateTimeOffset RanAt, IRead
 
 public sealed record StudyAnalysisResult(StudyAnalysis? Analysis, StudyRefusal? Refusal);
 
+/// <summary>How far the running analysis is. <paramref name="SecondsLeft"/> is null until enough of it is done to tell.</summary>
+public sealed record StudyProgress(bool Running, double Done, int? SecondsLeft);
+
+/// <summary>Turns R's "progress 0.42" lines into the time that is left, at the speed of this computer.</summary>
+public sealed class StudyProgressClock(TimeProvider time)
+{
+    private const double Enough = 0.05;
+
+    private readonly Lock gate = new();
+    private long? started;
+    private long marked;
+    private double done;
+
+    public StudyProgress Now
+    {
+        get
+        {
+            lock (gate)
+            {
+                if (started is not { } from)
+                {
+                    return new(false, 0, null);
+                }
+
+                var now = time.GetTimestamp();
+                var total = done < Enough ? (double?)null : time.GetElapsedTime(from, marked).TotalSeconds / done;
+                return new(true, done, total is { } t ? (int)Math.Ceiling(Math.Max(0, t - time.GetElapsedTime(from, now).TotalSeconds)) : null);
+            }
+        }
+    }
+
+    public void Start()
+    {
+        lock (gate)
+        {
+            started = marked = time.GetTimestamp();
+            done = 0;
+        }
+    }
+
+    public void Stop()
+    {
+        lock (gate)
+        {
+            started = null;
+        }
+    }
+
+    /// <summary>One line R printed; anything but a share of the work is ignored.</summary>
+    public void Read(string line)
+    {
+        ArgumentNullException.ThrowIfNull(line);
+        if (!line.StartsWith("progress ", StringComparison.Ordinal)
+            || !double.TryParse(line.AsSpan(9), NumberStyles.Float, CultureInfo.InvariantCulture, out var share) || share is not (>= 0 and <= 1))
+        {
+            return;
+        }
+
+        lock (gate)
+        {
+            if (started is null)
+            {
+                return;
+            }
+
+            marked = time.GetTimestamp();
+            done = share;
+            if (share == 0)
+            {
+                started = marked; // R has started: how long that took says nothing about the work
+            }
+        }
+    }
+}
+
 /// <summary>
 /// The report's "run the analysis" button. It runs research/analysis/run.R on the same CSV the researcher downloads, so
 /// the screen and the paper come from one piece of code. Off unless both paths are configured; nothing from the request
@@ -32,6 +107,10 @@ public sealed class StudyAnalyst(string? rscript, string? folder, TimeProvider t
     private static readonly TimeSpan Limit = TimeSpan.FromMinutes(5);
 
     private readonly SemaphoreSlim one = new(1, 1);
+
+    private readonly StudyProgressClock progress = new(time);
+
+    public StudyProgress Progress => progress.Now;
 
     /// <summary>The last run's tables and summary as one zip, for the paper; null before the first run.</summary>
     public byte[]? Tables { get; private set; }
@@ -59,6 +138,7 @@ public sealed class StudyAnalyst(string? rscript, string? folder, TimeProvider t
 
         await one.WaitAsync(cancel);
         var work = Directory.CreateTempSubdirectory("baton-analysis-").FullName;
+        progress.Start();
         try
         {
             var data = Path.Combine(work, "export.csv");
@@ -77,6 +157,7 @@ public sealed class StudyAnalyst(string? rscript, string? folder, TimeProvider t
         }
         finally
         {
+            progress.Stop();
             one.Release();
             Directory.Delete(work, recursive: true);
         }
@@ -158,7 +239,7 @@ public sealed class StudyAnalyst(string? rscript, string? folder, TimeProvider t
             }
 
             // Both pipes are drained, or a chatty run would block on a full buffer.
-            var drained = Task.WhenAll(process.StandardOutput.ReadToEndAsync(limit.Token), process.StandardError.ReadToEndAsync(limit.Token));
+            var drained = Task.WhenAll(Follow(process.StandardOutput, limit.Token), process.StandardError.ReadToEndAsync(limit.Token));
             await process.WaitForExitAsync(limit.Token);
             await drained;
             return process.ExitCode == 0 && File.Exists(Path.Combine(output, "tests.csv"));
@@ -181,6 +262,14 @@ public sealed class StudyAnalyst(string? rscript, string? folder, TimeProvider t
         finally
         {
             process?.Dispose();
+        }
+    }
+
+    private async Task Follow(StreamReader output, CancellationToken cancel)
+    {
+        while (await output.ReadLineAsync(cancel) is { } line)
+        {
+            progress.Read(line);
         }
     }
 

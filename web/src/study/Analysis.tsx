@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { analysisTexts, type AnalysisText } from '../i18n/analysis';
 import { fieldworkTexts } from '../i18n/fieldwork';
 import { useT } from '../i18n/LanguageProvider';
 import { Checks } from './Checks';
-import { runAnalysis, screenOf, tablesUrl, type StudyAnalysis, type StudyCondition, type StudyReport, type StudyTest, type StudyTestLabel } from './studyClient';
+import { fetchProgress, runAnalysis, screenOf, tablesUrl, type StudyAnalysis, type StudyCondition, type StudyProgress, type StudyReport, type StudyTest, type StudyTestLabel } from './studyClient';
 
 const marks = [0.05, 0.1, 0.25, 0.5, 1, 2, 4, 10, 20];
 const groups: StudyTestLabel[] = ['primary', 'secondary', 'robustness', 'assumption', 'exploratory', 'described'];
@@ -40,6 +40,46 @@ function meaning(r: StudyTest, text: AnalysisText) {
   }
   const way = direction(r);
   return way ? text.tests[r.test][way] : text.unclear;
+}
+
+/** How far R is and about how long it still needs, asked once a second. Without an answer the bar only says that it is working. */
+function Progress() {
+  const { lang } = useT();
+  const field = fieldworkTexts[lang];
+  const [progress, setProgress] = useState<StudyProgress | null>(null);
+
+  useEffect(() => {
+    const stop = new AbortController();
+    const ask = () => fetchProgress(stop.signal).then(setProgress, () => {});
+    void ask();
+    const timer = setInterval(() => void ask(), 1000);
+    return () => {
+      clearInterval(timer);
+      stop.abort();
+    };
+  }, []);
+
+  const percent = progress?.running ? Math.round(progress.done * 100) : 0;
+  const known = progress?.running === true && progress.secondsLeft !== null;
+  return (
+    <div className="analysis-progress">
+      <span
+        className={known ? 'analysis-busy known' : 'analysis-busy'}
+        role="progressbar"
+        aria-label={field.progressName}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={known ? percent : undefined}
+      >
+        {known && <span style={{ width: `${percent}%` }} />}
+      </span>
+      <p>
+        <strong>{known ? field.progressLeft(progress.secondsLeft!) : field.progressStart}</strong>
+        {known && <span>{field.progressDone(percent)}</span>}
+      </p>
+      <p className="study-note">{field.progressStay}</p>
+    </div>
+  );
 }
 
 /** Runs every test of the analysis plan on the completed sessions; the main result first, as a chart and in numbers. */
@@ -97,7 +137,7 @@ export function Analysis({ report, result, onResult }: { report: StudyReport; re
       </div>
       <p className="study-note">{t.analysisNote}</p>
       {!report.canAnalyse && <p>{t.analysisOff}</p>}
-      {busy && <span className="analysis-busy" aria-hidden="true" />}
+      {busy && <Progress />}
       {failed && (
         <p className="study-error" role="alert">
           {t.analysisFailed}

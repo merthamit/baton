@@ -45,7 +45,11 @@ test_that("following a wrong cue is summarised by cue type", {
 
 test_that("one call writes every table and none holds a participant code", {
   path <- write_study_csv(simulate_study(n_participants = 16, conditions = c("A", "B"), seed = 7), tempfile(fileext = ".csv"))
-  out <- analyse(path, file.path(tempdir(), "analysis-out"))
+  printed <- utils::capture.output(out <- analyse(path, file.path(tempdir(), "analysis-out")))
+  shares <- as.numeric(sub("progress ", "", grep("^progress ", printed, value = TRUE)))
+  expect_length(shares, length(TESTS) + 3)  # the start, every test, the charts and the tables
+  expect_equal(range(shares), c(0, 1))
+  expect_false(is.unsorted(shares))
   for (name in c("summary.md", "accuracy.csv", "models.csv", "wrong_cue.csv", "rt.csv", "questionnaires.csv", "worry.csv", "screens.csv", "perceived.csv", "profile.csv")) {
     expect_true(file.exists(file.path(out, name)), info = name)
     expect_false(any(grepl("H0[0-9]", readLines(file.path(out, name), warn = FALSE))), info = name)
@@ -53,6 +57,12 @@ test_that("one call writes every table and none holds a participant code", {
   everything <- unlist(lapply(list.files(out, full.names = TRUE), readLines, warn = FALSE))
   expect_false(any(grepl("Synthetic remark", everything)))  # free text never reaches the output
   expect_true(any(grepl("odds ratio", readLines(file.path(out, "summary.md")), ignore.case = TRUE)))
+})
+
+test_that("every test has its share of the time, and a step without one still counts", {
+  expect_setequal(names(STEP_SECONDS), c(vapply(TESTS, `[[`, "", "id"), "checks", "tables"))
+  printed <- utils::capture.output(progress_of(c("main", "new"), c(main = 3))("main"))
+  expect_equal(printed, c("progress 0.000", "progress 0.750"))
 })
 
 test_that("worry and changes of mind are summarised per arm", {

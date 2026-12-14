@@ -782,6 +782,26 @@ describe('researcher screen', () => {
     expect(screen.getAllByText(/Made-up data/)).toHaveLength(2);
   });
 
+  it('says how long the running analysis still needs', async () => {
+    let finish = (_: Response) => {};
+    route({
+      '/api/study': () => respond(200, overview),
+      '/api/study/report': () => respond(200, withPeople(6)),
+      '/api/study/analysis': () => new Promise<Response>((r) => (finish = r)) as unknown as Response,
+      '/api/study/analysis/progress': () => respond(200, { running: true, done: 0.4, secondsLeft: 28 }),
+    });
+    renderIn(<Researcher onOpen={() => {}} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Report' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Run the analysis' }));
+
+    expect(await screen.findByText('About 30 seconds left')).toBeInTheDocument();
+    expect(screen.getByText('40% done')).toBeInTheDocument();
+    expect(screen.getByRole('progressbar', { name: 'Progress of the analysis' })).toHaveAttribute('aria-valuenow', '40');
+
+    finish(respond(200, { participants: 6, ranAt: '2026-12-02T09:00:00Z', tests: [tested], checks: [] }));
+    await waitFor(() => expect(screen.queryByRole('progressbar')).not.toBeInTheDocument());
+  });
+
   it('keeps the analysis off without R', async () => {
     route({ '/api/study': () => respond(200, overview), '/api/study/report': () => respond(200, { ...withPeople(2), canAnalyse: false }) });
     renderIn(<Researcher onOpen={() => {}} />);

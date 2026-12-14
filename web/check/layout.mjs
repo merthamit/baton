@@ -126,6 +126,8 @@ await walk({
   async visit(page, screen, lang) {
     const smallest = researcher.test(screen.name) ? 24 : 40;
     const note = async (column, options) => {
+      // The charts redraw themselves one frame after the width has changed.
+      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 50)))));
       // A frozen page clock also holds requestAnimationFrame; let it run a little.
       await Promise.all([settle(page), page.clock.runFor(50)]);
       const found = await page.evaluate(inspect, { paper: false, smallest, ...options });
