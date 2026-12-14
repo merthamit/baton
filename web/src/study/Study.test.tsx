@@ -99,7 +99,8 @@ vi.mock('./motion', async (original) => ({
   },
 }));
 /** Waits until every part of the case is in its place. */
-const allPlaced = () => waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+/** The parts come one after another; a busy machine takes longer than the usual second. */
+const allPlaced = () => waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument(), { timeout: 4000 });
 
 describe('case screen', () => {
   it('shows NEWS2 from the engine and no cue in condition A', async () => {

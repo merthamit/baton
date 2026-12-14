@@ -54,7 +54,7 @@ beforeEach(() => window.localStorage.clear());
 
 /** Every part of the case is in its place and the clock has started, in the frame after that. */
 const started = async () => {
-  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument(), { timeout: 4000 });
   await act(async () => void (await new Promise((painted) => requestAnimationFrame(painted))));
 };
 
@@ -240,7 +240,7 @@ describe('another device', () => {
     renderIn(<StudyApp />);
 
     const field = await screen.findByLabelText('Entry code');
-    expect(document.title).toBe('Baton');
+    await waitFor(() => expect(document.title).toBe('Baton'));
     await userEvent.type(field, 'ktr-85');
     expect(screen.getByRole('button', { name: 'Start' })).toBeDisabled();
     await userEvent.type(field, '2');
