@@ -236,7 +236,7 @@ describe('another device', () => {
       'GET /api/study': () => answer(403, { title: 'Study step refused', type: 'urn:baton:study:local-only' }),
       'GET /api/study/join/KTR852': () => answer(200, { sessionId: id }),
     });
-    window.history.replaceState(null, '', '/study');
+    window.history.replaceState({ inside: true, depth: 0 }, '', '/study');
     renderIn(<StudyApp />);
 
     const field = await screen.findByLabelText('Entry code');
@@ -253,7 +253,7 @@ describe('another device', () => {
 
   it('says so when no session has the code', async () => {
     server({ 'GET /api/study': () => answer(403, {}) });
-    window.history.replaceState(null, '', '/study');
+    window.history.replaceState({ inside: true, depth: 0 }, '', '/study');
     renderIn(<StudyApp />);
     await userEvent.type(await screen.findByLabelText('Entry code'), 'AAAAAA');
     await userEvent.click(screen.getByRole('button', { name: 'Start' }));
@@ -263,8 +263,8 @@ describe('another device', () => {
 });
 
 describe('who may see what', () => {
-  const openApp = () => {
-    window.history.replaceState(null, '', '/study');
+  const openApp = (inside = true) => {
+    window.history.replaceState({ inside, depth: 0 }, '', '/study');
     renderIn(<StudyApp />);
   };
   afterEach(() => window.history.replaceState(null, '', '/'));
@@ -402,7 +402,6 @@ describe('who may see what', () => {
   });
 
   it('signs out from the opening', async () => {
-    sessionStorage.clear();
     let signedIn = true;
     server({
       'GET /api/study': () => (signedIn ? answer(200, inside) : closed('sign-in')),
@@ -411,7 +410,7 @@ describe('who may see what', () => {
         return answer(204);
       },
     });
-    openApp();
+    openApp(false);
     expect(await screen.findByText('Signed in as Admin.')).toBeInTheDocument();
     const opening = within(document.querySelector<HTMLElement>('.opening')!);
     await userEvent.click(opening.getByRole('button', { name: 'Sign out' }));

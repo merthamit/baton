@@ -7,17 +7,6 @@ import type { SignedIn } from './Researcher';
 import type { OpeningScene } from './openingScene';
 import './opening.css';
 
-const seenKey = 'baton.opened';
-
-/** Shown once in each tab: somebody who comes back to the first page is there to work. */
-export function openingSeen() {
-  try {
-    return sessionStorage.getItem(seenKey) !== null;
-  } catch {
-    return true;
-  }
-}
-
 interface OpeningProps {
   onStart: () => void;
   /** The short way for the research team; missing where nobody signs in. */
@@ -60,11 +49,6 @@ export function Opening({ onStart, onTeam, registers, signedIn, onSignOut }: Ope
       return;
     }
     setLeaving(true);
-    try {
-      sessionStorage.setItem(seenKey, '1');
-    } catch {
-      // without storage it shows again next time
-    }
     await scene.current?.leave();
     next();
   };

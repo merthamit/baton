@@ -4,9 +4,9 @@ import { fieldworkTexts } from '../i18n/fieldwork';
 import { LanguageToggle, useT } from '../i18n/LanguageProvider';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { ThemeToggle } from '../ui/ThemeToggle';
-import { goPlace, placeNow } from './back';
+import { comesByAddress, goPlace, placeNow } from './back';
 import { Join, type TeamWay } from './Join';
-import { Opening, openingSeen } from './Opening';
+import { Opening } from './Opening';
 import { Participant } from './Participant';
 import { Researcher, type SignedIn } from './Researcher';
 import type { Door } from './SignIn';
@@ -38,7 +38,7 @@ export function StudyApp() {
   const [over, setOver] = useState(false);
   // A tablet or phone: home is the code page, never the other participants.
   const [remote, setRemote] = useState<'tablet' | Door | null>(null);
-  const [opening, setOpening] = useState(() => readSession(window.location.search) === undefined && !openingSeen());
+  const [opening, setOpening] = useState(() => readSession(window.location.search) === undefined && (comesByAddress() || !placeNow().inside));
   const [team, setTeam] = useState<TeamWay | undefined>();
   const [known, setKnown] = useState<SignedIn | undefined>();
   const goRemote = useCallback(() => setRemote('tablet'), []);
@@ -47,8 +47,8 @@ export function StudyApp() {
 
   // The first entry says whether it was the opening, for whoever comes back to it.
   useEffect(() => {
-    if (window.history.state === null) {
-      window.history.replaceState({ inside: !opening, depth: 0 }, '');
+    if (window.history.state === null || (opening && placeNow().inside)) {
+      window.history.replaceState({ inside: !opening, depth: placeNow().depth }, '');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
