@@ -782,6 +782,22 @@ describe('researcher screen', () => {
     expect(screen.getAllByText(/Made-up data/)).toHaveLength(2);
   });
 
+  it('explains the study to somebody new and leads on from there', async () => {
+    localStorage.removeItem('baton.aboutRead');
+    route({ '/api/study': () => respond(200, overview) });
+    renderIn(<Researcher onOpen={() => {}} />);
+    await userEvent.click((await screen.findAllByRole('button', { name: 'What is Baton?' }))[1]!);
+
+    expect(screen.getByRole('heading', { name: 'What is Baton?' })).toBeInTheDocument();
+    expect(screen.getByText(/Nurses should not read it before they have finished/)).toBeInTheDocument();
+    expect(screen.getByText(/The numbers below are made up/)).toBeInTheDocument();
+
+    const last = screen.getByRole('heading', { name: 'What happens next?' }).closest('section')!;
+    await userEvent.click(within(last).getByRole('button', { name: 'Participants' }));
+    expect(screen.queryByRole('heading', { name: 'What is Baton?' })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'What is Baton?' })).toHaveLength(1); // the invitation is gone, the tab stays
+  });
+
   it('says how long the running analysis still needs', async () => {
     let finish = (_: Response) => {};
     route({

@@ -1827,6 +1827,187 @@
   }
 }
 
+/* ---------- what is Baton? ---------- */
+
+.about-invite {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 28px;
+  padding: 18px 24px;
+  background: var(--foil);
+}
+
+.about-invite p {
+  flex: 1 1 320px;
+  max-width: 60ch;
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.about {
+  width: 100%;
+  max-width: 1000px;
+  margin-inline: auto;
+  background: var(--panel);
+  font-size: 1.1rem;
+  line-height: 1.55;
+}
+
+.about > * {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 26px 32px;
+}
+
+.about :is(p, li) {
+  max-width: 68ch;
+}
+
+.about :is(h1, h2, h3, p, ul, ol) {
+  margin: 0;
+}
+
+.about h2 {
+  font-size: 1.5rem;
+}
+
+.about h3 {
+  font-size: 1.1rem;
+}
+
+.about :is(ul, ol):not([class]) {
+  display: grid;
+  gap: 8px;
+  padding-left: 1.4em;
+}
+
+.about-head {
+  background: var(--field);
+  color: #fff;
+}
+
+.about-head h1 {
+  color: inherit;
+}
+
+.about .about-question {
+  max-width: 34ch;
+  font-size: clamp(1.4rem, 1.1rem + 1.4vw, 2rem);
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.about > .about-secret {
+  max-width: none;
+  background: var(--foil);
+  font-weight: 700;
+}
+
+.about > .about-trick {
+  background: var(--foil);
+}
+
+.about-screens {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+  gap: 24px;
+  padding: 0;
+  list-style: none;
+}
+
+.about-screens li {
+  display: grid;
+  grid-template-rows: auto auto 1fr;
+  align-content: start;
+  gap: 10px;
+}
+
+.about-mock {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  min-height: 178px;
+  border: 2px solid var(--line);
+  font-size: 1rem;
+}
+
+.about-score {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 10px 16px;
+}
+
+.about-score b,
+.about-cue b {
+  font-size: 1.5rem;
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+.about-cue {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding: 14px 16px;
+  background: var(--foil);
+}
+
+.about .bars {
+  padding-block: 6px;
+}
+
+.about .bars li {
+  max-width: none;
+}
+
+.about-next {
+  display: grid;
+  gap: 14px;
+  padding: 0;
+  list-style: none;
+}
+
+.about-next li {
+  display: grid;
+  grid-template-columns: 170px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px 20px;
+}
+
+@media (max-width: 600px) {
+  .about > * {
+    padding: 20px 18px;
+  }
+
+  .about-next li {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+  }
+}
+
+@media print {
+  .about > * {
+    padding: 8px 0;
+    gap: 6px;
+  }
+
+  .about {
+    font-size: 10.5pt;
+  }
+
+  .about section:not(:has(.about-screens)),
+  .about-screens li {
+    break-inside: avoid;
+  }
+
+  .about-mock {
+    min-height: 0;
+  }
+}
+
 /* ---------- paper ---------- */
 
 @page {

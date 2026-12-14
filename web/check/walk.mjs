@@ -163,21 +163,22 @@ async function screensOf(samples) {
     { name: 'thanks', open: go(done, '.study-debrief') },
     { name: 'left', open: async (page) => { await caseAt(caseA)(page); await page.locator('.leave-actions .btn').first().click(); } },
     { name: 'delete-question', open: async (page) => { await caseAt(caseA)(page); await page.locator('.leave-actions .btn').last().click(); } },
+    { name: 'about', open: tab(0, '.about'), paper: true },
     { name: 'researcher', open: go(`${base}/study`, '.tiles'), paper: true },
-    { name: 'experts', open: tab(1, '.study-card'), paper: true },
-    { name: 'report', open: tab(2, '.study-report .bars'), paper: true },
+    { name: 'experts', open: tab(2, '.study-card'), paper: true },
+    { name: 'report', open: tab(3, '.study-report .bars'), paper: true },
     { name: 'report-running', open: async (page) => {
       await page.route('**/api/study/analysis', () => {}); // never answered: the analysis stays running
       await page.route('**/api/study/analysis/progress', (route) => route.fulfill({ json: { running: true, done: 0.42, secondsLeft: 28 } }));
       await page.route('**/api/study/report', async (route) => { const r = await route.fetch(); await route.fulfill({ json: { ...(await r.json()), canAnalyse: true } }); });
-      await tab(2, '.study-report .bars')(page);
+      await tab(3, '.study-report .bars')(page);
       await page.locator('.study-card.analysis .btn').first().click();
       await page.locator('.analysis-busy.known').waitFor();
     } },
     ...(samples.analysis ? [{ name: 'report-analysis', paper: true, open: async (page) => {
       await page.route('**/api/study/analysis', (route) => route.fulfill({ json: samples.analysis }));
       await page.route('**/api/study/report', async (route) => { const r = await route.fetch(); await route.fulfill({ json: { ...(await r.json()), canAnalyse: true } }); });
-      await tab(2, '.study-report .bars')(page);
+      await tab(3, '.study-report .bars')(page);
       await page.locator('.study-card.analysis .btn').first().click();
       await page.locator('.analysis-result').waitFor();
     } }] : []),

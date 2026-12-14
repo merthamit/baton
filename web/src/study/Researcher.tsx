@@ -1,14 +1,17 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ApiError } from '../api/client';
+import { aboutTexts } from '../i18n/about';
 import { fieldworkTexts } from '../i18n/fieldwork';
 import { useT } from '../i18n/LanguageProvider';
+import { About } from './About';
 import { Experts } from './Experts';
 import { People } from './People';
 import { Report } from './Report';
 import { fetchStudy, type StudyAnalysis, type StudyOverview } from './studyClient';
 
 const refreshMs = 15_000;
-const tabs = ['people', 'experts', 'report'] as const;
+const aboutRead = 'baton.aboutRead';
+const tabs = ['about', 'people', 'experts', 'report'] as const;
 
 interface ResearcherProps {
   onOpen: (sessionId: string) => void;
@@ -23,6 +26,7 @@ export function Researcher({ onOpen, onRemote }: ResearcherProps) {
   const [overview, setOverview] = useState<StudyOverview | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [tab, setTab] = useState<(typeof tabs)[number]>('people');
+  const [invite, setInvite] = useState(() => localStorage.getItem(aboutRead) === null);
   const [analysis, setAnalysis] = useState<StudyAnalysis | null>(null); // here, so another tab does not cost a new run
 
   const load = useCallback(async () => {
@@ -58,13 +62,23 @@ export function Researcher({ onOpen, onRemote }: ResearcherProps) {
     return <p className="muted">{t.studyLoading}</p>;
   }
 
-  const names = { people: t.studyTabPeople, experts: text.tabExperts, report: t.studyTabReport };
+  const open = (next: (typeof tabs)[number]) => {
+    if (next === 'about') {
+      localStorage.setItem(aboutRead, 'yes');
+      setInvite(false);
+    }
+    setTab(next);
+    if (tab === 'about') {
+      window.scrollTo(0, 0); // its buttons are at the bottom of a long page
+    }
+  };
+  const names = { about: aboutTexts[lang].tab, people: t.studyTabPeople, experts: text.tabExperts, report: t.studyTabReport };
   return (
     <div className="study-researcher">
       <div className="study-tabs">
         <div className="seg" role="group" aria-label={t.studyTabs}>
           {tabs.map((name) => (
-            <button key={name} type="button" aria-pressed={tab === name} onClick={() => setTab(name)}>
+            <button key={name} type="button" aria-pressed={tab === name} onClick={() => open(name)}>
               {names[name]}
             </button>
           ))}
@@ -81,12 +95,20 @@ export function Researcher({ onOpen, onRemote }: ResearcherProps) {
           </a>
         </p>
       </div>
-      {overview.madeUp && tab !== 'report' && (
+      {invite && tab === 'people' && (
+        <div className="about-invite no-print">
+          <p>{aboutTexts[lang].invite}</p>
+          <button type="button" className="btn primary" onClick={() => open('about')}>
+            {aboutTexts[lang].inviteGo}
+          </button>
+        </div>
+      )}
+      {overview.madeUp && tab !== 'report' && tab !== 'about' && (
         <p className="made-up" role="note">
           {text.madeUp}
         </p>
       )}
-      {tab === 'report' ? <Report analysis={analysis} onAnalysis={setAnalysis} /> : tab === 'experts' ? <Experts /> : <People overview={overview} onOpen={onOpen} onChanged={load} />}
+      {tab === 'about' ? <About overview={overview} onGo={open} /> : tab === 'report' ? <Report analysis={analysis} onAnalysis={setAnalysis} /> : tab === 'experts' ? <Experts /> : <People overview={overview} onOpen={onOpen} onChanged={load} />}
     </div>
   );
 }
