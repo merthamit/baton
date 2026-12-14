@@ -12,17 +12,19 @@ interface JoinProps {
   /** The kind of sign-in this page offers; none on a nurse's own tablet. */
   door?: Door;
   onSignedIn?: () => void;
+  /** The research team came straight here from the opening. */
+  team?: boolean;
 }
 
 /** A tablet or phone starts here: the six-character code opens the nurse's own session, also after a pause of days. */
-export function Join({ onOpen, door, onSignedIn }: JoinProps) {
+export function Join({ onOpen, door, onSignedIn, team }: JoinProps) {
   const { lang } = useT();
   const text = fieldworkTexts[lang];
   const id = useId();
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [researcher, setResearcher] = useState(door === 'choose');
+  const [researcher, setResearcher] = useState(door === 'choose' || team === true);
   const clean = code.toUpperCase().replace(/[^A-Z0-9]/g, '');
 
   const go = async () => {

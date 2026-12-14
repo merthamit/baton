@@ -1,6 +1,9 @@
 import '@testing-library/jest-dom/vitest';
 import { cleanup } from '@testing-library/react';
-import { afterEach } from 'vitest';
+import { afterEach, beforeEach } from 'vitest';
+
+// The opening has its own test; everywhere else the page starts behind it.
+beforeEach(() => sessionStorage.setItem('baton.opened', '1'));
 
 afterEach(() => {
   cleanup();

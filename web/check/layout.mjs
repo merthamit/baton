@@ -64,7 +64,7 @@ function inspect({ paper, smallest }) {
   if (paper) return [...new Set(wrong)];
 
   // What can be pressed: large enough, and not on top of each other.
-  const press = [...document.querySelectorAll('button, a[href], input, textarea, select, summary')].filter((el) => shown(el) || (el.matches('input') && (!modal || modal.contains(el)) && el.checkVisibility()));
+  const press = [...document.querySelectorAll('button, a[href], input, textarea, select, summary')].filter((el) => shown(el) || (el.matches('input') && (!modal || modal.contains(el)) && el.checkVisibility() && !el.closest('[inert]')));
   const cut = (el) => {
     // Only the part that is in sight: a list that scrolls hides the rest.
     const r = el.getBoundingClientRect();

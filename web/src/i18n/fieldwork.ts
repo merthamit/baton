@@ -2,6 +2,7 @@ import type { Lang } from './LanguageProvider';
 
 const tr = {
   // joining on another device
+  openingLine: 'Hastanede gece nöbeti. Kararı hemşire veriyor.',
   joinTitle: 'Hoş geldiniz',
   joinNote: 'Araştırmacının size verdiği 6 karakterli giriş kodunu yazın.',
   joinCode: 'Giriş kodu',
@@ -265,6 +266,7 @@ const tr = {
 };
 
 const en: typeof tr = {
+  openingLine: 'A night shift in hospital. The nurse decides.',
   joinTitle: 'Welcome',
   joinNote: 'Type the 6-character code the researcher gave you.',
   joinCode: 'Entry code',

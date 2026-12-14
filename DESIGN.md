@@ -66,6 +66,10 @@ that hold `.study`, so the ward board is not affected. Test of the look: without
   fill as each question is answered.
 - **Measurements** are rows, times are columns, as on a bedside chart: nothing is hidden beside the table on a phone.
   Other tables turn into lists of names and values below 900 px.
+- **The opening** (`Opening.tsx`, `openingScene.ts`, three.js in a file of its own) is the one staged moment: two halves of a
+  glass capsule close around a swirl of beads, the light goes off at the joint and the loose tablets fall into a heartbeat.
+  Once in each tab, never on a link to a session. Words and buttons are there before the film and do not wait for it. A
+  still picture with reduced motion or a slow computer; the plain blue page without WebGL.
 - **Motion** only answers a press, shows the arriving part, presses out the tablet after a case (outside the measured
   time) and draws the charts once. None with reduced motion.
 - "Leave" and "Delete the test" stay in the header during a test, quieter than the decision. Time spent on the leave page

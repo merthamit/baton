@@ -124,6 +124,10 @@ async function screensOf(samples) {
     await go(`${base}/uzman-formu.html`, 'h1')(page);
   };
   return [
+    { name: 'opening', open: async (page) => {
+      await page.route('**/api/study', (route) => route.fulfill({ status: 401, contentType: 'application/problem+json', body: '{"type":"urn:baton:study:sign-in"}' }));
+      await go(`${base}/study`, '.opening-team')(page);
+    } },
     { name: 'join', open: async (page) => {
       await page.route('**/api/study', (route) => route.fulfill({ status: 403, body: '{}' }));
       await go(`${base}/study`, '.join')(page);
@@ -276,7 +280,10 @@ export async function walk({ only, langs = ['tr', 'en'], raw = false, visit }) {
     for (const screen of screens.filter((s) => !only || only.some((x) => s.name.startsWith(x)))) {
       for (const lang of screen.once ? ['tr'] : langs) {
         const context = await browser.newContext({ reducedMotion: 'reduce', viewport: { width: 1440, height: 900 } });
-        await context.addInitScript((l) => localStorage.setItem('baton.lang', l), lang);
+        await context.addInitScript(([l, opening]) => {
+          localStorage.setItem('baton.lang', l);
+          if (!opening) sessionStorage.setItem('baton.opened', '1');
+        }, [lang, screen.name === 'opening']);
         const page = await context.newPage();
         page.setDefaultTimeout(10_000);
         await page.clock.install();

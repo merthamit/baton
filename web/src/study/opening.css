@@ -1,0 +1,175 @@
+/* The opening: the print blue of the box at night, with the light coming from the capsule. The same in both themes. */
+
+:root:has(.opening) {
+  overflow: hidden;
+}
+
+/* The page behind is loaded, but nobody can see or reach it yet. */
+.study.wrap[inert] {
+  visibility: hidden;
+}
+
+.opening {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  padding: clamp(20px, 5vw, 72px);
+  overflow: hidden auto;
+  background: #030d30 radial-gradient(circle at 70% 45%, #0a3fb5, #051c66 34%, #030d30 72%);
+  color: #fff;
+  color-scheme: dark;
+}
+
+.opening canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 500ms ease-out;
+}
+
+.opening[data-ready] canvas {
+  opacity: 1;
+}
+
+.opening-words {
+  position: relative;
+  align-self: center;
+  display: grid;
+  gap: 20px;
+  max-width: 34rem;
+}
+
+.opening h1 {
+  font-family: var(--display);
+  font-size: clamp(4rem, 2rem + 8vw, 9rem);
+  font-weight: 800;
+  font-stretch: 118%;
+  letter-spacing: -0.04em;
+  line-height: 0.9;
+  margin-left: -0.04em;
+}
+
+.opening-line {
+  margin: 0;
+  max-width: 22ch;
+  color: #d3e0fb;
+  font-size: clamp(1.2rem, 1rem + 0.9vw, 1.7rem);
+  line-height: 1.3;
+  text-wrap: balance;
+}
+
+.opening-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.study .opening .opening-actions .btn {
+  min-height: 56px;
+  padding: 12px 30px;
+  font-size: 1.1rem;
+}
+
+.study .opening .opening-go {
+  border-color: #ffb8d2;
+  background: #ffb8d2;
+  color: #0c1a33;
+}
+
+.study .opening .opening-go:hover {
+  border-color: #ffcfe0;
+  background: #ffcfe0;
+}
+
+.study .opening .opening-team {
+  border-color: #7d9ee6;
+  background: rgb(3 13 48 / 0.6);
+  color: #fff;
+}
+
+.study .opening .opening-team:hover {
+  border-color: #fff;
+  background: #0a3fb5;
+}
+
+.study .opening :focus-visible {
+  outline-color: #fff;
+}
+
+.opening-notice {
+  position: relative;
+  margin: 24px 0 0;
+  color: #b9c9ee;
+  font-size: 0.9rem;
+}
+
+.opening::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background: var(--bg);
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (max-aspect-ratio: 21/20) {
+  .opening {
+    background: #030d30 radial-gradient(circle at 50% 35%, #0a3fb5, #051c66 34%, #030d30 72%);
+  }
+
+  .opening-words {
+    align-self: end;
+    justify-self: stretch;
+    max-width: none;
+  }
+
+  .opening-actions .btn {
+    flex: 1 1 14rem;
+  }
+}
+
+@media (max-height: 480px) {
+  .opening {
+    padding-block: 20px;
+  }
+
+  .opening-words {
+    gap: 12px;
+    max-width: 24rem;
+  }
+
+  .opening h1 {
+    font-size: 4rem;
+  }
+
+  .opening-actions {
+    margin-top: 4px;
+  }
+
+  .study .opening .opening-actions .btn {
+    min-height: 48px;
+    padding: 8px 22px;
+    font-size: 1rem;
+  }
+
+  .opening-notice {
+    margin-top: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .opening[data-leaving] :is(.opening-words, .opening-notice) {
+    opacity: 0;
+    transition: opacity 220ms ease-out;
+  }
+
+  .opening[data-leaving][data-ready]::after {
+    opacity: 1;
+    transition: opacity 330ms 290ms ease-in;
+  }
+}

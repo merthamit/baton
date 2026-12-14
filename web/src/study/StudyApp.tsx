@@ -4,6 +4,7 @@ import { LanguageToggle, useT } from '../i18n/LanguageProvider';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { ThemeToggle } from '../ui/ThemeToggle';
 import { Join } from './Join';
+import { Opening, openingSeen } from './Opening';
 import { Participant } from './Participant';
 import { Researcher } from './Researcher';
 import type { Door } from './SignIn';
@@ -35,6 +36,8 @@ export function StudyApp() {
   const [over, setOver] = useState(false);
   // A tablet or phone: home is the code page, never the other participants.
   const [remote, setRemote] = useState<'tablet' | Door | null>(null);
+  const [opening, setOpening] = useState(() => readSession(window.location.search) === undefined && !openingSeen());
+  const [team, setTeam] = useState(false);
   const goRemote = useCallback(() => setRemote('tablet'), []);
   const own = session !== undefined || remote !== null;
   const [deleteFailed, setDeleteFailed] = useState(false);
@@ -83,7 +86,16 @@ export function StudyApp() {
   );
 
   return (
-    <div className="wrap study">
+    <>
+    {opening && (
+      <div className="study">
+        <Opening
+          onStart={() => setOpening(false)}
+          onTeam={remote === 'web' || remote === 'desk' ? () => { setTeam(true); setOpening(false); } : undefined}
+        />
+      </div>
+    )}
+    <div className="wrap study" inert={opening}>
       <p className="synthetic-strip">
         <strong>{t.studyNotice}</strong>
       </p>
@@ -139,7 +151,7 @@ export function StudyApp() {
             <div className="study-actions">{home}</div>
           </div>
         )}
-        {!session && (remote ? <Join key={remote} onOpen={go} door={remote === 'tablet' ? undefined : remote} onSignedIn={() => setRemote(null)} /> : <Researcher onOpen={go} onRemote={goRemote} onSignIn={setRemote} />)}
+        {!session && (remote ? <Join key={`${remote}-${team}`} team={team} onOpen={go} door={remote === 'tablet' ? undefined : remote} onSignedIn={() => setRemote(null)} /> : <Researcher onOpen={go} onRemote={goRemote} onSignIn={setRemote} />)}
         {/* Kept while the leave page is open, so coming back finds the same case with its choices and its time. */}
         {session && leaving !== 'deleted' && (
           <div hidden={leaving === 'out'}>
@@ -152,5 +164,6 @@ export function StudyApp() {
         <ConfirmDialog title={t.studyDeleteMineTitle} tone="danger" onConfirm={() => void remove(session)} onCancel={() => setLeaving(null)} />
       )}
     </div>
+    </>
   );
 }
