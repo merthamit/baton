@@ -128,6 +128,20 @@ async function screensOf(samples) {
       await page.route('**/api/study', (route) => route.fulfill({ status: 403, body: '{}' }));
       await go(`${base}/study`, '.join')(page);
     } },
+    { name: 'join-web', open: async (page) => {
+      await page.route('**/api/study', (route) => route.fulfill({ status: 401, body: '{}' }));
+      await go(`${base}/study`, '.join')(page);
+    } },
+    { name: 'sign-in', open: async (page) => {
+      await page.route('**/api/study', (route) => route.fulfill({ status: 401, body: '{}' }));
+      await go(`${base}/study`, '.join')(page);
+      await page.locator('.join .link-button').click();
+      await page.locator('.password').waitFor();
+    } },
+    { name: 'researcher-web', open: async (page) => {
+      await page.route('**/api/study', async (route) => { const r = await route.fetch(); await route.fulfill({ json: { ...(await r.json()), online: true, joinAddresses: ['https://baton.example.org/study'] } }); });
+      await go(`${base}/study`, '.tiles')(page);
+    } },
     { name: 'consent', open: go(fresh, '.study-consent') },
     { name: 'profile', open: go(agreed, '.choices-7') },
     { name: 'instructions', open: go(of(profiled), '.study-how') },

@@ -107,7 +107,7 @@ export function About({ overview, onGo }: { overview: StudyOverview; onGo: (tab:
       <section>
         <h2>{text.notTitle}</h2>
         <ul>
-          {text.not.map((p) => (
+          {text.not(overview.online).map((p) => (
             <li key={p}>{p}</li>
           ))}
         </ul>

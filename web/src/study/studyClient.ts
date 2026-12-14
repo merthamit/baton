@@ -55,6 +55,8 @@ export interface StudyOverview {
   lost: { sessions: number; experts: number; file: string } | null;
   /** Where tablets on the same network find the study; empty when only this computer can. */
   joinAddresses: string[];
+  /** Baton is on the web: the researcher has signed in with the password. */
+  online: boolean;
 }
 
 export type ExpertStatus = 'Waiting' | 'Agreed' | 'Split';
@@ -183,6 +185,10 @@ export const startManySessions = (count: number, conditions: StudyCondition[]) =
   send<{ opened: number }>('/api/study/sessions/many', { method: 'POST', body: JSON.stringify({ count, conditions }) });
 
 export const joinSession = (code: string) => send<{ sessionId: string }>(`/api/study/join/${encodeURIComponent(code)}`);
+
+export const signIn = (password: string) => send<void>('/api/study/sign-in', { method: 'POST', body: JSON.stringify({ password }) });
+
+export const signOut = () => send<void>('/api/study/sign-out', { method: 'POST' });
 
 export const backupUrl = '/api/study/backup.zip';
 

@@ -99,3 +99,24 @@ jobs:
           use-public-rspm: true
       - run: Rscript -e 'install.packages(c("lme4", "lmerTest", "emmeans", "glmmTMB", "ordinal", "DHARMa", "testthat"))'
       - run: Rscript tests/run.R
+
+  # The study for the web: the image builds, asks for the password, and its R gives the expected results.
+  web-image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -f research/web/Dockerfile -t baton-study .
+      - name: It does not start without a password
+        run: "! docker run --rm baton-study"
+      - name: The same numbers as in the replication package
+        run: docker run --rm --entrypoint sh baton-study -c 'cd /analysis && Rscript run.R replicate --out /tmp/out'
+      - name: It serves the pages and keeps the researcher's side closed
+        run: |
+          docker run -d --name baton -p 8080:8080 -e Baton__Password=only-for-this-test baton-study
+          for i in $(seq 30); do curl -sf localhost:8080/health && break; sleep 1; done
+          curl -sf localhost:8080/study | grep -q '<div id="root">'
+          test "$(curl -s -o /dev/null -w '%{http_code}' localhost:8080/api/study)" = 401
+          cookie=$(curl -sf -D - -o /dev/null -H 'Content-Type: application/json' -d '{"password":"only-for-this-test"}' localhost:8080/api/study/sign-in | grep -i '^set-cookie' | cut -d' ' -f2 | tr -d ';\r')
+          curl -sf -H "Cookie: $cookie" localhost:8080/api/study | grep -q '"online":true'
+          curl -sf -H "Cookie: $cookie" localhost:8080/api/study/report | grep -q '"canAnalyse":true'
+          docker logs baton

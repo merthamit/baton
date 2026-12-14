@@ -87,6 +87,8 @@ builder.Services.AddSingleton(sp =>
         options.AnalysisPath is null ? null : Path.GetFullPath(options.AnalysisPath, root),
         sp.GetRequiredService<TimeProvider>(), options.StudyMadeUp);
 });
+builder.Services.AddSingleton(sp => new Baton.Api.Study.StudyDoor(
+    sp.GetRequiredService<IOptions<BatonOptions>>().Value.Password, sp.GetRequiredService<TimeProvider>()));
 builder.Services.AddSingleton(sp => new Baton.Api.Handover.HandoverService(
     sp.GetRequiredService<WardService>(),
     sp.GetRequiredService<IVitalSignsSource>(),
@@ -354,6 +356,26 @@ app.MapPost("/api/handover/{patientId}", async (string patientId, HandoverConfir
     });
 });
 
+// On the web the address itself is the study, and the researcher's guide is not for the nurses.
+var door = app.Services.GetRequiredService<Baton.Api.Study.StudyDoor>();
+if (door.Online)
+{
+    app.Use(async (context, next) =>
+    {
+        context.Response.Headers.XContentTypeOptions = "nosniff";
+        context.Response.Headers.XFrameOptions = "DENY";
+        context.Response.Headers["Referrer-Policy"] = "no-referrer"; // a session's address must not reach another site
+        context.Response.Headers["X-Robots-Tag"] = "noindex";
+        if (context.Request.Path == "/" || (context.Request.Path == "/arastirmaci-kilavuzu.html" && !door.Opens(context)))
+        {
+            context.Response.Redirect("/study");
+            return;
+        }
+
+        await next();
+    });
+}
+
 Baton.Api.Shift.ShiftEndpoints.Map(app, source);
 Baton.Api.Study.StudyEndpoints.Map(app);
 
@@ -508,6 +530,12 @@ public sealed class BatonOptions
 
     /// <summary>Study mode: a folder that always holds one zip of every session, best on another disk. Empty keeps none.</summary>
     public string? StudyBackupPath { get; set; }
+
+    /// <summary>
+    /// Study mode on the web: the researcher's password, at least 12 characters. Empty: no sign-in, and the researcher's side
+    /// opens only on the computer that runs Baton.
+    /// </summary>
+    public string? Password { get; set; }
 
     /// <summary>Open the study's page in this computer's browser once Baton is ready (the delivered package does).</summary>
     public bool OpenBrowser { get; set; }

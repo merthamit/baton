@@ -7,7 +7,7 @@ import { About } from './About';
 import { Experts } from './Experts';
 import { People } from './People';
 import { Report } from './Report';
-import { fetchStudy, type StudyAnalysis, type StudyOverview } from './studyClient';
+import { fetchStudy, signOut, type StudyAnalysis, type StudyOverview } from './studyClient';
 
 const refreshMs = 15_000;
 const aboutRead = 'baton.aboutRead';
@@ -17,10 +17,12 @@ interface ResearcherProps {
   onOpen: (sessionId: string) => void;
   /** This is a tablet or phone: the server shows the researcher's side only to its own computer. */
   onRemote?: () => void;
+  /** Baton is on the web and nobody has signed in here, or the sign-in has ended. */
+  onSignIn?: () => void;
 }
 
 /** The researcher's screen: participants, expert answers and the report. It keeps itself up to date. */
-export function Researcher({ onOpen, onRemote }: ResearcherProps) {
+export function Researcher({ onOpen, onRemote, onSignIn }: ResearcherProps) {
   const { t, lang } = useT();
   const text = fieldworkTexts[lang];
   const [overview, setOverview] = useState<StudyOverview | null>(null);
@@ -36,11 +38,13 @@ export function Researcher({ onOpen, onRemote }: ResearcherProps) {
     } catch (e) {
       if (e instanceof ApiError && e.status === 403 && onRemote) {
         onRemote();
+      } else if (e instanceof ApiError && e.status === 401 && onSignIn) {
+        onSignIn();
       } else {
         setLoadFailed(true);
       }
     }
-  }, [onRemote]);
+  }, [onRemote, onSignIn]);
 
   useEffect(() => {
     void load();
@@ -93,6 +97,11 @@ export function Researcher({ onOpen, onRemote }: ResearcherProps) {
           <a href="/hemsire-kilavuzu.html" target="_blank" rel="noreferrer">
             {text.guideNurse}
           </a>
+          {overview.online && (
+            <button type="button" className="link-button" onClick={() => void signOut().finally(load)}>
+              {text.signOut}
+            </button>
+          )}
         </p>
       </div>
       {invite && tab === 'people' && (
@@ -108,7 +117,7 @@ export function Researcher({ onOpen, onRemote }: ResearcherProps) {
           {text.madeUp}
         </p>
       )}
-      {tab === 'about' ? <About overview={overview} onGo={open} /> : tab === 'report' ? <Report analysis={analysis} onAnalysis={setAnalysis} /> : tab === 'experts' ? <Experts /> : <People overview={overview} onOpen={onOpen} onChanged={load} />}
+      {tab === 'about' ? <About overview={overview} onGo={open} /> : tab === 'report' ? <Report analysis={analysis} onAnalysis={setAnalysis} /> : tab === 'experts' ? <Experts online={overview.online} /> : <People overview={overview} onOpen={onOpen} onChanged={load} />}
     </div>
   );
 }

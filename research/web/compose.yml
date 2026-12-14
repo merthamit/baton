@@ -1,0 +1,23 @@
+# The study on a server of your own, with https. See README.md in this folder.
+services:
+  baton:
+    build:
+      context: ../..
+      dockerfile: research/web/Dockerfile
+    restart: always # also after the experts' answers are written into the case file: Baton then stops by itself
+    environment:
+      Baton__Password: ${BATON_PASSWORD:?set BATON_PASSWORD in .env}
+      Baton__StudyMadeUp: ${BATON_MADE_UP:-false}
+    volumes:
+      - ./data:/data
+  caddy:
+    image: caddy:2
+    restart: always
+    command: caddy reverse-proxy --from ${BATON_DOMAIN:?set BATON_DOMAIN in .env} --to baton:8080
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - certificates:/data
+volumes:
+  certificates:

@@ -47,7 +47,7 @@ const overview: StudyOverview = {
   sessions: [open({ id: 'd1', participant: 'H01', status: 'Completed', begun: true, answered: 24 }), open({}), open({ id: 'o1', participant: 'OLD', current: false, status: 'Completed', begun: true })],
   conditions: 'ABC', target: 72, nextCodes: { ab: 'H03', abc: 'H03' },
   balance: { booklets: [1, 2, 3].map((booklet) => ({ booklet, completed: booklet === 1 ? 1 : 0, open: booklet === 2 ? 1 : 0 })), fewestAnswers: 0, mostAnswers: 1 },
-  approved: 0, madeUp: false, backedUpAt: null, lost: null, joinAddresses: ['http://10.0.0.5:5188/study'],
+  approved: 0, madeUp: false, backedUpAt: null, lost: null, joinAddresses: ['http://10.0.0.5:5188/study'], online: false,
 };
 
 beforeEach(() => window.localStorage.clear());
@@ -258,6 +258,39 @@ describe('another device', () => {
     await userEvent.type(await screen.findByLabelText('Entry code'), 'AAAAAA');
     await userEvent.click(screen.getByRole('button', { name: 'Start' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('No session has this code.');
+    window.history.replaceState(null, '', '/');
+  });
+});
+
+describe('on the web', () => {
+  it('lets the researcher in with the password and out again', async () => {
+    let inside = false;
+    const calls = server({
+      'GET /api/study': () => (inside ? answer(200, { ...overview, online: true }) : answer(401, { type: 'urn:baton:study:sign-in' })),
+      'POST /api/study/sign-in': (init) => {
+        inside = String(init?.body).includes('right-password');
+        return inside ? answer(204) : answer(401, { type: 'urn:baton:study:wrong-password' });
+      },
+      'POST /api/study/sign-out': () => {
+        inside = false;
+        return answer(204);
+      },
+    });
+    window.history.replaceState(null, '', '/study');
+    renderIn(<StudyApp />);
+
+    expect(await screen.findByLabelText('Entry code')).toBeInTheDocument(); // a nurse sees only this
+    await userEvent.click(screen.getByRole('button', { name: 'Researcher sign-in' }));
+    await userEvent.type(screen.getByLabelText('Password'), 'wrong');
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('The password is wrong.');
+
+    await userEvent.clear(screen.getByLabelText('Password'));
+    await userEvent.type(screen.getByLabelText('Password'), 'right-password');
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Sign out' }));
+    expect(await screen.findByLabelText('Entry code')).toBeInTheDocument();
+    expect(calls).toBeDefined();
     window.history.replaceState(null, '', '/');
   });
 });

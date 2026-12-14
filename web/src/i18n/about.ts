@@ -63,10 +63,10 @@ const tr = {
   ],
 
   notTitle: 'Ne değildir?',
-  not: [
+  not: (online: boolean) => [
     'Tıbbi cihaz değildir, gerçek hastada kullanılmaz.',
     'Hemşirelere not veren bir sınav değildir. Ölçtüğümüz kişiler değil, ekranlardır.',
-    'İçinde gerçek hasta bilgisi yoktur. Cevaplar yalnız bu bilgisayarda durur.',
+    `İçinde gerçek hasta bilgisi yoktur, hemşirelerin adı da yazılmaz. ${online ? 'Cevapları yalnız araştırma ekibi görür.' : 'Cevaplar yalnız bu bilgisayarda durur.'}`,
   ],
 
   nextTitle: 'Şimdi ne yapılacak?',
@@ -140,10 +140,10 @@ const en: typeof tr = {
   ],
 
   notTitle: 'What is it not?',
-  not: [
+  not: (online) => [
     'It is not a medical device and is not used on real patients.',
     'It is not an exam that marks nurses. We measure the screens, not the people.',
-    'It holds no real patient data. The answers stay on this computer.',
+    `It holds no real patient data and no nurse’s name. ${online ? 'Only the research team sees the answers.' : 'The answers stay on this computer.'}`,
   ],
 
   nextTitle: 'What happens next?',

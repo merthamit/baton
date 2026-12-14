@@ -1,2 +1,4 @@
 # cmd.exe needs these line endings on every computer the folder is built on.
 research/kit/start/*.cmd text eol=crlf
+# These run inside Linux containers.
+*.sh text eol=lf

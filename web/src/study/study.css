@@ -228,6 +228,25 @@
   text-transform: uppercase;
 }
 
+.study-input.password {
+  width: min(100%, 22em);
+}
+
+.link-button {
+  min-height: 44px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.guide-links .link-button {
+  min-height: 0;
+}
+
 /* Between two cases and at the end. */
 .study-recorded,
 .study-end {

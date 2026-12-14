@@ -1,0 +1,12 @@
+**/bin
+**/obj
+**/node_modules
+**/dist
+**/study-data
+**/results
+**/.env
+.git
+artifacts
+references
+research/model
+research/web/data

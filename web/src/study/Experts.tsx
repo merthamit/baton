@@ -3,7 +3,7 @@ import { fieldworkTexts, type FieldworkText } from '../i18n/fieldwork';
 import { useT } from '../i18n/LanguageProvider';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { FileButton } from './FileButton';
-import { addExpertFile, applyExperts, decisions, expertFormUrl, fetchExperts, refusalOf, removeExpert, type ExpertCase, type ExpertSummary } from './studyClient';
+import { addExpertFile, applyExperts, decisions, expertFormUrl, fetchExperts, fetchStudy, refusalOf, removeExpert, type ExpertCase, type ExpertSummary } from './studyClient';
 
 const votesOf = (c: ExpertCase) => ({ CallDoctor: c.votes.callDoctor, IncreaseMonitoring: c.votes.increaseMonitoring, ContinueRoutine: c.votes.continueRoutine });
 
@@ -33,8 +33,18 @@ function CaseRow({ view, text }: { view: ExpertCase; text: FieldworkText }) {
   );
 }
 
+/** On the web Baton starts again by itself after the case file has changed; this waits for the new version. */
+async function restarted(version: string) {
+  for (let i = 0; i < 60; i++) {
+    await new Promise((r) => setTimeout(r, 1000));
+    if ((await fetchStudy().catch(() => null))?.version === version) {
+      return;
+    }
+  }
+}
+
 /** Expert answers: send the form, load the files that come back, see the agreement, write the agreed answers into the case file. */
-export function Experts() {
+export function Experts({ online = false }: { online?: boolean }) {
   const { t, lang } = useT();
   const text = fieldworkTexts[lang];
   const [summary, setSummary] = useState<ExpertSummary | null>(null);
@@ -80,7 +90,10 @@ export function Experts() {
     try {
       if (step === 'apply') {
         const done = await applyExperts();
-        setMessages([{ good: true, text: text.applied(done.version, done.approved, done.open) }]);
+        if (online) {
+          await restarted(done.version);
+        }
+        setMessages([{ good: true, text: text.applied(done.version, done.approved, done.open, online) }]);
       } else if (step) {
         await removeExpert(step.remove);
         setMessages([]);

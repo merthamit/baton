@@ -62,6 +62,7 @@ const overview: StudyOverview = {
   backedUpAt: null,
   lost: null,
   joinAddresses: [],
+  online: false,
 };
 
 const session = (overrides: Partial<StudySessionView> = {}): StudySessionView => ({

@@ -79,7 +79,7 @@ public sealed record StudyBalance(IReadOnlyList<StudyBookletCount> Booklets, int
 public sealed record StudyOverview(
     string StudyId, string Version, int CaseCount, int CasesEach, bool OffersAi, IReadOnlyList<StudySessionSummary> Sessions,
     string? Conditions, int Target, IReadOnlyDictionary<string, string> NextCodes, StudyBalance Balance, int Approved, bool MadeUp,
-    DateTimeOffset? BackedUpAt, IReadOnlyList<string> JoinAddresses, StudyLost? Lost);
+    DateTimeOffset? BackedUpAt, IReadOnlyList<string> JoinAddresses, StudyLost? Lost, bool Online);
 
 /// <summary>Study mode (WP2) endpoints under /api/study.</summary>
 public static class StudyEndpoints
@@ -139,14 +139,15 @@ public static class StudyEndpoints
     {
         ArgumentNullException.ThrowIfNull(app);
 
-        // Everything that shows or changes other people's data works only on the computer that runs Baton. A participant's own
-        // device reaches its own session, whose id nobody else knows, and the page that asks for a join code.
+        // Everything that shows or changes other people's data is behind the door: this computer, or the password on the web. A
+        // participant's own device reaches its own session, whose id nobody else knows, and the page that asks for a join code.
+        var door = app.Services.GetRequiredService<StudyDoor>();
         var here = app.MapGroup("/api/study").AddEndpointFilter(async (context, next) =>
-            IsThisComputer(context.HttpContext.Connection.RemoteIpAddress, context.HttpContext.Connection.LocalIpAddress)
-                ? await next(context)
+            door.Opens(context.HttpContext) ? await next(context)
+                : door.Online ? Results.Problem("Sign in first.", statusCode: StatusCodes.Status401Unauthorized, title: "Study step refused", type: "urn:baton:study:sign-in")
                 : Results.Problem("The researcher's screen opens only on the computer that runs Baton.", statusCode: StatusCodes.Status403Forbidden, title: "Study step refused", type: "urn:baton:study:local-only"));
 
-        here.MapGet("", (StudyDefinition study, StudyStore store, StudyAnalyst analyst, Microsoft.AspNetCore.Hosting.Server.IServer server) => Results.Ok(new StudyOverview(
+        here.MapGet("", (HttpRequest request, StudyDefinition study, StudyStore store, StudyAnalyst analyst, Microsoft.AspNetCore.Hosting.Server.IServer server) => Results.Ok(new StudyOverview(
             study.StudyId,
             study.Version,
             study.Cases.Count,
@@ -161,8 +162,20 @@ public static class StudyEndpoints
             study.Cases.Count(c => c.Experts is not null),
             analyst.MadeUp,
             store.BackedUpAt,
-            StudyNetwork.Addresses(server),
-            store.Lost)));
+            door.Online ? [$"https://{request.Host}/study"] : StudyNetwork.Addresses(server),
+            store.Lost,
+            door.Online)));
+
+        app.MapPost("/api/study/sign-in", async (StudySignInRequest body, HttpContext context, CancellationToken cancel) =>
+            !door.Online ? Results.NotFound()
+            : await door.SignIn(body.Password, context, cancel) ? Results.NoContent()
+            : Results.Problem("Wrong password.", statusCode: StatusCodes.Status401Unauthorized, title: "Study step refused", type: "urn:baton:study:wrong-password"));
+
+        app.MapPost("/api/study/sign-out", (HttpContext context) =>
+        {
+            StudyDoor.SignOut(context);
+            return Results.NoContent();
+        });
 
         app.MapGet("/api/study/join/{code}", async (string code, StudyStore store, CancellationToken cancel) =>
         {
@@ -171,7 +184,7 @@ public static class StudyEndpoints
                 return Results.Ok(new { sessionId = session.Id });
             }
 
-            await Task.Delay(TimeSpan.FromMilliseconds(400), cancel); // slow for a guesser, unnoticed after a typing mistake
+            await door.WrongCode(cancel); // slow for a guesser, unnoticed after a typing mistake
             return Refused(new("unknown-session", "No session has this code."));
         });
 
@@ -225,7 +238,7 @@ public static class StudyEndpoints
             return Results.NoContent();
         });
 
-        here.MapPost("/experts/apply", (StudyExperts experts, StudyStore store) =>
+        here.MapPost("/experts/apply", (StudyExperts experts, StudyStore store, IHostApplicationLifetime life) =>
         {
             // Closed before looking whether anybody has answered: an answer that came in between would belong to the old key.
             if (!store.Close())
@@ -237,6 +250,12 @@ public static class StudyEndpoints
             try
             {
                 (applied, var refusal) = experts.Apply(Locked(store));
+                if (applied is not null && door.Online)
+                {
+                    // Nobody can close a window on the web: Baton stops by itself and the container starts it with the new file.
+                    _ = Task.Delay(TimeSpan.FromSeconds(1), CancellationToken.None).ContinueWith(_ => life.StopApplication(), TaskScheduler.Default);
+                }
+
                 return applied is not null ? Results.Ok(applied) : Refused(refusal!);
             }
             finally

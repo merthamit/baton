@@ -8,6 +8,15 @@ const tr = {
   joinGo: 'Başla',
   joinWrong: 'Bu kodla bir oturum bulunamadı. Harfleri kontrol edip yeniden deneyin.',
   joinOffline: 'Bağlantı kurulamadı. Araştırmacının bilgisayarı açık mı?',
+  webOffline: 'Bağlantı kurulamadı. İnternetinizi kontrol edip yeniden deneyin.',
+  signInLink: 'Araştırmacı girişi',
+  signInTitle: 'Araştırmacı girişi',
+  signInNote: 'Katılımcılar, uzmanlar ve rapor bu şifrenin arkasındadır.',
+  signInPassword: 'Şifre',
+  signInGo: 'Giriş yap',
+  signInWrong: 'Şifre yanlış.',
+  signInBack: 'Katılımcıyım, giriş kodum var',
+  signOut: 'Çıkış yap',
 
   // researcher: overview
   finished: 'bitiren',
@@ -130,8 +139,8 @@ const tr = {
   realisticCount: (yes: number, of: number) => (of === 0 ? 'Gerçekçilik: cevap yok' : `Gerçekçi diyen: ${yes} / ${of}`),
   apply: 'Uzlaşılanları vaka dosyasına işle',
   applyTitle: 'Uzmanların kararları doğru cevap olarak yazılsın mı? Eski dosya yanında saklanır.',
-  applied: (version: string, approved: number, open: number) =>
-    `Yazıldı: sürüm ${version}, ${approved} onaylı vaka${open > 0 ? `, ${open} vaka hâlâ sizi bekliyor` : ''}. Baton’u kapatıp yeniden açın.`,
+  applied: (version: string, approved: number, open: number, online: boolean) =>
+    `Yazıldı: sürüm ${version}, ${approved} onaylı vaka${open > 0 ? `, ${open} vaka hâlâ sizi bekliyor` : ''}.${online ? '' : ' Baton’u kapatıp yeniden açın.'}`,
   uneven: (booklets: { booklet: number; right: number; wrong: number }[]) =>
     `Uzmanların kararlarıyla doğru ve yanlış uyarı sayısı eşit değil: ${booklets.map((b) => `Kitapçık ${b.booklet}: ${b.right} doğru, ${b.wrong} yanlış`).join('; ')}. Katılımcı almadan önce vakaları düzeltin ya da yeni yedek vaka ekleyin.`,
   locked: 'Katılımcılar cevap vermeye başladığı için doğru cevaplar kilitli.',
@@ -209,6 +218,15 @@ const en: typeof tr = {
   joinGo: 'Start',
   joinWrong: 'No session has this code. Check the letters and try again.',
   joinOffline: 'No connection. Is the researcher’s computer on?',
+  webOffline: 'No connection. Check your internet and try again.',
+  signInLink: 'Researcher sign-in',
+  signInTitle: 'Researcher sign-in',
+  signInNote: 'Participants, experts and the report are behind this password.',
+  signInPassword: 'Password',
+  signInGo: 'Sign in',
+  signInWrong: 'The password is wrong.',
+  signInBack: 'I am a participant with an entry code',
+  signOut: 'Sign out',
 
   finished: 'finished',
   openNow: 'in progress',
@@ -327,8 +345,8 @@ const en: typeof tr = {
   realisticCount: (yes, of) => (of === 0 ? 'Realistic: no answers' : `Called realistic: ${yes} / ${of}`),
   apply: 'Write agreed answers into the case file',
   applyTitle: 'Write the experts’ decisions as the right answers? The old file is kept next to it.',
-  applied: (version, approved, open) =>
-    `Written: version ${version}, ${approved} approved cases${open > 0 ? `, ${open} still waiting for you` : ''}. Close Baton and open it again.`,
+  applied: (version, approved, open, online) =>
+    `Written: version ${version}, ${approved} approved cases${open > 0 ? `, ${open} still waiting for you` : ''}.${online ? '' : ' Close Baton and open it again.'}`,
   uneven: (booklets) =>
     `With the experts’ decisions the right and the wrong cues are no longer equal in number: ${booklets.map((b) => `Booklet ${b.booklet}: ${b.right} right, ${b.wrong} wrong`).join('; ')}. Change the cases or add a spare case before the first participant.`,
   locked: 'Participants have started answering, so the right answers are locked.',
