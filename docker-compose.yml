@@ -6,7 +6,7 @@ services:
   hapi:
     image: hapiproject/hapi:v8.12.0-2
     container_name: baton-hapi
-    restart: on-failure
+    restart: "no" # it takes more than a core while starting: not every time Docker opens
     environment:
       SPRING_DATASOURCE_URL: "jdbc:postgresql://db:5432/hapi"
       SPRING_DATASOURCE_USERNAME: "admin"
@@ -31,7 +31,7 @@ services:
   db:
     image: postgres:16-alpine
     container_name: baton-hapi-db
-    restart: always
+    restart: "no"
     cpus: "0.5"
     mem_limit: 256m
     environment:
