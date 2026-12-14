@@ -139,14 +139,13 @@ async function screensOf(samples) {
     { name: 'sign-in', open: async (page) => {
       await page.route('**/api/study', (route) => route.fulfill({ status: 401, contentType: 'application/problem+json', body: '{"type":"urn:baton:study:sign-in"}' }));
       await go(`${base}/study`, '.join')(page);
-      await page.locator('.join .link-button').click();
+      await page.locator('.join-team .btn').first().click();
       await page.locator('.password').first().waitFor();
     } },
     { name: 'register', open: async (page) => {
       await page.route('**/api/study', (route) => route.fulfill({ status: 401, contentType: 'application/problem+json', body: '{"type":"urn:baton:study:sign-in"}' }));
       await go(`${base}/study`, '.join')(page);
-      await page.locator('.join .link-button').click();
-      await page.locator('.join .link-button').first().click();
+      await page.locator('.join-team .btn').nth(1).click();
       await page.locator('.password').nth(2).waitFor();
     } },
     { name: 'choose-password', open: async (page) => {

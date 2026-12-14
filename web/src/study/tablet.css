@@ -89,8 +89,8 @@
   color: var(--on-solid);
 }
 
-.study .btn.primary:hover,
-.study .btn.confirm:hover {
+.study .btn.primary:not(:disabled):hover,
+.study .btn.confirm:not(:disabled):hover {
   border-color: var(--accent-hover);
   background: var(--accent-hover);
 }

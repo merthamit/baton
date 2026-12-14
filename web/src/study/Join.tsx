@@ -7,13 +7,16 @@ import { SignIn, type Door } from './SignIn';
 import { Split } from './Split';
 import { joinSession } from './studyClient';
 
+/** What somebody of the research team came for. */
+export type TeamWay = 'sign-in' | 'register';
+
 interface JoinProps {
   onOpen: (sessionId: string) => void;
   /** The kind of sign-in this page offers; none on a nurse's own tablet. */
   door?: Door;
   onSignedIn?: () => void;
   /** The research team came straight here from the opening. */
-  team?: boolean;
+  team?: TeamWay;
 }
 
 /** A tablet or phone starts here: the six-character code opens the nurse's own session, also after a pause of days. */
@@ -24,7 +27,7 @@ export function Join({ onOpen, door, onSignedIn, team }: JoinProps) {
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [researcher, setResearcher] = useState(door === 'choose' || team === true);
+  const [researcher, setResearcher] = useState<TeamWay | undefined>(door === 'choose' ? 'sign-in' : team);
   const clean = code.toUpperCase().replace(/[^A-Z0-9]/g, '');
 
   const go = async () => {
@@ -39,7 +42,7 @@ export function Join({ onOpen, door, onSignedIn, team }: JoinProps) {
   };
 
   if (researcher && door && onSignedIn) {
-    return <SignIn door={door} onSignedIn={onSignedIn} onBack={() => setResearcher(false)} />;
+    return <SignIn door={door} registering={researcher === 'register'} onSignedIn={onSignedIn} onBack={() => setResearcher(undefined)} />;
   }
 
   return (
@@ -77,9 +80,16 @@ export function Join({ onOpen, door, onSignedIn, team }: JoinProps) {
             </button>
           </div>
           {door && (
-            <button type="button" className="link-button" onClick={() => setResearcher(true)}>
-              {text.signInLink}
-            </button>
+            <div className="join-team">
+              <button type="button" className="btn" onClick={() => setResearcher('sign-in')}>
+                {text.signInLink}
+              </button>
+              {door === 'web' && (
+                <button type="button" className="btn" onClick={() => setResearcher('register')}>
+                  {text.registerGo}
+                </button>
+              )}
+            </div>
           )}
         </form>
       </Split>

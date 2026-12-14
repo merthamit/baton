@@ -8,6 +8,7 @@ import { Experts } from './Experts';
 import { Members } from './Members';
 import { People } from './People';
 import { Report } from './Report';
+import { goPlace, placeNow } from './back';
 import type { Door } from './SignIn';
 import { Visits } from './Visits';
 import { fetchStudy, refusalOf, signOut, type StudyAnalysis, type StudyOverview } from './studyClient';
@@ -56,6 +57,12 @@ export function Researcher({ onOpen, onRemote, onSignIn }: ResearcherProps) {
     return () => clearInterval(timer);
   }, [load]);
 
+  useEffect(() => {
+    const back = () => setTab(tabs.find((x) => x === placeNow().tab) ?? 'people');
+    window.addEventListener('popstate', back);
+    return () => window.removeEventListener('popstate', back);
+  }, []);
+
   if (loadFailed) {
     return (
       <div className="alert" role="alert">
@@ -86,6 +93,9 @@ export function Researcher({ onOpen, onRemote, onSignIn }: ResearcherProps) {
     if (next === 'about') {
       localStorage.setItem(aboutRead, 'yes');
       setInvite(false);
+    }
+    if (next !== tab) {
+      goPlace({ inside: true, tab: next });
     }
     setTab(next);
     if (tab === 'about') {

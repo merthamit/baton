@@ -12,16 +12,18 @@ const shortest = 8;
 
 interface SignInProps {
   door: Door;
+  /** Opens on the page for somebody new. */
+  registering?: boolean;
   onSignedIn: () => void;
   onBack: () => void;
 }
 
 /** The research team's way in. On the web somebody new registers here and then waits until the admin gives a role. */
-export function SignIn({ door, onSignedIn, onBack }: SignInProps) {
+export function SignIn({ door, registering = false, onSignedIn, onBack }: SignInProps) {
   const { lang } = useT();
   const text = fieldworkTexts[lang];
   const id = useId();
-  const [joining, setJoining] = useState(false);
+  const [joining, setJoining] = useState(registering);
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
   const [again, setAgain] = useState('');
@@ -134,7 +136,7 @@ export function SignIn({ door, onSignedIn, onBack }: SignInProps) {
             </button>
           </div>
           {door === 'web' && (
-            <button type="button" className="link-button" onClick={() => turn(!joining)}>
+            <button type="button" className="btn" onClick={() => turn(!joining)}>
               {joining ? text.registerBack : text.registerLink}
             </button>
           )}

@@ -312,8 +312,7 @@ describe('who may see what', () => {
       'POST /api/study/sign-in': () => answer(409, { type: 'urn:baton:study:waiting' }),
     });
     openApp();
-    await userEvent.click(await screen.findByRole('button', { name: 'Research team sign-in' }));
-    await userEvent.click(screen.getByRole('button', { name: 'I am not a member yet: register' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Register' }));
     await userEvent.type(screen.getByLabelText('Your name'), 'Some One');
     await userEvent.type(screen.getByLabelText('New password'), 'long-enough');
     await userEvent.type(screen.getByLabelText('New password again'), 'something-else');
@@ -367,6 +366,9 @@ describe('who may see what', () => {
     expect(screen.getByText('Signed in')).toBeInTheDocument();
     expect(screen.getByText('A name nobody has')).toBeInTheDocument();
     expect(screen.getByText('Wrong password, 4 times')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Participants' })).toHaveAttribute('aria-pressed', 'true'));
   });
 
   it('shows a viewer the explanation and the report only', async () => {

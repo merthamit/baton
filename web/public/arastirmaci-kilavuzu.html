@@ -22,6 +22,7 @@ main > ol, main > ul { padding: 10px 28px 0 calc(28px + 1.3em); }
 li { margin: 6px 0; }
 .box { margin-top: 28px; padding: 18px 28px; background: var(--foil); }
 button { min-height: 44px; padding: 6px 22px; border: 2px solid #fff; border-radius: 99px; background: none; color: inherit; font: inherit; font-weight: 700; cursor: pointer; }
+.back { display: inline-flex; align-items: center; min-height: 44px; color: #fff; font-weight: 700; }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 header :focus-visible { outline-color: #fff; }
 @media (max-width: 560px) { main > *, header, .box { padding-inline: 18px; } main > ol, main > ul { padding-inline: calc(18px + 1.3em) 18px; } }
@@ -38,13 +39,15 @@ header :focus-visible { outline-color: #fff; }
   main > ol, main > ul { padding: 1px 0 0 1.3em; }
   li { margin: 1px 0; }
   .box { margin-top: 8px; padding: 5px 0 0; border-top: 2px solid #000; }
-  button { display: none; }
+  button, .back { display: none; }
 }
 </style>
 </head>
 <body>
 <main>
 <header>
+<a class="back" href="/study">← Baton’a dön</a>
+<script>if (location.protocol === 'file:') document.querySelector('.back').remove();</script>
 <h1>Araştırmacı kılavuzu</h1>
 <p>Kurulum yok, internet gerekmez, üyelik istemez. Cevaplar yalnız bu bilgisayarda durur.</p>
 <button type="button" onclick="print()">Yazdır</button>

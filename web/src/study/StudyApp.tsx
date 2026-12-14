@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ApiError } from '../api/client';
+import { fieldworkTexts } from '../i18n/fieldwork';
 import { LanguageToggle, useT } from '../i18n/LanguageProvider';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { ThemeToggle } from '../ui/ThemeToggle';
-import { Join } from './Join';
+import { goPlace, placeNow } from './back';
+import { Join, type TeamWay } from './Join';
 import { Opening, openingSeen } from './Opening';
 import { Participant } from './Participant';
 import { Researcher } from './Researcher';
@@ -29,7 +31,7 @@ export function readSession(search: string): string | undefined {
  * is one step further on, because home shows the other participants' codes and results.
  */
 export function StudyApp() {
-  const { t } = useT();
+  const { t, lang } = useT();
   const [session, setSession] = useState(() => readSession(window.location.search));
 
   const [leaving, setLeaving] = useState<'out' | 'asking' | 'deleted' | null>(null);
@@ -37,14 +39,24 @@ export function StudyApp() {
   // A tablet or phone: home is the code page, never the other participants.
   const [remote, setRemote] = useState<'tablet' | Door | null>(null);
   const [opening, setOpening] = useState(() => readSession(window.location.search) === undefined && !openingSeen());
-  const [team, setTeam] = useState(false);
+  const [team, setTeam] = useState<TeamWay | undefined>();
   const goRemote = useCallback(() => setRemote('tablet'), []);
   const own = session !== undefined || remote !== null;
   const [deleteFailed, setDeleteFailed] = useState(false);
 
+  // The first entry says whether it was the opening, for whoever comes back to it.
+  useEffect(() => {
+    if (window.history.state === null) {
+      window.history.replaceState({ inside: !opening, depth: 0 }, '');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   useEffect(() => {
     const back = () => {
-      setSession(readSession(window.location.search));
+      const id = readSession(window.location.search);
+      setSession(id);
+      setOpening(id === undefined && !placeNow().inside);
       setLeaving(null);
       setDeleteFailed(false);
     };
@@ -58,11 +70,26 @@ export function StudyApp() {
   }, [own, t]);
 
   const go = (id?: string) => {
-    window.history.pushState(null, '', id ? `${window.location.pathname}?session=${id}` : window.location.pathname);
+    goPlace({ inside: true }, id ? `${window.location.pathname}?session=${id}` : window.location.pathname);
     setSession(id);
     setLeaving(null);
     setDeleteFailed(false);
     setOver(false);
+  };
+
+  const enter = (way?: TeamWay) => {
+    setTeam(way);
+    setOpening(false);
+    goPlace({ inside: true });
+  };
+
+  const back = () => {
+    if (placeNow().depth > 0) {
+      window.history.back();
+    } else {
+      window.history.replaceState({ inside: false, depth: 0 }, '');
+      setOpening(true);
+    }
   };
 
   const remove = async (id: string) => {
@@ -90,8 +117,9 @@ export function StudyApp() {
     {opening && (
       <div className="study">
         <Opening
-          onStart={() => setOpening(false)}
-          onTeam={remote === 'web' || remote === 'desk' ? () => { setTeam(true); setOpening(false); } : undefined}
+          onStart={() => enter()}
+          onTeam={remote === 'web' || remote === 'desk' ? enter : undefined}
+          registers={remote === 'web'}
         />
       </div>
     )}
@@ -100,6 +128,11 @@ export function StudyApp() {
         <strong>{t.studyNotice}</strong>
       </p>
       <header className="appbar">
+        {!session && (
+          <button type="button" className="btn study-back no-print" onClick={back}>
+            <span aria-hidden="true">←</span> {fieldworkTexts[lang].back}
+          </button>
+        )}
         <div className="brand">
           <svg className="mark" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">
             <path d="M5 19 19 5" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" />
@@ -151,7 +184,7 @@ export function StudyApp() {
             <div className="study-actions">{home}</div>
           </div>
         )}
-        {!session && (remote ? <Join key={`${remote}-${team}`} team={team} onOpen={go} door={remote === 'tablet' ? undefined : remote} onSignedIn={() => setRemote(null)} /> : <Researcher onOpen={go} onRemote={goRemote} onSignIn={setRemote} />)}
+        {!session && (remote ? <Join key={`${remote}-${team}`} team={team} onOpen={go} door={remote === 'tablet' ? undefined : remote} onSignedIn={() => { setRemote(null); setTeam((way) => way && 'sign-in'); }} /> : <Researcher onOpen={go} onRemote={goRemote} onSignIn={setRemote} />)}
         {/* Kept while the leave page is open, so coming back finds the same case with its choices and its time. */}
         {session && leaving !== 'deleted' && (
           <div hidden={leaving === 'out'}>

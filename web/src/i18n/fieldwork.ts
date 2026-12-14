@@ -3,6 +3,7 @@ import type { Lang } from './LanguageProvider';
 
 const tr = {
   // joining on another device
+  back: 'Geri',
   openingLine: 'Hastanede gece nöbeti. Kararı hemşire veriyor.',
   joinTitle: 'Hoş geldiniz',
   joinNote: 'Araştırmacının size verdiği 6 karakterli giriş kodunu yazın.',
@@ -29,9 +30,9 @@ const tr = {
     'has-password': 'Bu bilgisayarın şifresi zaten seçilmiş. Sayfayı yenileyin.',
   } as Record<string, string>,
   signInBack: 'Katılımcıyım, giriş kodum var',
-  registerLink: 'Üyeliğim yok, kayıt olmak istiyorum',
+  registerLink: 'Üyeliğim yok: kayıt ol',
   registerTitle: 'Kayıt ol',
-  registerNote: 'Yönetici size yetki verene kadar hiçbir şey göremezsiniz. Yönetici, ne zaman girdiğinizi ve ne indirdiğinizi görür.',
+  registerNote: 'Araştırma ekibi içindir; hemşireler kayıt olmaz, giriş kodlarını yazar. Yönetici size yetki verene kadar hiçbir şey göremezsiniz. Yönetici, ne zaman girdiğinizi ve ne indirdiğinizi görür.',
   registerGo: 'Kayıt ol',
   registerBack: 'Üyeliğim var, giriş yapacağım',
   registered: 'Kaydınız alındı. Yönetici onaylayınca aynı ad ve şifreyle girersiniz.',
@@ -292,6 +293,7 @@ const tr = {
 };
 
 const en: typeof tr = {
+  back: 'Back',
   openingLine: 'A night shift in hospital. The nurse decides.',
   joinTitle: 'Welcome',
   joinNote: 'Type the 6-character code the researcher gave you.',
@@ -320,7 +322,7 @@ const en: typeof tr = {
   signInBack: 'I am a participant with an entry code',
   registerLink: 'I am not a member yet: register',
   registerTitle: 'Register',
-  registerNote: 'You see nothing until the admin gives you a role. The admin sees when you were here and what you downloaded.',
+  registerNote: 'For the research team; nurses do not register, they type their entry code. You see nothing until the admin gives you a role. The admin sees when you were here and what you downloaded.',
   registerGo: 'Register',
   registerBack: 'I am a member: sign in',
   registered: 'You are registered. Once the admin has approved it, sign in with the same name and password.',

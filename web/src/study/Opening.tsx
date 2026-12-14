@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { fieldworkTexts } from '../i18n/fieldwork';
 import { useT } from '../i18n/LanguageProvider';
+import type { TeamWay } from './Join';
 import { motionAllowed } from './motion';
 import type { OpeningScene } from './openingScene';
 import './opening.css';
@@ -19,11 +20,13 @@ export function openingSeen() {
 interface OpeningProps {
   onStart: () => void;
   /** The short way for the research team; missing where nobody signs in. */
-  onTeam?: () => void;
+  onTeam?: (way: TeamWay) => void;
+  /** On the web somebody new can register. */
+  registers?: boolean;
 }
 
 /** The first thing on /study. The words and buttons are there at once; the film arrives behind them, or not at all. */
-export function Opening({ onStart, onTeam }: OpeningProps) {
+export function Opening({ onStart, onTeam, registers }: OpeningProps) {
   const { t, lang } = useT();
   const text = fieldworkTexts[lang];
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -73,8 +76,13 @@ export function Opening({ onStart, onTeam }: OpeningProps) {
             {text.joinGo}
           </button>
           {onTeam && (
-            <button type="button" className="btn opening-team" onClick={() => void go(onTeam)}>
+            <button type="button" className="btn opening-team" onClick={() => void go(() => onTeam('sign-in'))}>
               {text.signInLink}
+            </button>
+          )}
+          {onTeam && registers && (
+            <button type="button" className="btn opening-team" onClick={() => void go(() => onTeam('register'))}>
+              {text.registerGo}
             </button>
           )}
         </div>

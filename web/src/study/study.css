@@ -220,6 +220,26 @@
   justify-items: start;
 }
 
+/* Beside the name, before everything else. */
+.study .study-back {
+  min-height: 44px;
+}
+
+.study .study-back + .brand {
+  margin-right: auto;
+}
+
+/* For the research team: apart from the nurse's code. */
+.join-team {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-self: stretch;
+  margin-top: 14px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+
 .study-input.join-code {
   max-width: 8.4em;
   font-size: 2rem;
