@@ -150,7 +150,7 @@ const en: typeof tr = {
   next: (target) => [
     { tab: 'experts', go: 'Experts', text: 'Experts decide the right answers. This must be finished before the nurses start.' },
     { tab: 'people', go: 'Participants', text: `Once the approvals are in place, the nurses take part. The target is ${target} people.` },
-    { tab: 'report', go: 'Report', text: 'One button runs the analysis; the result comes with an explanation in words.' },
+    { tab: 'report', go: 'Report', text: 'One button runs the analysis; the result comes with an explanation in words. The answers also download as a CSV file for RStudio.' },
   ],
   guide: 'The researcher guide, step by step',
 };

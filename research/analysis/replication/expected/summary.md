@@ -52,19 +52,19 @@ corrected within its own group of comparisons. A p of 0.05 or more does not show
 | confidence |  | C-correct vs A | odds ratio | 1.20 | 0.92–1.58 | z = 1.36 | 0.175 | 0.429 |
 | confidence |  | C-wrong vs A | odds ratio | 0.72 | 0.55–0.94 | z = -2.39 | 0.017 | 0.068 |
 | ranking | useful | overall | kendall w | 0.01 | —–— | chi2(2) = 1.33 | 0.513 | 0.513 |
-| ranking | useful | B vs A | ranks | -0.00 | -0.50–0.00 | V = 1144.0 | 0.321 | 0.963 |
-| ranking | useful | C vs A | ranks | -0.00 | -0.50–0.00 | V = 1156.0 | 0.360 | 0.963 |
-| ranking | useful | B vs C | ranks | 0.00 | -0.00–0.00 | V = 1314.0 | 1.000 | 1.000 |
+| ranking | useful | B vs A | ranks | 0.00 | -0.50–0.00 | V = 1144.0 | 0.321 | 0.963 |
+| ranking | useful | C vs A | ranks | 0.00 | -0.50–0.00 | V = 1156.0 | 0.360 | 0.963 |
+| ranking | useful | B vs C | ranks | 0.00 | 0.00–0.00 | V = 1314.0 | 1.000 | 1.000 |
 | ranking | fastest | overall | kendall w | 0.01 | —–— | chi2(2) = 1.36 | 0.506 | 0.506 |
-| ranking | fastest | B vs A | ranks | 0.00 | -0.00–0.50 | V = 1452.0 | 0.422 | 0.843 |
-| ranking | fastest | C vs A | ranks | -0.00 | -0.50–0.50 | V = 1307.0 | 0.970 | 0.970 |
-| ranking | fastest | B vs C | ranks | 0.00 | -0.00–0.50 | V = 1524.0 | 0.212 | 0.636 |
+| ranking | fastest | B vs A | ranks | 0.00 | 0.00–0.50 | V = 1452.0 | 0.422 | 0.843 |
+| ranking | fastest | C vs A | ranks | 0.00 | -0.50–0.50 | V = 1307.0 | 0.970 | 0.970 |
+| ranking | fastest | B vs C | ranks | 0.00 | 0.00–0.50 | V = 1524.0 | 0.212 | 0.636 |
 | ranking | preferred | overall | kendall w | 0.05 | —–— | chi2(2) = 7.75 | 0.021 | 0.021 |
-| ranking | preferred | B vs A | ranks | 0.00 | -0.00–0.50 | V = 1477.5 | 0.338 | 0.338 |
+| ranking | preferred | B vs A | ranks | 0.00 | 0.00–0.50 | V = 1477.5 | 0.338 | 0.338 |
 | ranking | preferred | C vs A | ranks | 0.50 | 0.00–1.00 | V = 1768.0 | 0.008 | 0.025 |
-| ranking | preferred | B vs C | ranks | -0.00 | -1.00–0.00 | V = 1016.0 | 0.080 | 0.159 |
+| ranking | preferred | B vs C | ranks | 0.00 | -1.00–0.00 | V = 1016.0 | 0.080 | 0.159 |
 | perceived |  | concern | points | 6.25 | 0.00–11.25 | V = 1614.5 | 0.029 | 0.059 |
-| perceived |  | ai | points | 3.75 | -1.25–7.50 | V = 1462.0 | 0.128 | 0.128 |
+| perceived |  | ai | points | 3.75 | -1.25–8.75 | V = 1462.0 | 0.128 | 0.128 |
 
 ## Robustness
 
@@ -89,7 +89,7 @@ corrected within its own group of comparisons. A p of 0.05 or more does not show
 | order | wrong | C vs A | odds ratio | 0.63 | 0.44–0.90 | z = -2.57 | 0.010 | 0.021 |
 | long |  |  | not computed: none removed  | | | | | |
 | people |  | B vs A | points | 0.00 | -6.25–6.25 | V = 956.5 | 0.760 | 0.760 |
-| people |  | C vs A | points | 6.25 | -0.00–6.25 | V = 949.0 | 0.323 | 0.647 |
+| people |  | C vs A | points | 0.00 | 0.00–12.50 | V = 949.0 | 0.323 | 0.647 |
 
 ## Assumption
 

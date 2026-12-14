@@ -66,17 +66,26 @@ logistic <- function(formula, data) {
   fit_with_notes(lme4::glmer(formula, data = data, family = stats::binomial, control = lme4::glmerControl(optimizer = "bobyqa")))
 }
 
+# The middle of paired differences that belongs to the signed rank test (Hodges-Lehmann): the median of the means of every
+# two differences, and its 95 % interval from the same list. wilcox.test searches for it with a root finder; when many
+# people differ by the same step, that search stops anywhere between two steps, at another place on another computer.
+pseudo_median <- function(difference) {
+  x <- difference[difference != 0]
+  pairs <- outer(x, x, "+") / 2
+  means <- sort(pairs[upper.tri(pairs, diag = TRUE)])
+  at <- max(1, stats::qsignrank(0.025, length(x)))
+  c(estimate = stats::median(means), low = means[at], high = means[length(means) + 1 - at])
+}
+
 # Wilcoxon signed rank test of paired differences against 0, with the pseudo-median and its interval.
 signed_rank <- function(difference) {
   difference <- difference[!is.na(difference)]
   need_people(length(difference))
   if (all(difference == 0)) cannot("no_variation", "every difference is 0")
   test <- suppressWarnings(stats::wilcox.test(difference, exact = FALSE))
-  range <- tryCatch(suppressWarnings(stats::wilcox.test(difference, exact = FALSE, conf.int = TRUE)), error = function(e) NULL)
-  list(p = test$p.value, statistic = sprintf("V = %.1f", test$statistic),
-       estimate = if (is.null(range)) stats::median(difference) else unname(range$estimate),
-       low = if (is.null(range)) NA else range$conf.int[1], high = if (is.null(range)) NA else range$conf.int[2],
-       people = length(difference))
+  middle <- pseudo_median(difference)
+  list(p = test$p.value, statistic = sprintf("V = %.1f", test$statistic), estimate = middle[["estimate"]],
+       low = middle[["low"]], high = middle[["high"]], people = length(difference))
 }
 
 signed_rank_row <- function(difference, contrast, part = "", family = part, effect = "points") {
