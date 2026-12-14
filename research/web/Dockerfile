@@ -13,11 +13,18 @@ COPY global.json Directory.Build.props ./
 COPY src/ src/
 RUN dotnet publish src/Baton.Api -c Release -o /app -p:UseAppHost=false
 
-# Ubuntu 26.04: the first one with every R package of the analysis (DHARMa is not in 24.04).
 FROM mcr.microsoft.com/dotnet/aspnet:10.0-resolute
+# Ready-built R packages as they were on one day: the versions of the replication package, so that the web and a computer
+# give the same numbers. Ubuntu's own packages are older and move the third digit.
+ARG R_PACKAGES=https://packagemanager.posit.co/cran/__linux__/resolute/2026-12-01
 RUN apt-get update \
- && apt-get install -y --no-install-recommends r-base-core r-cran-lme4 r-cran-lmertest r-cran-emmeans r-cran-glmmtmb r-cran-ordinal r-cran-dharma \
+ && apt-get install -y --no-install-recommends ca-certificates r-base-core libgomp1 libnlopt0 \
  && rm -rf /var/lib/apt/lists/* \
+ && mkdir -p /usr/local/lib/R/site-library \
+ && Rscript -e 'options(HTTPUserAgent = sprintf("R/%s R (%s)", getRversion(), paste(getRversion(), R.version$platform, R.version$arch, R.version$os)))' \
+            -e 'need <- c("DHARMa", "emmeans", "glmmTMB", "lme4", "lmerTest", "ordinal")' \
+            -e 'install.packages(need, lib = "/usr/local/lib/R/site-library", repos = Sys.getenv("R_PACKAGES"), quiet = TRUE)' \
+            -e 'for (p in need) library(p, character.only = TRUE)' \
  && mkdir /data && chown $APP_UID /data
 COPY --from=server /app /app
 COPY --from=web /web/dist /app/wwwroot

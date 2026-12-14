@@ -73,7 +73,7 @@ const tr = {
   next: (target: number) => [
     { tab: 'experts' as const, go: 'Uzmanlar', text: 'Uzmanlar doğru cevapları belirler. Hemşirelerden önce bitmelidir.' },
     { tab: 'people' as const, go: 'Katılımcılar', text: `Gerekli onaylar alındıktan sonra hemşireler katılır. Hedef ${target} kişi.` },
-    { tab: 'report' as const, go: 'Rapor', text: 'Tek düğmeyle analiz yapılır, sonuç Türkçe yorumuyla çıkar.' },
+    { tab: 'report' as const, go: 'Rapor', text: 'Tek düğmeyle analiz yapılır, sonuç Türkçe yorumuyla çıkar. İsteyen bütün cevapları CSV dosyası olarak indirip RStudio’da kendisi de inceler.' },
   ],
   guide: 'Adım adım kullanım için araştırmacı kılavuzu',
 };

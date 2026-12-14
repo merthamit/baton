@@ -110,10 +110,10 @@ jobs:
         run: "! docker run --rm baton-study"
       - name: The same numbers as in the replication package
         run: |
-          docker run --rm --entrypoint Rscript baton-study -e 'for (p in c("lme4", "lmerTest", "emmeans", "glmmTMB", "ordinal", "DHARMa")) cat(p, format(packageVersion(p)), "")' | sed 's/^/::notice::/'
+          docker run --rm --entrypoint Rscript baton-study -e 'for (p in c("lme4", "lmerTest", "emmeans", "glmmTMB", "ordinal", "DHARMa")) cat(p, format(packageVersion(p)), "")' | sed 's/^/::notice::/; s/$/\n/'
           docker run --rm --entrypoint sh baton-study -c 'cd /analysis && Rscript run.R replicate --out /tmp/out' > same.txt 2>&1 && exit 0
           # the rows that differ, readable on the page of the run
-          echo "::error::$(tail -c 6000 same.txt | sed 's/%/%25/g; s/$/%0A/' | tr -d '\n')"
+          echo "::error::$(grep -v '^progress' same.txt | tail -c 6000 | sed 's/%/%25/g; s/$/%0A/' | tr -d '\n')"
           exit 1
       - name: It serves the pages and keeps the researcher's side closed
         run: |
