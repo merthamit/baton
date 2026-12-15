@@ -80,6 +80,32 @@ public class StudyFieldworkTests(WebApplicationFactory<Program> factory) : IClas
         Assert.Contains("H01", File.ReadAllText(Path.Combine(folder, $"{session.Id}.jsonl")), StringComparison.Ordinal); // what was there before
     }
 
+    [Fact]
+    public void A_person_who_regrets_an_answer_gets_it_changed_and_the_first_one_is_kept()
+    {
+        var folder = StudySamples.TempFolder();
+        var store = Store(folder);
+        var session = store.Start("H01", Abc).Session!;
+        Begin(store, session, answers: 2);
+        var given = session.Answers[1];
+        var other = Enum.GetValues<StudyDecision>().First(d => d != given.Decision);
+
+        Assert.Equal("unknown-trial", store.ChangeAnswer(session.Id, 5, new(other, 3, 3))?.Code);
+        Assert.Equal("bad-answer", store.ChangeAnswer(session.Id, 1, new(other, 11, 3))?.Code);
+        Assert.Null(store.ChangeAnswer(session.Id, 1, new(other, 9, 2)));
+
+        foreach (var read in new[] { store, Store(folder) })
+        {
+            var changed = read.Get(session.Id)!.Answers[1];
+            Assert.Equal((other, 9, 2, given.Decision), (changed.Decision, changed.Worry, changed.Confidence, changed.ChangedFrom));
+            Assert.Equal((given.RtMs, given.FirstDecision), (changed.RtMs, changed.FirstDecision)); // the screen's times stay
+            Assert.Null(read.Get(session.Id)!.Answers[0].ChangedFrom);
+        }
+
+        Assert.Null(store.ChangeAnswer(session.Id, 1, new(given.Decision, given.Worry, given.Confidence)));
+        Assert.Null(Store(folder).Get(session.Id)!.Answers[1].ChangedFrom); // back to what was given: nothing changed
+    }
+
     [Theory]
     [InlineData("401 Unauthorized", "{\"type\":\"urn:baton:study:desk-sign-in\"}", PortHolder.Baton)]
     [InlineData("200 OK", "{\"studyId\":\"x\"}", PortHolder.Baton)]

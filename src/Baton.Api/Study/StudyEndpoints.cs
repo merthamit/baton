@@ -35,6 +35,9 @@ public sealed record CaseView(string Id, StudyPatientView Patient, IReadOnlyList
 
 public sealed record TrialView(int Index, CaseView Case);
 
+/// <summary>One answered case, for the researcher who corrects it.</summary>
+public sealed record StudyAnswerLook(int Index, string CaseId, StudyCondition Condition, StudyDecision Decision, int Worry, int Confidence, StudyDecision? ChangedFrom);
+
 /// <summary>A case as the research team looks at it: the screen without a cue, both cues it can have, and the answer.</summary>
 public sealed record CaseLook(CaseView Case, ConcernView? Concern, AiAlertView? AiAlert, StudyDecision Answer, bool Spare);
 
@@ -430,5 +433,12 @@ public static class StudyEndpoints
         });
 
         here.MapPost("/sessions/{id}/edit", (string id, StudyEditRequest body, StudyStore store) => Done(store.Edit(id, body)));
+
+        here.MapGet("/sessions/{id}/answers", (string id, StudyStore store) => store.Get(id) is { } s
+            ? Results.Ok(s.Trials.Where(t => s.Answers.ContainsKey(t.Index)).Select(t => s.Answers[t.Index] is var a
+                ? new StudyAnswerLook(t.Index, t.CaseId, t.Condition, a.Decision, a.Worry, a.Confidence, a.ChangedFrom) : null).ToList())
+            : Results.NotFound());
+
+        here.MapPost("/sessions/{id}/answers/{index:int}", (string id, int index, StudyAnswerChange body, StudyStore store) => Done(store.ChangeAnswer(id, index, body)));
     }
 }

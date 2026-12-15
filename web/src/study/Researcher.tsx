@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ApiError } from '../api/client';
 import { aboutTexts } from '../i18n/about';
 import { fieldworkTexts } from '../i18n/fieldwork';
 import { useT } from '../i18n/LanguageProvider';
 import { About } from './About';
+import { BarMenu, personIcon } from './BarMenu';
 import { Experts } from './Experts';
 import { Members } from './Members';
 import { People } from './People';
@@ -40,6 +42,9 @@ export function Researcher({ onOpen, onRemote, onSignIn, onKnown }: ResearcherPr
   const [overview, setOverview] = useState<StudyOverview | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [chosen, setTab] = useState<(typeof tabs)[number]>('people');
+  // The account menu sits in the top bar, which the page around this screen draws.
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  useEffect(() => setSlot(document.getElementById('study-account')), []);
   const [invite, setInvite] = useState(() => localStorage.getItem(aboutRead) === null);
   const [analysis, setAnalysis] = useState<StudyAnalysis | null>(null); // here, so another tab does not cost a new run
 
@@ -121,23 +126,33 @@ export function Researcher({ onOpen, onRemote, onSignIn, onKnown }: ResearcherPr
   return (
     <div className="study-researcher">
       <div className="study-tabs">
-        <div className="seg" role="group" aria-label={t.studyTabs}>
+        <div className="seg seg-tabs" role="group" aria-label={t.studyTabs}>
           {mine.filter((x) => x !== 'profile').map((name) => (
             <button key={name} type="button" aria-pressed={tab === name} onClick={() => open(name)}>
               {names[name]}
             </button>
           ))}
         </div>
-        {overview.closed && (
-          <div className="account no-print">
-            <button type="button" className="btn" aria-pressed={tab === 'profile'} onClick={() => open('profile')}>
-              {text.profileTitle}
-            </button>
-            <button type="button" className="btn sign-out" onClick={() => void signOut().finally(load)}>
-              {overview.online ? text.signOut : text.lock}
-            </button>
-          </div>
-        )}
+        {overview.closed &&
+          slot &&
+          createPortal(
+            <BarMenu label={text.myAccount} icon={personIcon} className="account">
+              {(close) => (
+                <div className="account-items">
+                  <p className="account-who">{text.openingWho(overview.name || (overview.online ? text.visitAdmin : text.visitDesk))}</p>
+                  <button type="button" className="menu-item" aria-current={tab === 'profile' ? 'page' : undefined} onClick={() => { close(); open('profile'); }}>
+                    {text.profileTitle}
+                  </button>
+                  <button type="button" className="menu-item menu-out" onClick={() => void signOut().finally(load)}>
+                    {overview.online ? text.signOut : text.lock}
+                  </button>
+                </div>
+              )}
+            </BarMenu>,
+            slot,
+          )}
+      </div>
+      <div className="study-file-line">
         <p className="muted small">
           {t.studyFileLine(overview.studyId, overview.version, overview.caseCount)} · {text.approvedTitle}: {text.approved(overview.approved, overview.caseCount)}
         </p>

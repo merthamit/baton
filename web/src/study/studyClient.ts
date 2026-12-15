@@ -431,5 +431,22 @@ export const exportUrl = '/api/study/export.csv';
 /** One person's rows of the same file. */
 export const sessionExportUrl = (id: string) => `/api/study/sessions/${encodeURIComponent(id)}/export.csv`;
 
+/** One answered case of a session, as the researcher corrects it. */
+export interface AnswerLook {
+  index: number;
+  caseId: string;
+  condition: StudyCondition;
+  decision: StudyDecision;
+  worry: number;
+  confidence: number;
+  /** The decision given on the screen, when it was changed afterwards. */
+  changedFrom: StudyDecision | null;
+}
+
+export const fetchAnswers = (id: string) => send<AnswerLook[]>(`/api/study/sessions/${encodeURIComponent(id)}/answers`);
+
+export const changeAnswer = (id: string, index: number, change: { decision: StudyDecision; worry: number; confidence: number }) =>
+  send<void>(`/api/study/sessions/${encodeURIComponent(id)}/answers/${index}`, { method: 'POST', body: JSON.stringify(change) });
+
 export const editSession = (id: string, edit: { code: string; note: string; profile: StudyProfile | null }) =>
   send<void>(`/api/study/sessions/${encodeURIComponent(id)}/edit`, { method: 'POST', body: JSON.stringify(edit) });

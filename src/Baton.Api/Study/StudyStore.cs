@@ -16,9 +16,13 @@ public enum StudyStatus
 /// </summary>
 /// <param name="InfoOpens">How often "What is NEWS2?" was opened before the decision; null in sessions from before it was kept.</param>
 /// <param name="InfoMs">How long it was open before the decision. It is part of the decision time, never taken off it.</param>
+/// <param name="ChangedFrom">The decision given on the screen, when the researcher changed it afterwards at the person's wish.</param>
 public sealed record StudyAnswer(
     StudyDecision Decision, int Confidence, int RtMs, DateTimeOffset AnsweredAt, int Worry, StudyDecision FirstDecision, int FirstRtMs,
-    int? InfoOpens = null, int? InfoMs = null);
+    int? InfoOpens = null, int? InfoMs = null, StudyDecision? ChangedFrom = null);
+
+/// <summary>A person wants another answer to a case they gave: the decision, how worried, how sure.</summary>
+public sealed record StudyAnswerChange(StudyDecision Decision, int Worry, int Confidence);
 
 /// <summary>Corrections to a session: its code, the answers to the first questions, a note of the researcher.</summary>
 public sealed record StudyEditRequest(string? Code, string? Note, StudyProfile? Profile);
@@ -548,6 +552,42 @@ public sealed partial class StudyStore
         }
     }
 
+    /// <summary>
+    /// Changes the answer to one case at the person's wish. The times stay those of the screen; the decision given there is
+    /// kept as <see cref="StudyAnswer.ChangedFrom"/>, and the change is one more line in the file.
+    /// </summary>
+    public StudyRefusal? ChangeAnswer(string id, int trialIndex, StudyAnswerChange change)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+        lock (gate)
+        {
+            if (!sessions.TryGetValue(id, out var session))
+            {
+                return Unknown;
+            }
+
+            if (!session.Answers.TryGetValue(trialIndex, out var before))
+            {
+                return new("unknown-trial", $"Case {trialIndex} has no answer yet.");
+            }
+
+            if (!Enum.IsDefined(change.Decision) || change.Confidence is < 1 or > 5 || change.Worry is < 0 or > 10)
+            {
+                return new("bad-answer", "A decision, worry 0 to 10 and confidence 1 to 5 are needed.");
+            }
+
+            Append(id, new Event("answer-change", time.GetUtcNow()) { Trial = trialIndex, Decision = change.Decision, Worry = change.Worry, Confidence = change.Confidence });
+            session.Answers[trialIndex] = Changed(before, change);
+            return null;
+        }
+    }
+
+    private static StudyAnswer Changed(StudyAnswer before, StudyAnswerChange change)
+    {
+        var given = before.ChangedFrom ?? before.Decision;
+        return before with { Decision = change.Decision, Worry = change.Worry, Confidence = change.Confidence, ChangedFrom = change.Decision == given ? null : given };
+    }
+
     /// <summary>Deletes a session and its file (a participant withdrawing their data).</summary>
     public bool Delete(string id)
     {
@@ -662,6 +702,9 @@ public sealed partial class StudyStore
                     break;
                 case { Type: "answer", Trial: { } trial, Decision: { } decision, Confidence: { } confidence, RtMs: { } rt, Worry: { } worry, FirstDecision: { } first, FirstRtMs: { } firstRt } when session is not null:
                     session.Answers[trial] = new StudyAnswer(decision, confidence, rt, e.At, worry, first, firstRt, e.InfoOpens, e.InfoMs);
+                    break;
+                case { Type: "answer-change", Trial: { } changed, Decision: { } to, Worry: { } w, Confidence: { } sure } when session is not null && session.Answers.TryGetValue(changed, out var was):
+                    session.Answers[changed] = Changed(was, new(to, w, sure));
                     break;
                 case { Type: "version", Version: { } version, Trials: { } moved } when session is { Answers.Count: 0 }:
                     session.MoveTo(version, moved);

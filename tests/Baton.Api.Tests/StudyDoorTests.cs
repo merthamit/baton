@@ -39,6 +39,8 @@ public sealed class StudyDoorTests(WebApplicationFactory<Program> factory) : ICl
     [InlineData("POST", "/api/study/backup")]
     [InlineData("GET", "/api/study/experts")]
     [InlineData("GET", "/api/study/cases/S01")]
+    [InlineData("GET", "/api/study/sessions/x/answers")]
+    [InlineData("POST", "/api/study/sessions/x/answers/0")]
     [InlineData("GET", "/api/study/experts/form.html")]
     [InlineData("DELETE", "/api/study/experts/U1")]
     [InlineData("POST", "/api/study/experts/apply")]

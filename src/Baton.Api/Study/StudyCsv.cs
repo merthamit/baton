@@ -13,7 +13,7 @@ public static class StudyCsv
     [
         "study_id", "study_version", "app_version", "participant", "condition_set", "status", "row_type", "trial_index", "case_id",
         "condition", "cue", "cue_level", "cue_correct", "cue_suggests", "news2_total", "decision", "expert_decision", "is_correct",
-        "followed_cue", "worry", "confidence", "rt_ms", "first_decision", "first_rt_ms", "info_opens", "info_ms", "answered_at_utc", "item", "value",
+        "followed_cue", "worry", "confidence", "rt_ms", "first_decision", "first_rt_ms", "info_opens", "info_ms", "answered_at_utc", "item", "value", "changed_from",
     ];
 
     public static string Write(StudyDefinition study, IEnumerable<StudySession> sessions, string appVersion)
@@ -79,6 +79,7 @@ public static class StudyCsv
                     row["first_rt_ms"] = Num(answer.FirstRtMs);
                     row["info_opens"] = answer.InfoOpens is { } opens ? Num(opens) : string.Empty;
                     row["info_ms"] = answer.InfoMs is { } open ? Num(open) : string.Empty;
+                    row["changed_from"] = answer.ChangedFrom?.ToString() ?? string.Empty;
                     row["answered_at_utc"] = answer.AnsweredAt.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
                 }
 

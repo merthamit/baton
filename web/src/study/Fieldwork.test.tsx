@@ -411,8 +411,8 @@ describe('who may see what', () => {
       },
     });
     openApp(false);
-    expect(await screen.findByText('Signed in as Admin.')).toBeInTheDocument();
     const opening = within(document.querySelector<HTMLElement>('.opening')!);
+    expect(await opening.findByText('Signed in as Admin.')).toBeInTheDocument(); // the account menu says it too
     await userEvent.click(opening.getByRole('button', { name: 'Sign out' }));
     expect(await opening.findByRole('button', { name: 'Register' })).toBeInTheDocument();
     expect(opening.queryByRole('button', { name: 'Sign out' })).not.toBeInTheDocument();
@@ -517,6 +517,15 @@ describe('one session', () => {
         sent.push(JSON.parse(String(init?.body)));
         return sent.length === 1 ? answer(409, { type: 'urn:baton:study:code-taken' }) : answer(204);
       },
+      'GET /api/study/sessions/d1/answers': () =>
+        answer(200, [
+          { index: 0, caseId: 'V27', condition: 'A', decision: 'ContinueRoutine', worry: 2, confidence: 4, changedFrom: null },
+          { index: 1, caseId: 'V03', condition: 'B', decision: 'IncreaseMonitoring', worry: 5, confidence: 3, changedFrom: 'CallDoctor' },
+        ]),
+      'POST /api/study/sessions/d1/answers/0': (init) => {
+        sent.push(JSON.parse(String(init?.body)));
+        return answer(204);
+      },
     });
     renderIn(<Researcher onOpen={() => {}} />);
 
@@ -533,9 +542,14 @@ describe('one session', () => {
 
     await userEvent.type(within(dialog).getByLabelText(en.studyColCode), '1');
     await userEvent.type(within(dialog).getByLabelText('Your note (no names)'), 'Tablet 3');
+    await userEvent.click(await within(dialog).findByText('Answers to the cases (2)'));
+    expect(within(dialog).getByText('on screen: Call the doctor')).toBeInTheDocument();
+    await userEvent.selectOptions(within(dialog).getByLabelText('Case 1 · V27: Decision'), 'CallDoctor');
+    await userEvent.selectOptions(within(dialog).getByLabelText('Case 1 · V27: Worry (0–10)'), '8');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(sent[1]).toEqual({ code: 'H021', note: 'Tablet 3', profile: { ...profile, aiAtWork: true } });
+    expect(sent[2]).toEqual({ decision: 'CallDoctor', worry: 8, confidence: 4 }); // only the case that was changed
   });
 });
 

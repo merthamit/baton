@@ -5,6 +5,7 @@ import { LanguageToggle, useT } from '../i18n/LanguageProvider';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { ThemeToggle } from '../ui/ThemeToggle';
 import { comesByAddress, goPlace, placeNow } from './back';
+import { BarMenu, gearIcon } from './BarMenu';
 import { Join, type TeamWay } from './Join';
 import { Opening } from './Opening';
 import { Participant } from './Participant';
@@ -130,9 +131,10 @@ export function StudyApp() {
       <p className="synthetic-strip">
         <strong>{t.studyNotice}</strong>
       </p>
-      <header className="appbar">
+      <header className="appbar study-bar">
+        <div className="bar-start">
         {!session && (
-          <button type="button" className="btn study-back no-print" onClick={back}>
+          <button type="button" className="study-back no-print" onClick={back}>
             <span aria-hidden="true">←</span> {fieldworkTexts[lang].back}
           </button>
         )}
@@ -142,6 +144,7 @@ export function StudyApp() {
             <circle cx="5" cy="19" r="2.6" fill="currentColor" />
           </svg>
           <h1>{own ? t.appName : t.studyResearcherTitle}</h1>
+        </div>
         </div>
         {session && !over && (leaving === null || leaving === 'asking') && (
           <div className="leave-actions">
@@ -153,9 +156,19 @@ export function StudyApp() {
             </button>
           </div>
         )}
-        <div className="appbar-tools">
-          <LanguageToggle />
-          <ThemeToggle />
+        <div className="bar-end no-print">
+          {/* The researcher's screen puts the account menu here. */}
+          {!own && <div id="study-account" className="bar-slot" />}
+          <BarMenu label={fieldworkTexts[lang].settings} icon={gearIcon} className="settings">
+            {() => (
+              <div className="settings-rows">
+                <span className="settings-name">{t.languageLabel}</span>
+                <LanguageToggle />
+                <span className="settings-name">{t.themeLabel}</span>
+                <ThemeToggle />
+              </div>
+            )}
+          </BarMenu>
         </div>
       </header>
       <main className="study-main">

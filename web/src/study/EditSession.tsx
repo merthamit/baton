@@ -1,8 +1,8 @@
-import { useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 import { fieldworkTexts } from '../i18n/fieldwork';
 import { useT } from '../i18n/LanguageProvider';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
-import { editSession, experiences, refusalOf, roles, type StudyProfile, type StudySessionSummary } from './studyClient';
+import { changeAnswer, decisions, editSession, experiences, fetchAnswers, refusalOf, roles, type AnswerLook, type StudyProfile, type StudySessionSummary } from './studyClient';
 
 interface EditSessionProps {
   session: StudySessionSummary;
@@ -10,7 +10,10 @@ interface EditSessionProps {
   onCancel: () => void;
 }
 
-/** Corrects what was typed wrong about a person: the code, the five first questions, a note. Their decisions stay as given. */
+/**
+ * Corrects what was typed wrong about a person: the code, the five first questions, a note; and, when the person asks, the
+ * answer to a case. The decision given on the screen stays in the record and in the CSV.
+ */
 export function EditSession({ session, onSaved, onCancel }: EditSessionProps) {
   const { t, lang } = useT();
   const text = fieldworkTexts[lang];
@@ -19,11 +22,24 @@ export function EditSession({ session, onSaved, onCancel }: EditSessionProps) {
   const [note, setNote] = useState(session.note ?? '');
   const [profile, setProfile] = useState(session.profile);
   const [error, setError] = useState<string | null>(null);
+  const [answers, setAnswers] = useState<AnswerLook[]>([]);
+  const [changed, setChanged] = useState<Record<number, AnswerLook>>({});
+
+  useEffect(() => {
+    if (session.answered > 0) {
+      fetchAnswers(session.id).then(setAnswers, () => setAnswers([]));
+    }
+  }, [session.id, session.answered]);
+
+  const change = (a: AnswerLook, over: Partial<AnswerLook>) => setChanged((now) => ({ ...now, [a.index]: { ...(now[a.index] ?? a), ...over } }));
 
   const save = async () => {
     setError(null);
     try {
       await editSession(session.id, { code: code.trim(), note: note.trim(), profile });
+      for (const a of Object.values(changed)) {
+        await changeAnswer(session.id, a.index, { decision: a.decision, worry: a.worry, confidence: a.confidence });
+      }
       onSaved();
     } catch (e) {
       const why = refusalOf(e);
@@ -73,7 +89,63 @@ export function EditSession({ session, onSaved, onCancel }: EditSessionProps) {
       {field('note', text.editNote, (fieldId) => (
         <textarea id={fieldId} className="study-input" rows={2} value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} />
       ))}
-      <p className="study-note small">{text.editKept}</p>
+      {answers.length > 0 && (
+        <details className="edit-answers">
+          <summary>{text.editAnswers(answers.length)}</summary>
+          <p className="study-note small">{text.editAnswersNote}</p>
+          <table className="edit-answers-table">
+            <thead>
+              <tr>
+                <th scope="col">{text.editCase}</th>
+                <th scope="col">{text.editDecision}</th>
+                <th scope="col">{text.editWorry}</th>
+                <th scope="col">{text.editSure}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {answers.map((given) => {
+                const a = changed[given.index] ?? given;
+                const label = `${text.editCase} ${given.index + 1} · ${given.caseId}`;
+                return (
+                  <tr key={given.index} data-changed={changed[given.index] ? true : undefined}>
+                    <th scope="row">
+                      <span className="mono">{given.index + 1}</span> <span className="muted small">{given.caseId} · {given.condition}</span>
+                      {given.changedFrom && <small className="edit-was">{text.editWas(t.studyDecisionName(given.changedFrom))}</small>}
+                    </th>
+                    <td>
+                      <select className="study-input" aria-label={`${label}: ${text.editDecision}`} value={a.decision} onChange={(e) => change(given, { decision: e.target.value as AnswerLook['decision'] })}>
+                        {decisions.map((d) => (
+                          <option key={d} value={d}>
+                            {t.studyDecisionName(d)}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+                    <td>
+                      <select className="study-input" aria-label={`${label}: ${text.editWorry}`} value={a.worry} onChange={(e) => change(given, { worry: Number(e.target.value) })}>
+                        {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
+                          <option key={n} value={n}>
+                            {n}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+                    <td>
+                      <select className="study-input" aria-label={`${label}: ${text.editSure}`} value={a.confidence} onChange={(e) => change(given, { confidence: Number(e.target.value) })}>
+                        {[1, 2, 3, 4, 5].map((n) => (
+                          <option key={n} value={n}>
+                            {n}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </details>
+      )}
       {error && (
         <p className="study-error" role="alert">
           {error}

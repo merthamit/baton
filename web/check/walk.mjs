@@ -170,8 +170,15 @@ async function screensOf(samples) {
     { name: 'my-profile', open: async (page) => {
       await page.route('**/api/study', async (route) => { const r = await route.fetch(); await route.fulfill({ json: { ...(await r.json()), online: true, closed: true, role: 'Viewer', name: 'Uzun Adlı Bir Araştırmacı Hemşire Adayı' } }); });
       await go(`${base}/study`, '.account')(page);
-      await page.locator('.account .btn').first().click();
+      await page.locator('.account summary').click();
+      await page.locator('.account .menu-item').first().click();
       await page.locator('.profile').waitFor();
+    } },
+    { name: 'bar-menus', open: async (page) => {
+      await page.route('**/api/study', async (route) => { const r = await route.fetch(); await route.fulfill({ json: { ...(await r.json()), online: true, closed: true, role: 'Viewer', name: 'Uzun Adlı Bir Araştırmacı Hemşire Adayı' } }); });
+      await go(`${base}/study`, '.account')(page);
+      await page.locator('.settings summary').click();
+      await page.locator('.settings-rows').waitFor();
     } },
     { name: 'opening-signed-in', open: async (page) => {
       await page.route('**/api/study', async (route) => { const r = await route.fetch(); await route.fulfill({ json: { ...(await r.json()), online: true, closed: true, role: 'Viewer', name: 'Uzun Adlı Bir Araştırmacı Hemşire Adayı' } }); });

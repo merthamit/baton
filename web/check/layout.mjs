@@ -88,6 +88,7 @@ function inspect({ paper, smallest }) {
       const [a, b] = [seen[i], seen[j]];
       if (a.el.contains(b.el) || b.el.contains(a.el)) continue;
       if (a.el.matches('.term') || b.el.matches('.term')) continue; // words in running text; their boxes share line height
+      if (!a.el.closest('.bar-menu-panel') !== !b.el.closest('.bar-menu-panel')) continue; // an open menu lies over the page on purpose
       const across = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left);
       const down = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);
       if (across > 1 && down > 1) wrong.push(`overlap: ${name(a.el)} and ${name(b.el)}`);
