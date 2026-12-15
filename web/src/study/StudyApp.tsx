@@ -134,8 +134,10 @@ export function StudyApp() {
       <header className="appbar study-bar">
         <div className="bar-start">
         {!session && (
-          <button type="button" className="study-back no-print" onClick={back}>
-            <span aria-hidden="true">←</span> {fieldworkTexts[lang].back}
+          <button type="button" className="study-back no-print" onClick={back} aria-label={fieldworkTexts[lang].back} title={fieldworkTexts[lang].back}>
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M15 5 8 12l7 7" />
+            </svg>
           </button>
         )}
         <div className="brand">
@@ -143,7 +145,14 @@ export function StudyApp() {
             <path d="M5 19 19 5" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" />
             <circle cx="5" cy="19" r="2.6" fill="currentColor" />
           </svg>
-          <h1>{own ? t.appName : t.studyResearcherTitle}</h1>
+          {own ? (
+            <h1>{t.appName}</h1>
+          ) : (
+            <h1 className="brand-two">
+              <span>{t.appName}</span>
+              <small>{fieldworkTexts[lang].researcherBar}</small>
+            </h1>
+          )}
         </div>
         </div>
         {session && !over && (leaving === null || leaving === 'asking') && (

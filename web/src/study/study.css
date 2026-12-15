@@ -2568,12 +2568,13 @@ dialog.case-look {
 /* The top bar: back and name at the start; the account and the settings at the end. */
 .study .study-bar {
   gap: 8px 12px;
+  padding-block: 10px;
 }
 
 .study .bar-start {
   display: flex;
   align-items: center;
-  gap: 4px 14px;
+  gap: 10px;
   min-width: 0;
 }
 
@@ -2589,20 +2590,40 @@ dialog.case-look {
 }
 
 .study .study-back {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 6px 10px 6px 4px;
-  border: 0;
-  background: none;
-  color: var(--muted);
-  font: inherit;
-  font-weight: 600;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--panel);
+  color: var(--ink);
   cursor: pointer;
 }
 
 .study .study-back:hover {
-  color: var(--ink);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.study .study-back + .brand {
+  margin-right: 0;
+}
+
+.study .brand-two {
+  display: grid;
+  line-height: 1.05;
+}
+
+.study .brand-two small {
+  font-family: var(--f-body);
+  font-size: 0.8rem;
+  font-weight: 600;
+  font-stretch: 100%;
+  letter-spacing: 0;
+  color: var(--muted);
 }
 
 .bar-menu {
@@ -2619,6 +2640,22 @@ dialog.case-look {
 
 .bar-menu > summary::-webkit-details-marker {
   display: none;
+}
+
+.study .bar-menu > summary.btn {
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--ink);
+  font-weight: 600;
+  box-shadow: none;
+}
+
+.study .bar-menu > summary.btn:hover,
+.study .bar-menu[open] > summary.btn {
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
 .bar-menu-icon {
@@ -2709,19 +2746,61 @@ dialog.case-look {
   font-weight: 700;
 }
 
-.study-file-line {
-  display: grid;
-  gap: 4px;
-  margin-top: 8px;
+/* The places of the researcher's screen: one row of tabs on a line, the chosen one underlined. */
+.study-tabs {
+  display: block;
 }
 
-/* The tabs read as places, not as a switch. */
-.study-tabs .seg.seg-tabs {
+.study-tabs .seg.bar-tabs {
+  display: flex;
   flex-wrap: wrap;
+  gap: 0;
+  width: 100%;
+  padding: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: none;
 }
 
-.study-tabs .seg.seg-tabs button {
-  padding-inline: 14px;
+.study-tabs .seg.bar-tabs button {
+  flex: none;
+  min-height: 48px;
+  margin-bottom: -1px;
+  padding: 10px 16px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--muted);
+  font-size: 0.98rem;
+  font-weight: 600;
+}
+
+.study-tabs .seg.bar-tabs button:hover {
+  color: var(--ink);
+  border-bottom-color: var(--line);
+}
+
+.study-tabs .seg.bar-tabs button[aria-pressed='true'] {
+  background: none;
+  box-shadow: none;
+  color: var(--accent);
+  font-weight: 800;
+  border-bottom-color: var(--accent);
+}
+
+.study-file-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 20px;
+  margin-top: 10px;
+}
+
+.study-file-line .guide-links {
+  flex-basis: auto;
 }
 
 @media (max-width: 560px) {
@@ -2729,8 +2808,17 @@ dialog.case-look {
     display: none;
   }
 
-  .study .appbar h1 {
-    font-size: 1.1rem;
+  .study .brand-two small {
+    display: none;
+  }
+
+  .study-tabs .seg.bar-tabs {
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+
+  .study-tabs .seg.bar-tabs button {
+    padding-inline: 10px;
   }
 }
 

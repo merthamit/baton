@@ -126,7 +126,7 @@ export function Researcher({ onOpen, onRemote, onSignIn, onKnown }: ResearcherPr
   return (
     <div className="study-researcher">
       <div className="study-tabs">
-        <div className="seg seg-tabs" role="group" aria-label={t.studyTabs}>
+        <div className="seg seg-tabs bar-tabs" role="group" aria-label={t.studyTabs}>
           {mine.filter((x) => x !== 'profile').map((name) => (
             <button key={name} type="button" aria-pressed={tab === name} onClick={() => open(name)}>
               {names[name]}

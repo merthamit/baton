@@ -5,6 +5,7 @@ const tr = {
   // joining on another device
   back: 'Geri',
   settings: 'Ayarlar',
+  researcherBar: 'Araştırmacı ekranı',
   myAccount: 'Hesabım',
   openingLine: 'Hasta ekranındaki bilgiler, gece nöbetindeki hemşirenin kararını nasıl etkiliyor?',
   joinTitle: 'Hoş geldiniz',
@@ -327,6 +328,7 @@ const tr = {
 const en: typeof tr = {
   back: 'Back',
   settings: 'Settings',
+  researcherBar: 'Researcher screen',
   myAccount: 'My account',
   openingLine: 'How does what is on a patient’s screen change the decision of the nurse on the night shift?',
   joinTitle: 'Welcome',
