@@ -44,7 +44,11 @@ export function Researcher({ onOpen, onRemote, onSignIn, onKnown }: ResearcherPr
   const [chosen, setTab] = useState<(typeof tabs)[number]>('people');
   // The account menu sits in the top bar, which the page around this screen draws.
   const [slot, setSlot] = useState<HTMLElement | null>(null);
-  useEffect(() => setSlot(document.getElementById('study-account')), []);
+  const [navSlot, setNavSlot] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    setSlot(document.getElementById('study-account'));
+    setNavSlot(document.getElementById('study-nav'));
+  }, []);
   const [invite, setInvite] = useState(() => localStorage.getItem(aboutRead) === null);
   const [analysis, setAnalysis] = useState<StudyAnalysis | null>(null); // here, so another tab does not cost a new run
 
@@ -123,16 +127,21 @@ export function Researcher({ onOpen, onRemote, onSignIn, onKnown }: ResearcherPr
     }
   };
   const names = { about: aboutTexts[lang].tab, people: t.studyTabPeople, experts: text.tabExperts, report: t.studyTabReport, members: text.tabMembers(overview.waiting), visits: text.tabVisits, profile: text.profileTitle };
+  const places = (
+    <nav className="study-tabs" aria-label={t.studyTabs}>
+      <div className="seg seg-tabs bar-tabs" role="group" aria-label={t.studyTabs}>
+        {mine.filter((x) => x !== 'profile').map((name) => (
+          <button key={name} type="button" aria-pressed={tab === name} onClick={() => open(name)}>
+            {names[name]}
+          </button>
+        ))}
+      </div>
+    </nav>
+  );
   return (
     <div className="study-researcher">
-      <div className="study-tabs">
-        <div className="seg seg-tabs bar-tabs" role="group" aria-label={t.studyTabs}>
-          {mine.filter((x) => x !== 'profile').map((name) => (
-            <button key={name} type="button" aria-pressed={tab === name} onClick={() => open(name)}>
-              {names[name]}
-            </button>
-          ))}
-        </div>
+      <div className="study-tabs-holder">
+        {navSlot ? createPortal(places, navSlot) : places}
         {overview.closed &&
           slot &&
           createPortal(

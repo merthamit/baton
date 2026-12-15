@@ -2746,30 +2746,54 @@ dialog.case-look {
   font-weight: 700;
 }
 
-/* The places of the researcher's screen: one row of tabs on a line, the chosen one underlined. */
-.study-tabs {
-  display: block;
+/* The places of the researcher's screen sit in the bar itself, between the name and the menus. */
+.study .study-bar {
+  flex-wrap: wrap;
+  align-items: center;
+  margin-top: 10px;
+  padding: 6px 8px 6px 6px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--panel);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
+}
+
+.study .bar-nav {
+  display: flex;
+  flex: 1 1 auto;
+  justify-content: center;
+  min-width: 0;
+}
+
+.study .bar-nav:empty {
+  display: none;
+}
+
+.study .bar-end {
+  margin-left: 0;
+}
+
+.study .bar-nav:empty + .bar-end {
+  margin-left: auto;
 }
 
 .study-tabs .seg.bar-tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 0;
-  width: 100%;
+  justify-content: center;
+  gap: 2px;
   padding: 0;
-  border-bottom: 1px solid var(--line);
+  border: 0;
   border-radius: 0;
   background: none;
 }
 
 .study-tabs .seg.bar-tabs button {
   flex: none;
-  min-height: 48px;
-  margin-bottom: -1px;
-  padding: 10px 16px;
+  min-height: 44px;
+  padding: 8px 14px;
   border: 0;
-  border-bottom: 3px solid transparent;
-  border-radius: 0;
+  border-radius: 999px;
   background: none;
   box-shadow: none;
   color: var(--muted);
@@ -2778,16 +2802,15 @@ dialog.case-look {
 }
 
 .study-tabs .seg.bar-tabs button:hover {
+  background: var(--accent-soft);
   color: var(--ink);
-  border-bottom-color: var(--line);
 }
 
 .study-tabs .seg.bar-tabs button[aria-pressed='true'] {
-  background: none;
+  background: var(--accent-soft);
   box-shadow: none;
   color: var(--accent);
   font-weight: 800;
-  border-bottom-color: var(--accent);
 }
 
 .study-file-line {
@@ -2803,6 +2826,25 @@ dialog.case-look {
   flex-basis: auto;
 }
 
+/* Not enough room on one line: the places take a line of their own under the name. */
+@media (max-width: 1100px) {
+  .study .bar-nav {
+    order: 3;
+    flex-basis: 100%;
+    justify-content: flex-start;
+    padding-top: 4px;
+    border-top: 1px solid var(--line);
+  }
+
+  .study .bar-end {
+    margin-left: auto;
+  }
+
+  .study-tabs .seg.bar-tabs {
+    justify-content: flex-start;
+  }
+}
+
 @media (max-width: 560px) {
   .bar-menu-label {
     display: none;
@@ -2810,11 +2852,6 @@ dialog.case-look {
 
   .study .brand-two small {
     display: none;
-  }
-
-  .study-tabs .seg.bar-tabs {
-    flex-wrap: wrap;
-    overflow: visible;
   }
 
   .study-tabs .seg.bar-tabs button {

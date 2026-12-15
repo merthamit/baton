@@ -165,6 +165,7 @@ export function StudyApp() {
             </button>
           </div>
         )}
+        {!own && <div id="study-nav" className="bar-nav" />}
         <div className="bar-end no-print">
           {/* The researcher's screen puts the account menu here. */}
           {!own && <div id="study-account" className="bar-slot" />}
