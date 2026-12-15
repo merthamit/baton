@@ -254,6 +254,17 @@ export async function restoreBackup(file: File): Promise<Restored> {
   return (await response.json()) as Restored;
 }
 
+/** A case with both its cues and its answer; only for the research team. */
+export interface CaseLook {
+  case: CaseView;
+  concern: CaseView['concern'];
+  aiAlert: CaseView['aiAlert'];
+  answer: StudyDecision;
+  spare: boolean;
+}
+
+export const fetchCase = (id: string, lang: string) => send<CaseLook>(`/api/study/cases/${encodeURIComponent(id)}?lang=${lang}`);
+
 export const fetchExperts = () => send<ExpertSummary>('/api/study/experts');
 /** The form for one of several experts who share the cases, or with every case. */
 export const expertFormUrl = (expert?: number, experts?: number) => `/api/study/experts/form.html${expert ? `?expert=${expert}&experts=${experts}` : ''}`;

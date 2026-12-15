@@ -449,7 +449,7 @@ export const tr: Messages = {
   analysisRunning: 'Hesaplanıyor…',
   analysisNote: 'Tamamlanan oturumlarla analiz planındaki bütün testleri R’de çalıştırır. Bir iki dakika sürebilir.',
   reportMadeUp: 'Sahte veri. Bu sayılar uydurma cevaplardan çıktı, bulgu değildir.',
-  analysisOff: 'Analizi yapan R programı bulunamadı. Baton klasörünün içindeki “R” klasörü eksik olabilir: Baton klasörünü USB bellekten yeniden, bütünüyle kopyalayın. Cevaplar kaybolmaz; “veri” klasörünü silmeyin.',
+  analysisOff: 'Analizi yapan R programı bulunamadı. Yöneticiye yazın; cevaplar kaybolmaz.',
   analysisFailed: 'Analiz tamamlanamadı. Yeniden deneyin.',
   analysisInterim: (now: number, target: number) => `Ara sonuç: hedef ${target} kişi, biten ${now} kişi. Kesin sonuç sayılmaz.`,
   analysisVerdict: (v: 'more' | 'fewer' | 'unclear') => ({ more: 'Doğru kararı artırdı', fewer: 'Doğru kararı azalttı', unclear: 'Fark belli değil' })[v],

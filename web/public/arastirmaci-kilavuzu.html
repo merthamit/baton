@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Araştırmacı kılavuzu</title>
 <style>
-/* The look of study mode (src/study/tablet.css), in one file that also opens from a USB stick. */
+/* The look of study mode (src/study/tablet.css), in one file that also prints on its own. */
 :root { color-scheme: light dark; --bg: #e8edf2; --panel: #fff; --ink: #0c1a33; --line: #bfcad6; --field: #0a3fb5; --foil: #d5dde6; --accent: #0a3fb5; }
 @media (prefers-color-scheme: dark) { :root { --bg: #0a1120; --panel: #121c30; --ink: #ecf1f8; --line: #33425e; --field: #0d348f; --foil: #24324b; --accent: #9dbcff; } }
 * { box-sizing: border-box; }
@@ -50,33 +50,32 @@ header :focus-visible { outline-color: #fff; }
 <a class="back" href="/study">← Baton’a dön</a>
 <script>if (location.protocol === 'file:') document.querySelector('.back').remove();</script>
 <h1>Araştırmacı kılavuzu</h1>
-<p>Kurulum yok, internet gerekmez, üyelik istemez. Cevaplar yalnız bu bilgisayarda durur.</p>
+<p>Baton bir internet sitesidir. Kurulum yok; tarayıcıdan girersiniz. Cevaplar sitenin sunucusunda durur, yalnız yetki verilen ekip görür.</p>
 <button type="button" onclick="print()">Yazdır</button>
 </header>
 
-<h2>1. Açın</h2>
+<h2>1. Girin</h2>
 <ol>
-<li>“Baton-Deney” klasörünü USB bellekten bilgisayarınıza, örneğin Belgeler’e kopyalayın. USB’nin içinden çalıştırmayın.</li>
-<li><b>Baton'u başlat</b> dosyasına çift tıklayın. Windows “bilgisayarınızı korudu” derse “Ek bilgi”, sonra “Yine de çalıştır” deyin.</li>
-<li>Siyah bir pencere, birkaç saniye sonra da tarayıcı açılır. Siyah pencereyi çalışma bitene kadar kapatmayın.</li>
+<li>Size verilen site adresini açın. İlk sayfada <b>Kayıt ol</b> deyin, adınızı ve bir şifre yazın.</li>
+<li>Yönetici size yetki verene kadar bir şey görmezsiniz. Yetki gelince <b>Araştırma ekibi girişi</b> ile girin.</li>
+<li>Şifrenizi ve adınızı sağ üstteki <b>Profilim</b> sayfasından değiştirebilirsiniz. İşiniz bitince <b>Çıkış yap</b> deyin, özellikle ortak bir bilgisayarda.</li>
 </ol>
-<p>İlk açılışta bir şifre seçersiniz. Oturumlar, sonuçlar ve indirme düğmeleri bu şifrenin arkasındadır; bir hemşireye test açınca ekran kendiliğinden kilitlenir.</p>
-<p>Önce alışmak isterseniz <b>Önce deneyin (uydurma veri)</b> dosyasını açın. Oradaki 72 kişi uydurmadır, gerçek cevaplara karışmaz.</p>
+<p>Hemşireler kayıt olmaz ve araştırmacı ekranını göremez; yalnız kendi giriş koduyla teste girer.</p>
 
 <h2>2. Önce uzmanlar</h2>
 <p>Vakaların doğru cevabını uzman hemşire ve hekimler belirler. Hemşirelerden önce bitmeli: ilk hemşire cevap verince doğru cevaplar kilitlenir.</p>
 <ol>
 <li><b>Uzmanlar</b> sekmesinden formları indirin. Kaç uzmanınız olduğunu yazın; Baton 84 vakayı (72 vaka, 12 yedek) paylaştırır ve her vakayı üç uzmana verir. Herkese kendi formunu (U1, U2…) gönderin.</li>
 <li>Uzman formu tarayıcıda doldurur ve <b>Yanıtları dosyaya kaydet</b> der. Size gelen dosyaları <b>Cevap dosyası yükle</b> ile seçin.</li>
-<li>Ekran, uzmanların ne kadar uyuştuğunu (kappa) ve uzlaşamadıkları vakaları gösterir.</li>
-<li><b>Uzlaşılanları vaka dosyasına işle</b> düğmesine basın. Sonra siyah pencereyi kapatıp Baton’u yeniden açın. “Doğru ve yanlış uyarı sayısı eşit değil” yazarsa hemşirelere başlamadan önce bu vakaları düzeltin.</li>
+<li>Ekran, uzmanların ne kadar uyuştuğunu (kappa) ve uzlaşamadıkları vakaları gösterir. Bir vakanın koduna (V01, Y01…) basınca vaka açılır: hastayı, ölçümleri, iki uyarıyı ve doğru cevabı görürsünüz.</li>
+<li><b>Uzlaşılanları vaka dosyasına işle</b> düğmesine basın. Birkaç saniye sonra sayfayı yenileyin. “Doğru ve yanlış uyarı sayısı eşit değil” yazarsa hemşirelere başlamadan önce bu vakaları düzeltin.</li>
 </ol>
 
 <h2>3. Hemşirelerle</h2>
 <ul>
-<li><b>Tek kişi:</b> Katılımcılar sayfasında kod hazırdır (H01, H02…). <b>Oturumu başlat</b> deyin, cihazı verin.</li>
+<li><b>Tek kişi:</b> Katılımcılar sayfasında kod hazırdır (H01, H02…). <b>Oturumu başlat</b> deyin, cihazı verin. Bu sırada kendiniz çıkış yapın ya da cihazı başka sekmede açın: hemşire araştırmacı ekranını görmemeli.</li>
 <li><b>Grup:</b> “Kaç kişi?” kutusuna sayıyı yazın, <b>Kodları oluştur</b>, sonra <b>Kod kâğıtlarını yazdır</b>. Herkes kendi giriş koduyla başlar.</li>
-<li><b>Tablet ya da telefon:</b> Baton’u <b>Tabletlere de açık başlat</b> dosyasıyla açın. Cihazlar bu bilgisayarla aynı Wi-Fi ağında olmalı. Yazılacak adres Katılımcılar sayfasındadır.</li>
+<li><b>Tablet ya da telefon:</b> Hemşire site adresini kendi cihazında açar, <b>Başla</b> der ve giriş kodunu yazar. İnternet olan her yerden çalışır.</li>
 <li>Yarıda kalan kişi, <b>Aç</b> düğmesiyle ya da aynı giriş koduyla kaldığı yerden sürer.</li>
 <li>Hangi kod kime ait, yalnız sizde ve kâğıtta dursun. Uygulamaya isim yazmayın.</li>
 <li>Vakalar ve uyarılar hakkında yorum yapmayın, ipucu vermeyin. Gerekli açıklama ekranda, çalışmanın sonunda ayrıntısı da verilir.</li>
@@ -84,7 +83,7 @@ header :focus-visible { outline-color: #fff; }
 <p>Kitapçıkları ve ekranları uygulama eşit dağıtır. <b>Denge</b> kutusundan izleyebilirsiniz. Hedef 72 kişi.</p>
 
 <h2>4. Yedek</h2>
-<p>Her biten kişiden sonra “yedek” klasörüne kendiliğinden kopya yazılır. Her günün sonunda <b>Yedeği indir</b> deyip dosyayı USB belleğe koyun. Bilgisayar değişirse yeni bilgisayarda <b>Yedekten yükle</b> deyin. Ekranda “önceki kopyada burada olmayan kayıt var” yazarsa, adı yazan dosyayı aynı düğmeyle yükleyin.</p>
+<p>Sunucu her biten kişiden sonra kendiliğinden kopya alır. Ayrıca her günün sonunda <b>Yedeği indir</b> deyip dosyayı kendi bilgisayarınızda saklayın. Bir sorun olursa yönetici bu dosyayla her şeyi geri yükler.</p>
 
 <h2>5. Analiz</h2>
 <p><b>Rapor</b> sekmesinde <b>Analiz yap</b> düğmesine basın. Bir iki dakikada bütün testler, grafikler ve Türkçe yorumlar çıkar. <b>Yazdır veya PDF kaydet</b> ile raporu, <b>Tabloları indir</b> ile sayıları alın. RStudio’da kendiniz çalışmak isterseniz Katılımcılar sayfasındaki <b>Herkesin CSV’sini indir</b> bütün cevapları tek dosyada verir; her kişinin satırındaki <b>CSV indir</b> yalnız onunkini. Ara analize bakıp kişi sayısını değiştirmeyin; asıl sonuç hedef kişi sayısına ulaşınca okunur.</p>
@@ -92,12 +91,12 @@ header :focus-visible { outline-color: #fff; }
 <div class="box">
 <b>Bir şey ters giderse</b>
 <ul>
-<li>Sayfa açılmıyor: siyah pencere açık mı? Kapalıysa yeniden başlatın. Adres: localhost:5188/study</li>
-<li>Analiz düğmesi yerine “R programı bulunamadı” yazısı çıkıyor: klasör eksik kopyalanmış. USB’den bütününü yeniden kopyalayın, “veri” klasörünü eskisinden taşıyın.</li>
-<li>Tablet bağlanmıyor: aynı Wi-Fi’da mı? Windows izin sorduğunda “Özel ağlar” seçildi mi? Hastane ağı engelliyorsa telefonun kişisel erişim noktasını kullanın.</li>
+<li>Sayfa açılmıyor ya da görünüşü bozuk: sayfayı yenileyin. Yine olmuyorsa yöneticiye yazın.</li>
+<li>Analiz düğmesi yerine “R programı bulunamadı” yazısı çıkıyor: sunucuda bir eksik var, yöneticiye yazın. Cevaplar etkilenmez.</li>
+<li>Tablet açmıyor: internete bağlı mı? Hastane ağı engelliyorsa telefonun kişisel erişim noktasını kullanın.</li>
 <li>Kendiniz denediniz ve doğru cevaplar kilitlendi: Katılımcılar sayfasında deneme oturumunu <b>Sil</b> ile silin, kilit açılır.</li>
 <li>Katılımcının kodu ya da ilk beş sorudaki cevabı yanlış yazıldı: satırındaki <b>Düzenle</b> ile düzeltin. Vakalara verilen cevaplar değiştirilemez.</li>
-<li>Şifreyi unuttunuz: siyah pencereyi kapatın, “veri” klasöründeki “accounts” klasöründen admin.json dosyasını silin, Baton’u yeniden açın. Cevaplar silinmez.</li>
+<li>Şifrenizi unuttunuz: yöneticiye yazın. Hesabınızı siler, siz yeniden kayıt olursunuz; yetkinizi yeniden verir. Cevaplar silinmez.</li>
 <li>Katılımcı vazgeçti: kendisi <b>Testi sil</b> diyebilir ya da listeden <b>Sil</b>. Silinen geri gelmez.</li>
 </ul>
 </div>

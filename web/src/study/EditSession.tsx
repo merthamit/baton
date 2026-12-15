@@ -59,17 +59,19 @@ export function EditSession({ session, onSaved, onCancel }: EditSessionProps) {
   ];
 
   return (
-    <ConfirmDialog title={text.editTitle(session.participant)} onConfirm={() => void save()} onCancel={onCancel}>
+    <ConfirmDialog title={text.editTitle(session.participant)} confirmLabel={text.editSave} onConfirm={() => void save()} onCancel={onCancel}>
       {field('code', t.studyColCode, (fieldId) => (
         <input id={fieldId} className="study-input mono" value={code} maxLength={20} autoComplete="off" onChange={(e) => setCode(e.target.value)} />
       ))}
+      <div className="edit-grid">
       {pick('role', t.studyRoleQ, roles.map((value) => ({ value, label: t.studyRoleName(value) })))}
       {pick('experience', t.studyExperienceQ, experiences.map((value) => ({ value, label: t.studyExperienceName(value) })))}
       {pick('news2Used', t.studyNews2UsedQ, yesNo)}
       {pick('aiAtWork', t.studyAiAtWorkQ, yesNo)}
-      {pick('aiTrust', t.studyAiTrustQ, [1, 2, 3, 4, 5, 6, 7].map((value) => ({ value, label: String(value) })))}
+      {pick('aiTrust', t.studyAiTrustQ, [1, 2, 3, 4, 5, 6, 7].map((value) => ({ value, label: value === 1 ? `1 · ${text.editTrustLow}` : value === 7 ? `7 · ${text.editTrustHigh}` : String(value) })))}
+      </div>
       {field('note', text.editNote, (fieldId) => (
-        <textarea id={fieldId} rows={2} value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} />
+        <textarea id={fieldId} className="study-input" rows={2} value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} />
       ))}
       <p className="study-note small">{text.editKept}</p>
       {error && (

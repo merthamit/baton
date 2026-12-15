@@ -447,7 +447,7 @@ export const en = {
   analysisRunning: 'Working…',
   analysisNote: 'Runs every test of the analysis plan in R on the completed sessions. It may take a minute or two.',
   reportMadeUp: 'Made-up data. These numbers come from invented answers; they are not a finding.',
-  analysisOff: 'R, the program that runs the analysis, was not found. The “R” folder inside the Baton folder may be missing: copy the whole Baton folder again, and keep the “veri” folder with the answers.',
+  analysisOff: 'The R program that runs the analysis was not found. Tell the admin; no answer is lost.',
   analysisFailed: 'The analysis did not finish. Try again.',
   analysisInterim: (now: number, target: number) => `Interim: ${now} of the planned ${target} people have finished. Not a final result.`,
   analysisVerdict: (v: 'more' | 'fewer' | 'unclear') => ({ more: 'More correct decisions', fewer: 'Fewer correct decisions', unclear: 'No clear difference' })[v],

@@ -826,7 +826,7 @@ describe('researcher screen', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Report' }));
 
     expect(await screen.findByRole('button', { name: 'Run the analysis' })).toBeDisabled();
-    expect(screen.getByText(/the program that runs the analysis, was not found/)).toBeInTheDocument();
+    expect(screen.getByText(/The R program that runs the analysis was not found/)).toBeInTheDocument();
   });
 
   it('says so when nobody has finished, and still shows the target', async () => {

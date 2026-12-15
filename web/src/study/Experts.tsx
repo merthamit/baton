@@ -2,18 +2,28 @@ import { useCallback, useEffect, useState } from 'react';
 import { fieldworkTexts, type FieldworkText } from '../i18n/fieldwork';
 import { useT } from '../i18n/LanguageProvider';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
+import { CaseLook } from './CaseLook';
 import { FileButton } from './FileButton';
 import { addExpertFile, applyExperts, decisions, expertFormUrl, fetchExperts, fetchStudy, refusalOf, removeExpert, type ExpertCase, type ExpertSummary } from './studyClient';
 
 const votesOf = (c: ExpertCase) => ({ CallDoctor: c.votes.callDoctor, IncreaseMonitoring: c.votes.increaseMonitoring, ContinueRoutine: c.votes.continueRoutine });
 
-function CaseRow({ view, text }: { view: ExpertCase; text: FieldworkText }) {
+/** The code of a case; pressing it opens the case. */
+function CaseCode({ id, onLook }: { id: string; onLook: (id: string) => void }) {
+  return (
+    <button type="button" className="case-code mono" onClick={() => onLook(id)}>
+      {id}
+    </button>
+  );
+}
+
+function CaseRow({ view, text, onLook }: { view: ExpertCase; text: FieldworkText; onLook: (id: string) => void }) {
   const { t } = useT();
   const votes = votesOf(view);
   return (
     <li className="expert-case">
       <div>
-        <strong className="mono">{view.id}</strong>
+        <CaseCode id={view.id} onLook={onLook} />
         <span className="tag" data-kind={view.status}>
           {view.status === 'Agreed' ? text.agreed : view.status === 'Split' ? text.split : text.waiting}
         </span>
@@ -53,6 +63,7 @@ export function Experts({ online = false }: { online?: boolean }) {
   const [asking, setAsking] = useState<{ remove: string } | 'apply' | null>(null);
   const [busy, setBusy] = useState(false);
   const [people, setPeople] = useState('3');
+  const [looking, setLooking] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -271,7 +282,7 @@ export function Experts({ online = false }: { online?: boolean }) {
               <p className="study-note">{text.attentionNote}</p>
               <ul className="expert-cases">
                 {attention.map((c) => (
-                  <CaseRow key={c.id} view={c} text={text} />
+                  <CaseRow key={c.id} view={c} text={text} onLook={setLooking} />
                 ))}
               </ul>
             </section>
@@ -285,7 +296,7 @@ export function Experts({ online = false }: { online?: boolean }) {
           {[...summary.cases].sort((a, b) => a.id.localeCompare(b.id, 'en', { numeric: true })).map((c) => (
             <li key={c.id} className="expert-case">
               <div>
-                <strong className="mono">{c.id}</strong>
+                <CaseCode id={c.id} onLook={setLooking} />
                 <span className="small">{text.realisticCount(c.realistic, c.realisticAnswers)}</span>
               </div>
               <ul className="case-sources">
@@ -302,6 +313,7 @@ export function Experts({ online = false }: { online?: boolean }) {
           ))}
         </ul>
       </details>
+      {looking && <CaseLook id={looking} onClose={() => setLooking(null)} />}
       {asking && (
         <ConfirmDialog
           title={asking === 'apply' ? text.applyTitle : text.removeTitle(asking.remove)}

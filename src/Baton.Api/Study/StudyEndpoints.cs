@@ -35,6 +35,9 @@ public sealed record CaseView(string Id, StudyPatientView Patient, IReadOnlyList
 
 public sealed record TrialView(int Index, CaseView Case);
 
+/// <summary>A case as the research team looks at it: the screen without a cue, both cues it can have, and the answer.</summary>
+public sealed record CaseLook(CaseView Case, ConcernView? Concern, AiAlertView? AiAlert, StudyDecision Answer, bool Spare);
+
 public sealed record TlxView(string Key, string Label, string Low, string High);
 
 /// <param name="Stopped">The case file has changed under this session, so it takes no more answers.</param>
@@ -262,6 +265,14 @@ public static class StudyEndpoints
             var result = store.Restore(file);
             return result.Restore is { } done ? Results.Ok(done) : Refused(result.Refusal!);
         }).Accepts<byte[]>("application/zip");
+
+        here.MapGet("/cases/{id}", (string id, string? lang, StudyDefinition study) =>
+        {
+            var spare = study.Spares?.FirstOrDefault(c => c.Id == id);
+            return (study.Case(id) ?? spare) is { } c
+                ? Results.Ok(new CaseLook(View(c, StudyCondition.A, lang), View(c, StudyCondition.B, lang).Concern, View(c, StudyCondition.C, lang).AiAlert, c.ExpertDecision, spare is not null))
+                : Results.NotFound();
+        });
 
         here.MapGet("/experts", (StudyExperts experts, StudyStore store) => Results.Ok(experts.Summary(Locked(store))));
 

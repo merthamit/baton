@@ -707,6 +707,23 @@ public class StudyFieldworkTests(WebApplicationFactory<Program> factory) : IClas
     }
 
     [Fact]
+    public async Task The_research_team_looks_at_a_case_with_both_its_cues_and_its_answer()
+    {
+        var client = Client();
+        var c = StudySamples.Sample.Cases[0];
+        var look = JsonDocument.Parse(await client.GetStringAsync($"/api/study/cases/{c.Id}?lang=en")).RootElement;
+
+        Assert.Equal(c.Id, look.GetProperty("case").GetProperty("id").GetString());
+        Assert.Equal(c.Patient.Story.En, look.GetProperty("case").GetProperty("patient").GetProperty("story").GetString());
+        Assert.Equal(JsonValueKind.Null, look.GetProperty("case").GetProperty("concern").ValueKind);
+        Assert.Equal(c.Concern!.Reason.En, look.GetProperty("concern").GetProperty("reason").GetString());
+        Assert.Equal(c.AiAlert!.Message.En, look.GetProperty("aiAlert").GetProperty("message").GetString());
+        Assert.Equal(c.ExpertDecision.ToString(), look.GetProperty("answer").GetString());
+        Assert.False(look.GetProperty("spare").GetBoolean());
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/api/study/cases/NOPE")).StatusCode);
+    }
+
+    [Fact]
     public async Task The_expert_form_shows_no_cue_no_score_and_no_draft_answer()
     {
         var client = Client();

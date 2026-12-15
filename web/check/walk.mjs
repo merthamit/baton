@@ -241,6 +241,12 @@ async function screensOf(samples) {
       await page.locator('dialog').waitFor();
     } },
     { name: 'experts', open: tab(2, '.study-card'), paper: true },
+    { name: 'experts-case', open: async (page) => {
+      await tab(2, '.study-card')(page);
+      await page.locator('details.study-card summary').click();
+      await page.locator('.case-code').first().click();
+      await page.locator('.case-look .case-look-answer').waitFor();
+    } },
     { name: 'report', open: tab(3, '.study-report .bars'), paper: true },
     { name: 'report-running', open: async (page) => {
       await page.route('**/api/study/analysis', () => {}); // never answered: the analysis stays running

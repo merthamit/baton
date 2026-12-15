@@ -528,12 +528,12 @@ describe('one session', () => {
     await userEvent.clear(within(dialog).getByLabelText(en.studyColCode));
     await userEvent.type(within(dialog).getByLabelText(en.studyColCode), 'H02');
     await userEvent.selectOptions(within(dialog).getByLabelText(en.studyAiAtWorkQ), en.studyYes);
-    await userEvent.click(within(dialog).getByRole('button', { name: en.confirm }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     expect(await within(dialog).findByRole('alert')).toBeInTheDocument(); // the code belongs to somebody else
 
     await userEvent.type(within(dialog).getByLabelText(en.studyColCode), '1');
     await userEvent.type(within(dialog).getByLabelText('Your note (no names)'), 'Tablet 3');
-    await userEvent.click(within(dialog).getByRole('button', { name: en.confirm }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(sent[1]).toEqual({ code: 'H021', note: 'Tablet 3', profile: { ...profile, aiAtWork: true } });
   });
@@ -624,6 +624,14 @@ describe('expert answers', () => {
     const calls = server({
       'GET /api/study': () => answer(200, overview),
       'GET /api/study/experts': () => answer(200, summary),
+      'GET /api/study/cases/S02': () =>
+        answer(200, {
+          case: { ...view, id: 'S02', concern: null, aiAlert: null },
+          concern: { level: 2, reason: 'She looks pale.', time: '02:00', by: 'Night nurse' },
+          aiAlert: { level: 'High', message: 'Sepsis risk.' },
+          answer: 'CallDoctor',
+          spare: false,
+        }),
       'POST /api/study/experts/apply': () => answer(200, { version: 'v1-uzman1', approved: 1, replaced: 1, open: 70, keptAs: 'x.json' }),
     });
     renderIn(<Researcher onOpen={() => {}} />);
@@ -638,6 +646,15 @@ describe('expert answers', () => {
     expect(screen.getByText(/Booklet 2: 13 right, 11 wrong/)).toBeInTheDocument();
     expect(screen.getByText(/^3 of 5 answers are “yes”.*a blank is not a “no”/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Sepsis guideline', hidden: true })).toHaveAttribute('href', 'https://example.org/g');
+
+    await userEvent.click(within(waiting).getByRole('button', { name: 'S02' }));
+    const look = await screen.findByRole('dialog', { name: 'S02' });
+    expect(await within(look).findByText('She looks pale.')).toBeInTheDocument();
+    expect(look).toHaveTextContent('A nurse in group B also sees this:');
+    expect(look).toHaveTextContent('Sepsis risk.');
+    expect(look).toHaveTextContent('The answer in the case file: Call the doctor');
+    await userEvent.click(within(look).getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog', { name: 'S02' })).not.toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: 'Write agreed answers into the case file' }));
     expect(calls).not.toContain('POST /api/study/experts/apply');

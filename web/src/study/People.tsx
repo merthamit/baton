@@ -183,7 +183,7 @@ export function People({ overview, onOpen, onChanged }: PeopleProps) {
         </div>
       </dl>
 
-      <section className="study-split">
+      <section className="study-split next-one">
         <header className="study-plate">
           <div className="plate-words">
             <h2>{text.oneTitle}</h2>
