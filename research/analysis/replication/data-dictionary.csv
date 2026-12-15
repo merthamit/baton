@@ -28,6 +28,7 @@ info_ms,trial,milliseconds,,How long it was open before the decision; a part of 
 answered_at_utc,trial,date and time,ISO 8601,When the answer was saved (UTC)
 item,profile sus tlx closing,text,see below,Name of the question
 value,profile sus tlx closing,text,,The answer
+changed_from,trial,category,CallDoctor / IncreaseMonitoring / ContinueRoutine,The decision given on the screen when the researcher changed the answer afterwards at the person's wish; empty otherwise
 item: role,profile,category,Nurse / Student,
 item: experience,profile,category,Under1 / From1To2 / From3To5 / From6To10 / Over10,Years of work with patients
 item: news2_used,profile,0/1,,Has used NEWS2 before
