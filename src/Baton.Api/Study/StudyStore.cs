@@ -17,9 +17,10 @@ public enum StudyStatus
 /// <param name="InfoOpens">How often "What is NEWS2?" was opened before the decision; null in sessions from before it was kept.</param>
 /// <param name="InfoMs">How long it was open before the decision. It is part of the decision time, never taken off it.</param>
 /// <param name="ChangedFrom">The decision given on the screen, when the researcher changed it afterwards at the person's wish.</param>
+/// <param name="ChangedAt">When the researcher last changed this answer.</param>
 public sealed record StudyAnswer(
     StudyDecision Decision, int Confidence, int RtMs, DateTimeOffset AnsweredAt, int Worry, StudyDecision FirstDecision, int FirstRtMs,
-    int? InfoOpens = null, int? InfoMs = null, StudyDecision? ChangedFrom = null);
+    int? InfoOpens = null, int? InfoMs = null, StudyDecision? ChangedFrom = null, DateTimeOffset? ChangedAt = null);
 
 /// <summary>A person wants another answer to a case they gave: the decision, how worried, how sure.</summary>
 public sealed record StudyAnswerChange(StudyDecision Decision, int Worry, int Confidence);
@@ -576,16 +577,17 @@ public sealed partial class StudyStore
                 return new("bad-answer", "A decision, worry 0 to 10 and confidence 1 to 5 are needed.");
             }
 
-            Append(id, new Event("answer-change", time.GetUtcNow()) { Trial = trialIndex, Decision = change.Decision, Worry = change.Worry, Confidence = change.Confidence });
-            session.Answers[trialIndex] = Changed(before, change);
+            var at = time.GetUtcNow();
+            Append(id, new Event("answer-change", at) { Trial = trialIndex, Decision = change.Decision, Worry = change.Worry, Confidence = change.Confidence });
+            session.Answers[trialIndex] = Changed(before, change, at);
             return null;
         }
     }
 
-    private static StudyAnswer Changed(StudyAnswer before, StudyAnswerChange change)
+    private static StudyAnswer Changed(StudyAnswer before, StudyAnswerChange change, DateTimeOffset at)
     {
         var given = before.ChangedFrom ?? before.Decision;
-        return before with { Decision = change.Decision, Worry = change.Worry, Confidence = change.Confidence, ChangedFrom = change.Decision == given ? null : given };
+        return before with { Decision = change.Decision, Worry = change.Worry, Confidence = change.Confidence, ChangedFrom = change.Decision == given ? null : given, ChangedAt = at };
     }
 
     /// <summary>Deletes a session and its file (a participant withdrawing their data).</summary>
@@ -704,7 +706,7 @@ public sealed partial class StudyStore
                     session.Answers[trial] = new StudyAnswer(decision, confidence, rt, e.At, worry, first, firstRt, e.InfoOpens, e.InfoMs);
                     break;
                 case { Type: "answer-change", Trial: { } changed, Decision: { } to, Worry: { } w, Confidence: { } sure } when session is not null && session.Answers.TryGetValue(changed, out var was):
-                    session.Answers[changed] = Changed(was, new(to, w, sure));
+                    session.Answers[changed] = Changed(was, new(to, w, sure), e.At);
                     break;
                 case { Type: "version", Version: { } version, Trials: { } moved } when session is { Answers.Count: 0 }:
                     session.MoveTo(version, moved);

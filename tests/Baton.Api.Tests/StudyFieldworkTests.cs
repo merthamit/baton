@@ -92,6 +92,7 @@ public class StudyFieldworkTests(WebApplicationFactory<Program> factory) : IClas
 
         Assert.Equal("unknown-trial", store.ChangeAnswer(session.Id, 5, new(other, 3, 3))?.Code);
         Assert.Equal("bad-answer", store.ChangeAnswer(session.Id, 1, new(other, 11, 3))?.Code);
+        Assert.Null(StudyReport.Of(StudySamples.Sample, store.Sessions.ToList()).AnswersChangedAt);
         Assert.Null(store.ChangeAnswer(session.Id, 1, new(other, 9, 2)));
 
         foreach (var read in new[] { store, Store(folder) })
@@ -100,6 +101,7 @@ public class StudyFieldworkTests(WebApplicationFactory<Program> factory) : IClas
             Assert.Equal((other, 9, 2, given.Decision), (changed.Decision, changed.Worry, changed.Confidence, changed.ChangedFrom));
             Assert.Equal((given.RtMs, given.FirstDecision), (changed.RtMs, changed.FirstDecision)); // the screen's times stay
             Assert.Null(read.Get(session.Id)!.Answers[0].ChangedFrom);
+            Assert.NotNull(changed.ChangedAt);
         }
 
         Assert.Null(store.ChangeAnswer(session.Id, 1, new(given.Decision, given.Worry, given.Confidence)));

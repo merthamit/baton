@@ -739,6 +739,18 @@ describe('researcher screen', () => {
   const rowsOf = async (question: string) =>
     within((await screen.findByRole('heading', { name: question })).closest('article')!).getAllByRole('row').slice(1).map((r) => r.textContent);
 
+  it('asks for the analysis again when an answer was corrected after it ran', async () => {
+    await openAnalysis([tested], { answersChangedAt: '2026-12-02T10:00:00Z' });
+    expect(await screen.findByText(/was corrected after this analysis/)).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Run it again' })).toHaveLength(2);
+  });
+
+  it('says nothing when the correction came before the analysis', async () => {
+    await openAnalysis([tested], { answersChangedAt: '2026-12-02T08:00:00Z' });
+    await screen.findByRole('button', { name: 'Run it again' });
+    expect(screen.queryByText(/was corrected after this analysis/)).not.toBeInTheDocument();
+  });
+
   it('runs every test on request and says what each comparison means', async () => {
     await openAnalysis([
       tested,

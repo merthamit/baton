@@ -446,6 +446,7 @@ export const tr: Messages = {
   analysisTitle: 'Analiz',
   analysisRun: 'Analiz yap',
   analysisAgain: 'Yeniden analiz yap',
+  analysisStale: 'Bu analizden sonra bir hemşirenin cevabı düzeltildi. Aşağıdaki sonuçlar eski cevaplara göre. Yeniden analiz yapmak ister misiniz?',
   analysisRunning: 'Hesaplanıyor…',
   analysisNote: 'Tamamlanan oturumlarla analiz planındaki bütün testleri R’de çalıştırır. Bir iki dakika sürebilir.',
   reportMadeUp: 'Sahte veri. Bu sayılar uydurma cevaplardan çıktı, bulgu değildir.',

@@ -137,6 +137,14 @@ export function Analysis({ report, result, onResult }: { report: StudyReport; re
       </div>
       <p className="study-note">{t.analysisNote}</p>
       {!report.canAnalyse && <p>{t.analysisOff}</p>}
+      {result && !busy && report.answersChangedAt && Date.parse(report.answersChangedAt) > Date.parse(result.ranAt) && (
+        <div className="analysis-stale" role="status">
+          <p>{t.analysisStale}</p>
+          <button type="button" className="btn primary no-print" onClick={() => void run()}>
+            {t.analysisAgain}
+          </button>
+        </div>
+      )}
       {busy && <Progress />}
       {failed && (
         <p className="study-error" role="alert">

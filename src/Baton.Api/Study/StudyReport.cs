@@ -70,7 +70,8 @@ public sealed record StudyReport(
     IReadOnlyList<StudyReliance> Reliance,
     StudyBlanks Blanks,
     bool CanAnalyse,
-    bool MadeUp)
+    bool MadeUp,
+    DateTimeOffset? AnswersChangedAt = null)
 {
     private const int StretchCount = 6;
 
@@ -106,7 +107,8 @@ public sealed record StudyReport(
             new[] { StudyCondition.B, StudyCondition.C }.Select(c => RelianceOf(study, done, c)).OfType<StudyReliance>().ToList(),
             BlanksOf(sessions),
             canAnalyse,
-            madeUp);
+            madeUp,
+            done.SelectMany(s => s.Answers.Values).Max(a => a.ChangedAt));
     }
 
     private static StudyReliance? RelianceOf(StudyDefinition study, List<StudySession> done, StudyCondition condition)

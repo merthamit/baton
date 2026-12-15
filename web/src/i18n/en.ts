@@ -444,6 +444,7 @@ export const en = {
   analysisTitle: 'Analysis',
   analysisRun: 'Run the analysis',
   analysisAgain: 'Run it again',
+  analysisStale: 'An answer of a participant was corrected after this analysis. The results below follow the old answers. Run the analysis again?',
   analysisRunning: 'Working…',
   analysisNote: 'Runs every test of the analysis plan in R on the completed sessions. It may take a minute or two.',
   reportMadeUp: 'Made-up data. These numbers come from invented answers; they are not a finding.',

@@ -337,6 +337,8 @@ export interface StudyReport {
   /** Cases given out and never answered, over everybody who agreed. They are in no other number. */
   blanks: { people: number; unfinished: number; cases: number; answered: number; unanswered: number; byScreen: Record<string, number> };
   canAnalyse: boolean;
+  /** When the research team last changed an answer of a finished participant; null if never. */
+  answersChangedAt?: string | null;
   /** The sessions are invented; nothing here is a finding. */
   madeUp: boolean;
 }

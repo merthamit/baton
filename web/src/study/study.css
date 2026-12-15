@@ -2733,3 +2733,22 @@ dialog.case-look {
     font-size: 1.1rem;
   }
 }
+
+/* The analysis was run before an answer was corrected. */
+.analysis-stale {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  margin-block: 12px;
+  padding: 14px 16px;
+  border-left: 4px solid var(--accent);
+  border-radius: 8px;
+  background: var(--accent-soft);
+}
+
+.analysis-stale p {
+  max-width: 60ch;
+  font-weight: 600;
+}
