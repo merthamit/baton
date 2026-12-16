@@ -251,6 +251,15 @@ describe('another device', () => {
     window.history.replaceState(null, '', '/');
   });
 
+  it('fills in the code that came in the link, so the nurse only presses Start, also where the researcher is signed in', async () => {
+    server({ 'GET /api/study': () => answer(200, { ...overview, online: true, closed: true }) });
+    window.history.replaceState(null, '', '/study?kod=ktr-852');
+    renderIn(<StudyApp />);
+    expect(await screen.findByLabelText('Entry code')).toHaveValue('KTR852');
+    expect(screen.getByRole('button', { name: 'Start' })).toBeEnabled();
+    window.history.replaceState(null, '', '/');
+  });
+
   it('says so when no session has the code', async () => {
     server({ 'GET /api/study': () => answer(403, {}) });
     window.history.replaceState({ inside: true, depth: 0 }, '', '/study');
@@ -371,6 +380,50 @@ describe('who may see what', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Participants' })).toHaveAttribute('aria-pressed', 'true'));
   });
 
+  it('shows how long somebody stayed and what they opened, also for one person alone', async () => {
+    const at = '2026-12-14T09:00:00Z';
+    const one = { at, account: 'a', name: 'Some One', detail: null, times: 1, until: null };
+    server({
+      'GET /api/study': () => answer(200, inside),
+      'GET /api/study/visits': () =>
+        answer(200, {
+          last: [{ account: 'a', name: 'Some One', at, minutes: 75 }, { account: '', name: '', at, minutes: 3 }],
+          all: [
+            { ...one, kind: 'SignedOut' },
+            { ...one, kind: 'Opened', detail: 'report' },
+            { ...one, kind: 'SignedIn', until: '2026-12-14T09:12:00Z' },
+            { ...one, kind: 'SignedIn', account: '', name: '' },
+          ],
+        }),
+    });
+    openApp();
+    await userEvent.click(await screen.findByRole('button', { name: 'Visits' }));
+    expect(await screen.findByText('1 h 15 min in all')).toBeInTheDocument();
+    expect(screen.getByText('Opened: Report')).toBeInTheDocument();
+    expect(screen.getByText('Signed out')).toBeInTheDocument();
+    expect(screen.getByText('Signed in · stayed 12 min')).toBeInTheDocument();
+    expect(screen.getAllByText('Admin')).toHaveLength(2);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Only Some One' }));
+    expect(screen.getAllByText('Admin')).toHaveLength(1); // left in the list of last visits only
+    await userEvent.click(screen.getByRole('button', { name: 'Everybody' }));
+    expect(screen.getAllByText('Admin')).toHaveLength(2);
+  });
+
+  it('tells the server which part of the screen somebody opened', async () => {
+    const places: string[] = [];
+    server({
+      'GET /api/study': () => answer(200, inside),
+      'POST /api/study/me/place': (init) => {
+        places.push((JSON.parse(String(init?.body)) as { place: string }).place);
+        return answer(204);
+      },
+    });
+    openApp();
+    await userEvent.click(await screen.findByRole('button', { name: 'Report' }));
+    await waitFor(() => expect(places).toEqual(['people', 'report']));
+  });
+
   it('lets somebody change their password in the profile', async () => {
     const sent: string[] = [];
     let right = false;
@@ -468,6 +521,29 @@ describe('a question left empty', () => {
     expect(text).toBeRequired();
     await userEvent.type(text, 'Read it last');
     expect(marked()).toHaveLength(4);
+  });
+});
+
+describe('a code for a nurse on her own phone', () => {
+  it('makes one code with one press and gives the link and a message ready to send', async () => {
+    const writes: string[] = [];
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: (x: string) => (writes.push(x), Promise.resolve()) } });
+    const calls = server({
+      'GET /api/study': () => answer(200, { ...overview, approved: 72 }),
+      'POST /api/study/sessions/many': () => answer(200, { opened: 1, codes: [{ id: 'n1', participant: 'H07', joinCode: 'KTR852' }] }),
+    });
+    renderIn(<Researcher onOpen={() => {}} />);
+    const box = await screen.findByRole('region', { name: 'A nurse joins from her own phone' });
+    await userEvent.click(within(box).getByRole('button', { name: 'Make a code' }));
+
+    expect(await within(box).findByText('KTR-852')).toBeInTheDocument();
+    expect(within(box).getByText('H07')).toBeInTheDocument();
+    expect(within(box).getByText('http://10.0.0.5:5188/study?kod=KTR852')).toBeInTheDocument();
+    expect(calls).toContain('POST /api/study/sessions/many');
+    await userEvent.click(within(box).getByRole('button', { name: 'Copy the message' }));
+    expect(writes[0]).toContain('http://10.0.0.5:5188/study?kod=KTR852');
+    expect(writes[0]).toContain('KTR-852');
+    expect(within(box).getByRole('link', { name: 'Send on WhatsApp' })).toHaveAttribute('href', expect.stringContaining('https://wa.me/?text='));
   });
 });
 

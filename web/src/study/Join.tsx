@@ -7,6 +7,12 @@ import { SignIn, type Door } from './SignIn';
 import { Split } from './Split';
 import { joinSession } from './studyClient';
 
+/** The entry code a researcher put in the link (`?kod=`), so that the nurse only presses Start. */
+export function linkCode(search: string): string | undefined {
+  const code = (new URLSearchParams(search).get('kod') ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  return code.length === 6 ? code : undefined;
+}
+
 /** What somebody of the research team came for. */
 export type TeamWay = 'sign-in' | 'register';
 
@@ -24,7 +30,7 @@ export function Join({ onOpen, door, onSignedIn, team }: JoinProps) {
   const { lang } = useT();
   const text = fieldworkTexts[lang];
   const id = useId();
-  const [code, setCode] = useState('');
+  const [code, setCode] = useState(() => linkCode(window.location.search) ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [researcher, setResearcher] = useState<TeamWay | undefined>(door === 'choose' ? 'sign-in' : team);

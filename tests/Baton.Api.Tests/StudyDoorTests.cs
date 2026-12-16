@@ -51,6 +51,7 @@ public sealed class StudyDoorTests(WebApplicationFactory<Program> factory) : ICl
     [InlineData("GET", "/api/study/visits")]
     [InlineData("POST", "/api/study/me/password")]
     [InlineData("POST", "/api/study/me/name")]
+    [InlineData("POST", "/api/study/me/place")]
     [InlineData("DELETE", "/api/study/members/x")]
     [InlineData("POST", "/api/study/sessions")]
     [InlineData("POST", "/api/study/sessions/x/edit")]
@@ -351,6 +352,73 @@ public sealed class StudyDoorTests(WebApplicationFactory<Program> factory) : ICl
             visits.GetProperty("all").EnumerateArray().Select(v => $"{v.GetProperty("kind").GetString()} {v.GetProperty("name").GetString()}"));
         Assert.Equal("Some One", visits.GetProperty("last")[0].GetProperty("name").GetString());
         Assert.DoesNotContain("my-secret-typed-here", visits.GetRawText(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Signing_out_and_the_places_opened_are_written_down()
+    {
+        const string Own = "my-own-password";
+        var client = Client();
+        await client.PostAsJsonAsync("/api/study/register", new { name = "Some One", password = Own });
+        var admin = await SignIn(client, "admin");
+        using (var members = new HttpRequestMessage(HttpMethod.Get, "/api/study/members"))
+        {
+            members.Headers.Add("Cookie", admin);
+            var id = JsonDocument.Parse(await (await client.SendAsync(members)).Content.ReadAsStringAsync()).RootElement[0].GetProperty("id").GetString();
+            await Ask(client, admin, $"/api/study/members/{id}", HttpMethod.Post, new { role = "Researcher" });
+        }
+
+        var own = await SignIn(client, "Some One", Own);
+        Assert.Equal(HttpStatusCode.NoContent, await Ask(client, own, "/api/study/me/place", HttpMethod.Post, new { place = "report" }));
+        Assert.Equal(HttpStatusCode.NoContent, await Ask(client, own, "/api/study/me/place", HttpMethod.Post, new { place = "report" }));
+        Assert.Equal(HttpStatusCode.BadRequest, await Ask(client, own, "/api/study/me/place", HttpMethod.Post, new { place = "<script>" }));
+        Assert.Equal(HttpStatusCode.NoContent, await Ask(client, own, "/api/study/sign-out", HttpMethod.Post, new { }));
+        await client.PostAsJsonAsync("/api/study/sign-out", new { }); // nobody inside: nothing to write
+
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/study/visits");
+        request.Headers.Add("Cookie", admin);
+        var visits = JsonDocument.Parse(await (await client.SendAsync(request)).Content.ReadAsStringAsync()).RootElement;
+        Assert.Equal(
+            ["SignedOut Some One ", "Opened Some One report", "SignedIn Some One "],
+            visits.GetProperty("all").EnumerateArray().Where(v => v.GetProperty("name").GetString() == "Some One" && v.GetProperty("kind").GetString() != "Registered")
+                .Select(v => $"{v.GetProperty("kind").GetString()} {v.GetProperty("name").GetString()} {(v.GetProperty("detail").ValueKind == JsonValueKind.String ? v.GetProperty("detail").GetString() : string.Empty)}"));
+    }
+
+    [Fact]
+    public void A_stay_keeps_how_long_it_lasted_and_where_they_went()
+    {
+        var time = new Clock();
+        var start = time.Now;
+        var folder = StudySamples.TempFolder();
+        var visits = Visits(folder, time);
+        visits.Add(StudyVisitKind.SignedIn, "a", "Some One");
+        for (var i = 0; i < 4; i++)
+        {
+            time.Now += TimeSpan.FromMinutes(5);
+            visits.Seen("a", "Some One");
+        }
+
+        Assert.Equal(start + TimeSpan.FromMinutes(20), Assert.Single(visits.List.All).Until);
+        Assert.Equal(20, Assert.Single(visits.List.Last).Minutes);
+
+        visits.Went("a", "Some One", "report");
+        visits.Went("a", "Some One", "report"); // the same place again is not a new line
+        visits.Went("a", "Some One", "people");
+        time.Now += TimeSpan.FromMinutes(5);
+        visits.Left("a", "Some One");
+        Assert.Equal([StudyVisitKind.SignedOut, StudyVisitKind.Opened, StudyVisitKind.Opened, StudyVisitKind.SignedIn], visits.List.All.Select(v => v.Kind));
+        Assert.Equal(25, visits.List.Last[0].Minutes);
+
+        var again = Visits(folder, time); // after a restart the time stays
+        Assert.Equal(start + TimeSpan.FromMinutes(25), again.List.Last[0].At);
+        Assert.Equal(25, again.List.Last[0].Minutes);
+
+        time.Now += TimeSpan.FromHours(1);
+        again.Seen("a", "Some One");
+        time.Now += TimeSpan.FromMinutes(10);
+        again.Seen("a", "Some One");
+        Assert.Equal(StudyVisitKind.CameBack, again.List.All[0].Kind);
+        Assert.Equal(35, again.List.Last[0].Minutes);
     }
 
     [Fact]

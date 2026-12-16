@@ -6,7 +6,7 @@ import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { ThemeToggle } from '../ui/ThemeToggle';
 import { comesByAddress, goPlace, placeNow } from './back';
 import { BarMenu, gearIcon } from './BarMenu';
-import { Join, type TeamWay } from './Join';
+import { Join, linkCode, type TeamWay } from './Join';
 import { Opening } from './Opening';
 import { Participant } from './Participant';
 import { Researcher, type SignedIn } from './Researcher';
@@ -38,8 +38,10 @@ export function StudyApp() {
   const [leaving, setLeaving] = useState<'out' | 'asking' | 'deleted' | null>(null);
   const [over, setOver] = useState(false);
   // A tablet or phone: home is the code page, never the other participants.
-  const [remote, setRemote] = useState<'tablet' | Door | null>(null);
-  const [opening, setOpening] = useState(() => readSession(window.location.search) === undefined && (comesByAddress() || !placeNow().inside));
+  // A link with a code is always for a nurse, also on a computer where somebody of the team is signed in.
+  const [remote, setRemote] = useState<'tablet' | Door | null>(() => (linkCode(window.location.search) ? 'tablet' : null));
+  // A nurse who came with a code in the link goes straight to the code page.
+  const [opening, setOpening] = useState(() => readSession(window.location.search) === undefined && linkCode(window.location.search) === undefined && (comesByAddress() || !placeNow().inside));
   const [team, setTeam] = useState<TeamWay | undefined>();
   const [known, setKnown] = useState<SignedIn | undefined>();
   const goRemote = useCallback(() => setRemote('tablet'), []);

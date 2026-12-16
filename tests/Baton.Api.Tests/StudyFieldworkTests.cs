@@ -550,6 +550,9 @@ public class StudyFieldworkTests(WebApplicationFactory<Program> factory) : IClas
         var client = Client();
         var opened = await client.PostAsJsonAsync("/api/study/sessions/many", new { count = 3, conditions = new[] { "A", "B", "C" } });
         Assert.Equal(HttpStatusCode.OK, opened.StatusCode);
+        var made = (await opened.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("codes").EnumerateArray().ToList();
+        Assert.Equal(["H01", "H02", "H03"], made.Select(c => c.GetProperty("participant").GetString()));
+        Assert.All(made, c => Assert.Equal(6, c.GetProperty("joinCode").GetString()!.Length));
 
         var study = await client.GetFromJsonAsync<JsonElement>("/api/study");
         var sessions = study.GetProperty("sessions").EnumerateArray().ToList();

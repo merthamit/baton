@@ -157,9 +157,10 @@ async function screensOf(samples) {
       const at = (m) => new Date(Date.now() - m * 60_000).toISOString();
       const one = { account: 'a', name: 'Uzun Adlı Bir Araştırmacı Hemşire Adayı', detail: null, times: 1 };
       await page.route('**/api/study/visits', (route) => route.fulfill({ json: {
-        last: [{ account: 'a', name: one.name, at: at(0) }, { account: '', name: '', at: at(2000) }],
+        last: [{ account: 'a', name: one.name, at: at(0), minutes: 135 }, { account: '', name: '', at: at(2000), minutes: 4 }],
         all: [
-          { ...one, at: at(1), kind: 'DownloadedCsv', detail: 'P07' }, { ...one, at: at(5), kind: 'SignedIn' }, { ...one, at: at(6), kind: 'WrongPassword', times: 3 },
+          { ...one, at: at(0), kind: 'SignedOut' }, { ...one, at: at(1), kind: 'Opened', detail: 'nurse-guide' },
+          { ...one, at: at(1), kind: 'DownloadedCsv', detail: 'P07' }, { ...one, at: at(5), kind: 'SignedIn', until: at(0) }, { ...one, at: at(6), kind: 'WrongPassword', times: 3 },
           { at: at(90), kind: 'WrongPassword', account: null, name: null, detail: null, times: 1 }, { at: at(2000), kind: 'CameBack', account: '', name: '', detail: null, times: 1 },
         ],
       } }));
@@ -236,6 +237,16 @@ async function screensOf(samples) {
     { name: 'delete-question', open: async (page) => { await caseAt(caseA)(page); await page.locator('.leave-actions .btn').last().click(); } },
     { name: 'about', open: tab(0, '.about'), paper: true },
     { name: 'researcher', open: go(`${base}/study`, '.tiles'), paper: true },
+    { name: 'researcher-remote-code', open: async (page) => {
+      await page.route('**/api/study/sessions/many', (route) => route.fulfill({ json: { opened: 1, codes: [{ id: 'n1', participant: 'H74', joinCode: 'KTR852' }] } }));
+      await go(`${base}/study`, '.tiles')(page);
+      await page.locator('.remote-go').click();
+      const ask = page.locator('dialog .btn:not(.primary)');
+      if (await ask.count()) {
+        await ask.last().click();
+      }
+      await page.locator('.remote-big').waitFor();
+    } },
     { name: 'researcher-edit', open: async (page) => {
       await go(`${base}/study`, '.tiles')(page);
       await page.locator('tr', { has: page.locator('td[data-status="Completed"]') }).first().locator('button:not(.danger-outline)').last().click();

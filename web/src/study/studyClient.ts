@@ -201,7 +201,7 @@ export const startStudySession = (participant: string, conditions: StudyConditio
   send<{ sessionId: string }>('/api/study/sessions', { method: 'POST', body: JSON.stringify({ participant, conditions }) });
 
 export const startManySessions = (count: number, conditions: StudyCondition[]) =>
-  send<{ opened: number }>('/api/study/sessions/many', { method: 'POST', body: JSON.stringify({ count, conditions }) });
+  send<{ opened: number; codes?: { id: string; participant: string; joinCode: string }[] }>('/api/study/sessions/many', { method: 'POST', body: JSON.stringify({ count, conditions }) });
 
 export const joinSession = (code: string) => send<{ sessionId: string }>(`/api/study/join/${encodeURIComponent(code)}`);
 
@@ -213,7 +213,10 @@ export const choosePassword = (password: string) => send<void>('/api/study/passw
 
 export const fetchMembers = () => send<Member[]>('/api/study/members');
 
-export type StudyVisitKind = 'SignedIn' | 'CameBack' | 'Registered' | 'Waiting' | 'WrongPassword' | 'DownloadedCsv' | 'DownloadedBackup' | 'DownloadedAnalysis' | 'ChangedPassword' | 'ChangedName';
+export type StudyVisitKind = 'SignedIn' | 'CameBack' | 'Registered' | 'Waiting' | 'WrongPassword' | 'DownloadedCsv' | 'DownloadedBackup' | 'DownloadedAnalysis' | 'ChangedPassword' | 'ChangedName' | 'SignedOut' | 'Opened';
+
+/** The parts of the researcher's screen the server writes down, and the two guides. */
+export type StudyPlace = 'about' | 'people' | 'experts' | 'report' | 'members' | 'visits' | 'profile' | 'guide' | 'nurse-guide';
 
 /** `account` is empty for the admin and null for a name nobody has. */
 export interface StudyVisit {
@@ -223,14 +226,20 @@ export interface StudyVisit {
   name: string | null;
   detail: string | null;
   times: number;
+  /** For a sign-in or a coming back: the last moment of that stay. */
+  until?: string | null;
 }
 
 export interface StudyVisits {
-  last: { account: string; name: string; at: string }[];
+  /** `minutes`: all their stays in the list together. */
+  last: { account: string; name: string; at: string; minutes?: number }[];
   all: StudyVisit[];
 }
 
 export const fetchVisits = () => send<StudyVisits>('/api/study/visits');
+
+/** Where somebody inside went; a lost note is no reason to bother anybody. */
+export const tellPlace = (place: StudyPlace) => send<void>('/api/study/me/place', { method: 'POST', body: JSON.stringify({ place }) }).catch(() => undefined);
 
 export const giveRole = (id: string, role: MemberRole) =>
   send<void>(`/api/study/members/${encodeURIComponent(id)}`, { method: 'POST', body: JSON.stringify({ role }) });

@@ -343,7 +343,102 @@
 }
 
 .visits-last li {
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  align-items: center;
+}
+
+.visits-last li[data-chosen] {
+  background: var(--accent-soft);
+}
+
+.visit-total {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.visits-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* The way for a nurse on her own phone: the first thing on the page, three numbered steps and one button. */
+.remote-code {
+  border: 2px solid var(--accent);
+  background: linear-gradient(var(--accent-soft), var(--panel) 70%);
+}
+
+.remote-steps {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+
+.remote-steps li {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  counter-increment: step;
+}
+
+.remote-steps li::before {
+  content: counter(step);
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-solid);
+  font-weight: 700;
+}
+
+.remote-go {
+  min-height: 48px;
+  padding-inline: 28px;
+  font-size: 1.05rem;
+}
+
+.remote-made {
+  margin-top: 16px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+}
+
+.remote-made dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 32px;
+  margin: 0 0 12px;
+}
+
+.remote-made dt {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.remote-made dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.remote-big {
+  font-size: 2.2rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--accent);
+}
+
+.remote-link {
+  flex-basis: 100%;
 }
 
 .visits time,
@@ -366,7 +461,8 @@
 }
 
 @media (max-width: 700px) {
-  .visits li {
+  .visits li,
+  .visits-last li {
     grid-template-columns: minmax(0, 1fr);
   }
 }

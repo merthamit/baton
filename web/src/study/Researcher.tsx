@@ -14,7 +14,7 @@ import { Report } from './Report';
 import { goPlace, placeNow } from './back';
 import type { Door } from './SignIn';
 import { Visits } from './Visits';
-import { fetchStudy, refusalOf, signOut, type StudyAnalysis, type StudyOverview } from './studyClient';
+import { fetchStudy, refusalOf, signOut, tellPlace, type StudyAnalysis, type StudyOverview } from './studyClient';
 
 const refreshMs = 15_000;
 const aboutRead = 'baton.aboutRead';
@@ -34,6 +34,12 @@ interface ResearcherProps {
   onSignIn?: (door: Door) => void;
   onKnown?: (who: SignedIn | undefined) => void;
 }
+
+/** The tabs this person may open. */
+const tabsOf = (overview: StudyOverview) => {
+  const viewer = overview.role === 'Viewer';
+  return tabs.filter((x) => (x === 'members' ? overview.online && overview.role === 'Admin' : x === 'profile' ? overview.closed : x === 'visits' ? overview.closed && overview.role === 'Admin' : !viewer || x === 'about' || x === 'report'));
+};
 
 /** The researcher's screen: participants, expert answers and the report. It keeps itself up to date. */
 export function Researcher({ onOpen, onRemote, onSignIn, onKnown }: ResearcherProps) {
@@ -83,6 +89,13 @@ export function Researcher({ onOpen, onRemote, onSignIn, onKnown }: ResearcherPr
   const closed = overview?.closed === true;
   const online = overview?.online === true;
   const name = overview?.name ?? '';
+  // Which part somebody opened, for the admin's list of visits; only where people sign in.
+  const shownTab = overview ? (tabsOf(overview).includes(chosen) ? chosen : 'about') : null;
+  useEffect(() => {
+    if (closed && shownTab) {
+      void tellPlace(shownTab);
+    }
+  }, [closed, shownTab]);
   useEffect(() => {
     onKnown?.(closed ? { online, name } : undefined);
   }, [onKnown, closed, online, name]);
@@ -102,7 +115,7 @@ export function Researcher({ onOpen, onRemote, onSignIn, onKnown }: ResearcherPr
   }
 
   const viewer = overview.role === 'Viewer';
-  const mine = tabs.filter((x) => (x === 'members' ? overview.online && overview.role === 'Admin' : x === 'profile' ? overview.closed : x === 'visits' ? overview.closed && overview.role === 'Admin' : !viewer || x === 'about' || x === 'report'));
+  const mine = tabsOf(overview);
   const tab = mine.includes(chosen) ? chosen : 'about';
 
   // The computer goes to the nurse now: first it forgets who signed in.
@@ -167,11 +180,11 @@ export function Researcher({ onOpen, onRemote, onSignIn, onKnown }: ResearcherPr
         </p>
         <p className="guide-links small no-print">
           {!viewer && (
-            <a href="/arastirmaci-kilavuzu.html" target="_blank" rel="noreferrer">
+            <a href="/arastirmaci-kilavuzu.html" target="_blank" rel="noreferrer" onClick={() => overview.closed && void tellPlace('guide')}>
               {text.guideLink}
             </a>
           )}
-          <a href="/hemsire-kilavuzu.html" target="_blank" rel="noreferrer">
+          <a href="/hemsire-kilavuzu.html" target="_blank" rel="noreferrer" onClick={() => overview.closed && void tellPlace('nurse-guide')}>
             {text.guideNurse}
           </a>
         </p>

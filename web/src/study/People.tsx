@@ -6,6 +6,7 @@ import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { Tablets } from './Blister';
 import { EditSession } from './EditSession';
 import { FileButton } from './FileButton';
+import { RemoteCode } from './RemoteCode';
 import {
   backupUrl,
   deleteStudySession,
@@ -156,6 +157,7 @@ export function People({ overview, onOpen, onChanged }: PeopleProps) {
           {text.notApproved}
         </p>
       )}
+      <RemoteCode address={address} conditions={conditions} careful={careful} onChanged={onChanged} />
       <dl className="tiles">
         <div className="wide">
           <dt>{text.finished}</dt>

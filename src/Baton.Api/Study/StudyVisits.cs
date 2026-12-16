@@ -23,15 +23,22 @@ public enum StudyVisitKind
 
     /// <summary>The detail is the name of before.</summary>
     ChangedName,
+
+    /// <summary>Signed out with the button. Closing the page says nothing, so a visit can also just stop.</summary>
+    SignedOut,
+
+    /// <summary>Opened a part of the researcher's screen; the detail is which one of <see cref="StudyVisits.Places"/>.</summary>
+    Opened,
 }
 
 /// <param name="Account">Empty for the admin; null when a wrong password came with a name nobody has.</param>
 /// <param name="Name">The name of the account. A name nobody has is not kept: people also type their password there.</param>
 /// <param name="Times">Wrong passwords in a row are one line.</param>
-public sealed record StudyVisit(DateTimeOffset At, StudyVisitKind Kind, string? Account, string? Name, string? Detail = null, int Times = 1);
+/// <param name="Until">For a sign-in or a coming back: the last moment of that stay the open page was seen.</param>
+public sealed record StudyVisit(DateTimeOffset At, StudyVisitKind Kind, string? Account, string? Name, string? Detail = null, int Times = 1, DateTimeOffset? Until = null);
 
-/// <summary>When somebody was last here.</summary>
-public sealed record StudyLastVisit(string Account, string Name, DateTimeOffset At);
+/// <summary>When somebody was last here, and how many minutes all their stays in the list add up to.</summary>
+public sealed record StudyLastVisit(string Account, string Name, DateTimeOffset At, int Minutes = 0);
 
 public sealed record StudyVisitList(IReadOnlyList<StudyLastVisit> Last, IReadOnlyList<StudyVisit> All);
 
@@ -42,6 +49,10 @@ public sealed record StudyVisitList(IReadOnlyList<StudyLastVisit> Last, IReadOnl
 public sealed class StudyVisits
 {
     public const int Most = 1000;
+
+    /// <summary>The parts of the researcher's screen, and the two guides beside it.</summary>
+    public static readonly IReadOnlySet<string> Places = new HashSet<string>(StringComparer.Ordinal) { "about", "people", "experts", "report", "members", "visits", "profile", "guide", "nurse-guide" };
+
     private static readonly TimeSpan Pause = TimeSpan.FromMinutes(30);
     private static readonly TimeSpan SameTry = TimeSpan.FromHours(1);
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
@@ -72,7 +83,7 @@ public sealed class StudyVisits
         {
             lock (gate)
             {
-                return new(last.Values.OrderByDescending(v => v.At).ToList(), all.AsEnumerable().Reverse().ToList());
+                return new(last.Values.OrderByDescending(v => v.At).Select(v => v with { Minutes = MinutesOf(v.Account) }).ToList(), all.AsEnumerable().Reverse().ToList());
             }
         }
     }
@@ -91,6 +102,11 @@ public sealed class StudyVisits
                 all.RemoveAt(same);
             }
 
+            if (kind is not (StudyVisitKind.SignedIn or StudyVisitKind.CameBack) && account is not null)
+            {
+                Stretch(account, now);
+            }
+
             all.Add(visit);
             all.RemoveRange(0, Math.Max(0, all.Count - Most));
             Remember(visit);
@@ -107,6 +123,11 @@ public sealed class StudyVisits
             if (last.TryGetValue(account, out var before) && now - before.At < Pause)
             {
                 last[account] = new(account, name, now);
+                if (Stretch(account, now))
+                {
+                    Save(); // about once a minute, so that a restart keeps how long the stay was
+                }
+
                 return;
             }
 
@@ -114,11 +135,48 @@ public sealed class StudyVisits
         }
     }
 
+    /// <summary>A part of the screen was opened. The same part twice in a row is one line.</summary>
+    public void Went(string account, string name, string place)
+    {
+        lock (gate)
+        {
+            Seen(account, name);
+            var before = all.FindLast(v => v.Account == account);
+            if (before is not { Kind: StudyVisitKind.Opened } || before.Detail != place)
+            {
+                Add(StudyVisitKind.Opened, account, name, place);
+            }
+        }
+    }
+
+    /// <summary>Signed out: the stay ends now.</summary>
+    public void Left(string account, string name) => Add(StudyVisitKind.SignedOut, account, name);
+
+    /// <summary>The stay of this account goes on until now; true when that passes into a new minute.</summary>
+    private bool Stretch(string account, DateTimeOffset now)
+    {
+        var i = all.FindLastIndex(v => v.Account == account && v.Kind is StudyVisitKind.SignedIn or StudyVisitKind.CameBack);
+        if (i < 0 || now <= (all[i].Until ?? all[i].At))
+        {
+            return false;
+        }
+
+        var stay = all[i];
+        var minute = (int)((stay.Until ?? stay.At) - stay.At).TotalMinutes;
+        all[i] = stay with { Until = now };
+        return (int)(now - stay.At).TotalMinutes != minute;
+    }
+
+    private int MinutesOf(string account) =>
+        (int)all.Where(v => v.Account == account && v.Kind is StudyVisitKind.SignedIn or StudyVisitKind.CameBack)
+            .Sum(v => ((v.Until ?? v.At) - v.At).TotalMinutes);
+
     private void Remember(StudyVisit visit)
     {
         if (visit is { Account: { } account, Name: { } name } && visit.Kind is not (StudyVisitKind.WrongPassword or StudyVisitKind.Waiting or StudyVisitKind.Registered))
         {
-            last[account] = new(account, name, visit.At);
+            var at = visit.Until is { } until && until > visit.At ? until : visit.At;
+            last[account] = new(account, name, last.TryGetValue(account, out var before) && before.At > at ? before.At : at);
         }
     }
 

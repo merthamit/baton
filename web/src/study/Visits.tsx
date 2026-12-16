@@ -14,6 +14,7 @@ export function Visits({ online }: { online: boolean }) {
   const [visits, setVisits] = useState<StudyVisits | null>(null);
   const [failed, setFailed] = useState(false);
   const [all, setAll] = useState(false);
+  const [only, setOnly] = useState<string | null>(null); // one account, to follow one person's visit
 
   useEffect(() => {
     let gone = false;
@@ -43,7 +44,12 @@ export function Visits({ online }: { online: boolean }) {
     return `${days === 0 ? text.visitToday : days === 1 ? text.visitYesterday : at.toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' })} ${clock}`;
   };
   const who = (v: { account: string | null; name: string | null }) => (v.account === null ? text.visitUnknown : v.account === '' ? (online ? text.visitAdmin : text.visitDesk) : v.name);
-  const what = (v: StudyVisit) => text.visitKinds[v.kind](v.detail, v.times);
+  const stayed = (v: StudyVisit) => (v.until ? Math.floor((Date.parse(v.until) - Date.parse(v.at)) / 60_000) : 0);
+  const what = (v: StudyVisit) => {
+    const minutes = stayed(v);
+    return `${text.visitKinds[v.kind](v.detail, v.times)}${minutes >= 1 ? ` · ${text.visitStayed(text.visitSpan(minutes))}` : ''}`;
+  };
+  const lines = visits ? visits.all.filter((v) => only === null || v.account === only) : [];
 
   return (
     <section className="study-card">
@@ -59,15 +65,26 @@ export function Visits({ online }: { online: boolean }) {
           <h3>{text.visitsLast}</h3>
           <ul className="visits-last">
             {visits.last.map((v) => (
-              <li key={v.account}>
+              <li key={v.account} data-chosen={only === v.account || undefined}>
                 <strong>{who(v)}</strong>
                 {Date.now() - Date.parse(v.at) < hereMs ? <span className="visit-here">{text.visitHere}</span> : <time dateTime={v.at}>{when(v.at)}</time>}
+                {(v.minutes ?? 0) >= 1 && <span className="visit-total">{text.visitTotal(text.visitSpan(v.minutes!))}</span>}
+                <button type="button" className="btn visit-only" aria-pressed={only === v.account} onClick={() => setOnly(only === v.account ? null : v.account)}>
+                  {text.visitOnly(who(v) ?? '')}
+                </button>
               </li>
             ))}
           </ul>
-          <h3>{text.visitsAll}</h3>
+          <div className="visits-head">
+            <h3>{only === null ? text.visitsAll : `${text.visitsAll} · ${who(visits.last.find((v) => v.account === only) ?? { account: only, name: '' })}`}</h3>
+            {only !== null && (
+              <button type="button" className="btn" onClick={() => setOnly(null)}>
+                {text.visitEverybody}
+              </button>
+            )}
+          </div>
           <ul className="visits">
-            {(all ? visits.all : visits.all.slice(0, first)).map((v, i) => (
+            {(all ? lines : lines.slice(0, first)).map((v, i) => (
               <li key={`${v.at}-${i}`} data-wrong={v.kind === 'WrongPassword' || undefined}>
                 <time dateTime={v.at}>{when(v.at)}</time>
                 <strong>{who(v)}</strong>
@@ -75,9 +92,9 @@ export function Visits({ online }: { online: boolean }) {
               </li>
             ))}
           </ul>
-          {!all && visits.all.length > first && (
+          {!all && lines.length > first && (
             <button type="button" className="btn" onClick={() => setAll(true)}>
-              {text.visitsMore(visits.all.length)}
+              {text.visitsMore(lines.length)}
             </button>
           )}
         </>

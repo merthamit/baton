@@ -64,6 +64,11 @@ public sealed record StudySessionView(
 
 public sealed record StudyStartManyRequest(int Count, IReadOnlyList<StudyCondition>? Conditions);
 
+/// <summary>A code made for a nurse who joins from her own device.</summary>
+public sealed record StudyMadeCode(string Id, string Participant, string JoinCode);
+
+public sealed record StudyPlaceRequest(string? Place);
+
 /// <param name="Booklet">Which booklet the session answers, from 1.</param>
 /// <param name="Begun">The participant has agreed to take part; before that the session is only a prepared code.</param>
 /// <param name="Current">Started with this version of the case file. Only these are in the report and the export.</param>
@@ -221,6 +226,17 @@ public static class StudyEndpoints
         seen.MapPost("/me/name", (StudySignInRequest body, HttpContext context) =>
             door.Closed ? Done(door.Rename(body.Name, context)) : Results.NotFound());
 
+        seen.MapPost("/me/place", (StudyPlaceRequest body, HttpContext context) =>
+        {
+            if (body.Place is not { } place || !StudyVisits.Places.Contains(place))
+            {
+                return Refused(new("bad-place", "No such part of the screen."));
+            }
+
+            door.Went(context, place);
+            return Results.NoContent();
+        });
+
         admin.MapGet("/members", (StudyAccounts accounts) => Results.Ok(accounts.All));
 
         admin.MapGet("/visits", (StudyVisits visits) => Results.Ok(visits.List));
@@ -251,7 +267,7 @@ public static class StudyEndpoints
         here.MapPost("/sessions/many", (StudyStartManyRequest body, StudyStore store) =>
         {
             var (opened, refusal) = store.StartMany(body.Count, body.Conditions ?? []);
-            return refusal is null ? Results.Ok(new { opened = opened.Count }) : Refused(refusal);
+            return refusal is null ? Results.Ok(new { opened = opened.Count, codes = opened.Select(s => new StudyMadeCode(s.Id, s.Code, s.JoinCode)).ToList() }) : Refused(refusal);
         });
 
         here.MapGet("/backup.zip", (HttpContext context, StudyDefinition study, StudyStore store, TimeProvider time) =>

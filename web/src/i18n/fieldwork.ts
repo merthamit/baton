@@ -1,6 +1,9 @@
 import type { StudyVisitKind } from '../study/studyClient';
 import type { Lang } from './LanguageProvider';
 
+const trPlaces: Record<string, string> = { about: 'Baton nedir', people: 'Katılımcılar', experts: 'Uzmanlar', report: 'Rapor', members: 'Üyeler', visits: 'Girişler', profile: 'Profilim', guide: 'Araştırmacı kılavuzu', 'nurse-guide': 'Hemşire kılavuzu' };
+const enPlaces: Record<string, string> = { about: 'What is Baton', people: 'Participants', experts: 'Experts', report: 'Report', members: 'Members', visits: 'Visits', profile: 'Profile', guide: 'Researcher guide', 'nurse-guide': 'Nurse guide' };
+
 const tr = {
   // joining on another device
   back: 'Geri',
@@ -92,6 +95,12 @@ const tr = {
   visitAdmin: 'Yönetici',
   visitDesk: 'Araştırmacı',
   visitUnknown: 'Kayıtlı olmayan bir ad',
+  visitSpan: (m: number) => (m < 60 ? `${m} dk` : `${Math.floor(m / 60)} sa${m % 60 ? ` ${m % 60} dk` : ''}`),
+  visitTotal: (span: string) => `toplam ${span}`,
+  visitStayed: (span: string) => `${span} kaldı`,
+  visitOnly: (name: string) => `Yalnız ${name}`,
+  visitEverybody: 'Herkes',
+  visitPlaces: trPlaces,
   visitKinds: {
     SignedIn: () => 'Şifresiyle girdi',
     CameBack: () => 'Siteye geri döndü',
@@ -103,6 +112,8 @@ const tr = {
     DownloadedAnalysis: () => 'Analiz tablolarını indirdi',
     ChangedPassword: () => 'Şifresini değiştirdi',
     ChangedName: (before) => `Adını değiştirdi (eskiden: ${before ?? ''})`,
+    SignedOut: () => 'Çıkış yaptı',
+    Opened: (place) => `Açtı: ${trPlaces[place ?? ''] ?? place ?? ''}`,
   } as Record<StudyVisitKind, (detail: string | null, times: number) => string>,
 
   // researcher: overview
@@ -142,6 +153,25 @@ const tr = {
   slipNote: 'Adresi tarayıcıya yazın, giriş kodunu girin. Yarıda bırakırsanız aynı kodla devam edersiniz.',
   addressTitle: 'Tablet ve telefonlar için adres',
   addressOff: 'Şu an yalnız bu bilgisayar açabilir. Tablet ve telefon için Baton’u “Tabletlere de açık başlat” dosyasıyla açın.',
+  // a code for a nurse on her own phone
+  remoteTitle: 'Hemşire kendi telefonundan girsin',
+  remoteSteps: [
+    '“Kod oluştur”a basın. Hemşireye özel 6 harfli bir kod çıkar.',
+    '“Mesajı kopyala” ya da “WhatsApp’ta gönder” ile linki hemşireye yollayın.',
+    'Hemşire linke dokunur, kodu kendiliğinden yazılmış bulur ve “Başla”ya basar.',
+  ],
+  remoteGo: 'Kod oluştur',
+  remoteAgain: 'Bir kod daha',
+  remoteCode: 'Giriş kodu',
+  remoteWho: 'Hemşire kodu',
+  remoteLink: 'Link',
+  remoteCopy: 'Mesajı kopyala',
+  remoteCopied: 'Kopyalandı. Şimdi mesaja yapıştırın.',
+  remoteWhatsApp: 'WhatsApp’ta gönder',
+  remoteMessage: (link: string, code: string) =>
+    `Merhaba, Baton çalışmasına katılmak için bu linki açın: ${link}\nGiriş kodunuz: ${code}\nYaklaşık bir saat sürer. Yarıda bırakırsanız aynı linkle kaldığınız yerden devam edersiniz.`,
+  remoteNote: 'Her kod tek kişiliktir. Yarıda kalırsa hemşire aynı linkle kaldığı yerden devam eder. Kodlar aşağıdaki tabloda da durur.',
+  remoteOff: 'Telefonlar şu an bu bilgisayara ulaşamaz. Kod yine de çıkar ama hemşire aynı ağda değilse giremez.',
   refusedCount: 'Bir seferde 1 ile 100 arasında kod açılabilir.',
 
   // researcher: balance and list
@@ -415,6 +445,12 @@ const en: typeof tr = {
   visitAdmin: 'Admin',
   visitDesk: 'Researcher',
   visitUnknown: 'A name nobody has',
+  visitSpan: (m: number) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`),
+  visitTotal: (span) => `${span} in all`,
+  visitStayed: (span) => `stayed ${span}`,
+  visitOnly: (name) => `Only ${name}`,
+  visitEverybody: 'Everybody',
+  visitPlaces: enPlaces,
   visitKinds: {
     SignedIn: () => 'Signed in',
     CameBack: () => 'Came back',
@@ -426,6 +462,8 @@ const en: typeof tr = {
     DownloadedAnalysis: () => 'Downloaded the tables of the analysis',
     ChangedPassword: () => 'Changed the password',
     ChangedName: (before) => `Changed the name (before: ${before ?? ''})`,
+    SignedOut: () => 'Signed out',
+    Opened: (place) => `Opened: ${enPlaces[place ?? ''] ?? place ?? ''}`,
   },
 
   finished: 'finished',
@@ -462,6 +500,24 @@ const en: typeof tr = {
   slipNote: 'Type the address into a browser and enter the code. If you stop, the same code takes you back.',
   addressTitle: 'Address for tablets and phones',
   addressOff: 'Only this computer can open the study now. For tablets and phones, start Baton so that the local network can reach it.',
+  remoteTitle: 'A nurse joins from her own phone',
+  remoteSteps: [
+    'Press “Make a code”. A 6-character code for one nurse appears.',
+    'Send her the link with “Copy the message” or “Send on WhatsApp”.',
+    'She taps the link, finds the code filled in and presses “Start”.',
+  ],
+  remoteGo: 'Make a code',
+  remoteAgain: 'Another code',
+  remoteCode: 'Entry code',
+  remoteWho: 'Participant code',
+  remoteLink: 'Link',
+  remoteCopy: 'Copy the message',
+  remoteCopied: 'Copied. Now paste it into a message.',
+  remoteWhatsApp: 'Send on WhatsApp',
+  remoteMessage: (link, code) =>
+    `Hello, to take part in the Baton study open this link: ${link}\nYour entry code: ${code}\nIt takes about an hour. If you stop halfway, the same link takes you back to where you were.`,
+  remoteNote: 'Each code is for one person. If she stops halfway, the same link takes her back. The codes also stay in the table below.',
+  remoteOff: 'Phones cannot reach this computer now. The code is made, but a nurse outside this network cannot use it.',
   refusedCount: 'Open 1 to 100 codes at a time.',
 
   balanceTitle: 'Balance',

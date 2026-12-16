@@ -256,7 +256,23 @@ public sealed class StudyDoor : IDisposable
     public void SignOut(HttpContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
+        if (Closed && Holder(context.Request.Cookies[Cookie]) != StudyVisitor.Nobody)
+        {
+            var (account, name) = Visitor(context);
+            visits.Left(account, name);
+        }
+
         context.Response.Cookies.Delete(Cookie, Options(null, Online));
+    }
+
+    /// <summary>Somebody inside opened a part of the screen; the place has been checked.</summary>
+    public void Went(HttpContext context, string place)
+    {
+        if (Closed)
+        {
+            var (account, name) = Visitor(context);
+            visits.Went(account, name, place);
+        }
     }
 
     /// <summary>Registering hashes a password, so it waits in the same line as a guess.</summary>
