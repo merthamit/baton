@@ -250,7 +250,17 @@ export const changePassword = (current: string, next: string) => send<void>('/ap
 
 export const changeName = (name: string) => send<void>('/api/study/me/name', { method: 'POST', body: JSON.stringify({ name }) });
 
-export const signOut = () => send<void>('/api/study/sign-out', { method: 'POST' });
+/** The other tabs of this browser hear of a sign-out and leave the researcher's screen too. */
+export const studyChannel = 'baton-study';
+
+export const signOut = () =>
+  send<void>('/api/study/sign-out', { method: 'POST' }).then(() => {
+    if (typeof BroadcastChannel !== 'undefined') {
+      const others = new BroadcastChannel(studyChannel);
+      others.postMessage('signed-out');
+      others.close();
+    }
+  });
 
 export const backupUrl = '/api/study/backup.zip';
 

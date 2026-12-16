@@ -93,7 +93,8 @@ public sealed class StudyVisits
         lock (gate)
         {
             var now = time.GetUtcNow();
-            var same = kind == StudyVisitKind.WrongPassword
+            // Trying again and again is one line, so that it cannot push the real history out of the list.
+            var same = kind is StudyVisitKind.WrongPassword or StudyVisitKind.Waiting
                 ? all.FindLastIndex(v => v.Kind == kind && v.Account == account && now - v.At < SameTry)
                 : -1;
             var visit = new StudyVisit(now, kind, account, name, detail, same < 0 ? 1 : all[same].Times + 1);

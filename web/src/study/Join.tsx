@@ -5,12 +5,13 @@ import { useT } from '../i18n/LanguageProvider';
 import { Tablets } from './Blister';
 import { SignIn, type Door } from './SignIn';
 import { Split } from './Split';
+import { isLeft, joinedWith } from './left';
 import { joinSession } from './studyClient';
 
 /** The entry code a researcher put in the link (`?kod=`), so that the nurse only presses Start. */
 export function linkCode(search: string): string | undefined {
   const code = (new URLSearchParams(search).get('kod') ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-  return code.length === 6 ? code : undefined;
+  return code.length === 6 && !isLeft(code) ? code : undefined;
 }
 
 /** What somebody of the research team came for. */
@@ -40,7 +41,9 @@ export function Join({ onOpen, door, onSignedIn, team }: JoinProps) {
     setBusy(true);
     setError(null);
     try {
-      onOpen((await joinSession(clean)).sessionId);
+      const { sessionId } = await joinSession(clean);
+      joinedWith(sessionId, clean);
+      onOpen(sessionId);
     } catch (e) {
       setError(e instanceof ApiError && e.status === 404 ? text.joinWrong : door === 'web' ? text.webOffline : text.joinOffline);
       setBusy(false);

@@ -7,6 +7,7 @@ import { ThemeToggle } from '../ui/ThemeToggle';
 import { comesByAddress, goPlace, placeNow } from './back';
 import { BarMenu, gearIcon } from './BarMenu';
 import { Join, linkCode, type TeamWay } from './Join';
+import { isLeft, leave, reopen } from './left';
 import { Opening } from './Opening';
 import { Participant } from './Participant';
 import { Researcher, type SignedIn } from './Researcher';
@@ -25,6 +26,12 @@ export function readSession(search: string): string | undefined {
   return id && sessionPattern.test(id) ? id : undefined;
 }
 
+/** The session in the address, unless it was left in this tab. */
+const openable = (search: string) => {
+  const id = readSession(search);
+  return id && !isLeft(id) ? id : undefined;
+};
+
 /**
  * Study mode (WP2) at /study: its own page with no board, modes or live feed. Without ?session= it is the researcher's
  * screen; with it, the participant's flow. The researcher opens a session in the same tab and hands the device over.
@@ -33,7 +40,7 @@ export function readSession(search: string): string | undefined {
  */
 export function StudyApp() {
   const { t, lang } = useT();
-  const [session, setSession] = useState(() => readSession(window.location.search));
+  const [session, setSession] = useState(() => openable(window.location.search));
 
   const [leaving, setLeaving] = useState<'out' | 'asking' | 'deleted' | null>(null);
   const [over, setOver] = useState(false);
@@ -41,7 +48,7 @@ export function StudyApp() {
   // A link with a code is always for a nurse, also on a computer where somebody of the team is signed in.
   const [remote, setRemote] = useState<'tablet' | Door | null>(() => (linkCode(window.location.search) ? 'tablet' : null));
   // A nurse who came with a code in the link goes straight to the code page.
-  const [opening, setOpening] = useState(() => readSession(window.location.search) === undefined && linkCode(window.location.search) === undefined && (comesByAddress() || !placeNow().inside));
+  const [opening, setOpening] = useState(() => openable(window.location.search) === undefined && linkCode(window.location.search) === undefined && (comesByAddress() || !placeNow().inside));
   const [team, setTeam] = useState<TeamWay | undefined>();
   const [known, setKnown] = useState<SignedIn | undefined>();
   const goRemote = useCallback(() => setRemote('tablet'), []);
@@ -58,7 +65,7 @@ export function StudyApp() {
 
   useEffect(() => {
     const back = () => {
-      const id = readSession(window.location.search);
+      const id = openable(window.location.search);
       setSession(id);
       setOpening(id === undefined && !placeNow().inside);
       setLeaving(null);
@@ -74,6 +81,11 @@ export function StudyApp() {
   }, [own, t]);
 
   const go = (id?: string) => {
+    if (id) {
+      reopen(id);
+    } else if (session) {
+      leave(session); // the next nurse on this tablet cannot go back into it
+    }
     goPlace({ inside: true }, id ? `${window.location.pathname}?session=${id}` : window.location.pathname);
     setSession(id);
     setLeaving(null);

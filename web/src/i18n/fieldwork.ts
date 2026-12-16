@@ -123,7 +123,7 @@ const tr = {
   withdrew: 'çekilen',
   approvedTitle: 'Uzman onayı',
   approved: (n: number, total: number) =>
-    n === 0 ? `Bekliyor: ${total} vakanın hiçbiri henüz onaylı değil` : n < total ? `${total} vakanın ${n} tanesi onaylı` : `${total} vakanın hepsi onaylı`,
+    n === 0 ? `${total} vakanın hiçbiri henüz onaylı değil` : n < total ? `${total} vakanın ${n} tanesi onaylı` : `${total} vakanın hepsi onaylı`,
   notApproved: 'Vakaların doğru cevapları henüz uzman onaylı değil. Gerçek katılımcıdan önce Uzmanlar sekmesini tamamlayın: ilk cevaptan sonra doğru cevaplar kilitlenir.',
   backupTitle: 'Yedek',
   backupLost: (sessions: number, experts: number, file: string) =>
@@ -169,7 +169,7 @@ const tr = {
   remoteCopied: 'Kopyalandı. Şimdi mesaja yapıştırın.',
   remoteWhatsApp: 'WhatsApp’ta gönder',
   remoteMessage: (link: string, code: string) =>
-    `Merhaba, Baton çalışmasına katılmak için bu linki açın: ${link}\nGiriş kodunuz: ${code}\nYaklaşık bir saat sürer. Yarıda bırakırsanız aynı linkle kaldığınız yerden devam edersiniz.`,
+    `Merhaba, Baton çalışmasına katılmak için bu linki açın: ${link}\nGiriş kodunuz: ${code}\nYarıda bırakırsanız aynı linkle kaldığınız yerden devam edersiniz.`,
   remoteNote: 'Her kod tek kişiliktir. Yarıda kalırsa hemşire aynı linkle kaldığı yerden devam eder. Kodlar aşağıdaki tabloda da durur.',
   remoteOff: 'Telefonlar şu an bu bilgisayara ulaşamaz. Kod yine de çıkar ama hemşire aynı ağda değilse giremez.',
   refusedCount: 'Bir seferde 1 ile 100 arasında kod açılabilir.',
@@ -471,7 +471,7 @@ const en: typeof tr = {
   prepared: 'codes ready',
   withdrew: 'withdrawn',
   approvedTitle: 'Expert approval',
-  approved: (n, total) => (n === 0 ? `Waiting: none of the ${total} cases is approved yet` : n < total ? `${n} of ${total} cases approved` : `All ${total} cases approved`),
+  approved: (n, total) => (n === 0 ? `none of the ${total} cases is approved yet` : n < total ? `${n} of ${total} cases approved` : `All ${total} cases approved`),
   notApproved: 'The right answers of the cases are not approved by experts yet. Finish the Experts tab before a real participant: the first answer locks them.',
   backupTitle: 'Backup',
   backupLost: (sessions, experts, file) =>
@@ -515,7 +515,7 @@ const en: typeof tr = {
   remoteCopied: 'Copied. Now paste it into a message.',
   remoteWhatsApp: 'Send on WhatsApp',
   remoteMessage: (link, code) =>
-    `Hello, to take part in the Baton study open this link: ${link}\nYour entry code: ${code}\nIt takes about an hour. If you stop halfway, the same link takes you back to where you were.`,
+    `Hello, to take part in the Baton study open this link: ${link}\nYour entry code: ${code}\nIf you stop halfway, the same link takes you back to where you were.`,
   remoteNote: 'Each code is for one person. If she stops halfway, the same link takes her back. The codes also stay in the table below.',
   remoteOff: 'Phones cannot reach this computer now. The code is made, but a nurse outside this network cannot use it.',
   refusedCount: 'Open 1 to 100 codes at a time.',

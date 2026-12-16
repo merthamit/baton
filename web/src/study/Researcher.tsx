@@ -14,7 +14,7 @@ import { Report } from './Report';
 import { goPlace, placeNow } from './back';
 import type { Door } from './SignIn';
 import { Visits } from './Visits';
-import { fetchStudy, refusalOf, signOut, tellPlace, type StudyAnalysis, type StudyOverview } from './studyClient';
+import { fetchStudy, refusalOf, signOut, studyChannel, tellPlace, type StudyAnalysis, type StudyOverview } from './studyClient';
 
 const refreshMs = 15_000;
 const aboutRead = 'baton.aboutRead';
@@ -77,7 +77,18 @@ export function Researcher({ onOpen, onRemote, onSignIn, onKnown }: ResearcherPr
   useEffect(() => {
     void load();
     const timer = setInterval(() => document.visibilityState === 'visible' && void load(), refreshMs);
-    return () => clearInterval(timer);
+    // A tab that comes forward, or a sign-out in another tab, asks at once: it never shows what its visitor may no longer see.
+    const shown = () => document.visibilityState === 'visible' && void load();
+    document.addEventListener('visibilitychange', shown);
+    const others = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel(studyChannel);
+    if (others) {
+      others.onmessage = () => void load();
+    }
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', shown);
+      others?.close();
+    };
   }, [load]);
 
   useEffect(() => {
@@ -202,7 +213,7 @@ export function Researcher({ onOpen, onRemote, onSignIn, onKnown }: ResearcherPr
           {text.madeUp}
         </p>
       )}
-      {tab === 'profile' ? <Profile key={overview.name} overview={overview} onChanged={load} /> : tab === 'visits' ? <Visits online={overview.online} /> : tab === 'members' ? <Members onChanged={load} /> : tab === 'about' ? <About overview={overview} onGo={open} /> : tab === 'report' ? <Report analysis={analysis} onAnalysis={setAnalysis} /> : tab === 'experts' ? <Experts online={overview.online} /> : <People overview={overview} onOpen={handOver} onChanged={load} />}
+      {tab === 'profile' ? <Profile overview={overview} onChanged={load} /> : tab === 'visits' ? <Visits online={overview.online} /> : tab === 'members' ? <Members onChanged={load} /> : tab === 'about' ? <About overview={overview} onGo={open} /> : tab === 'report' ? <Report analysis={analysis} onAnalysis={setAnalysis} /> : tab === 'experts' ? <Experts online={overview.online} /> : <People overview={overview} onOpen={handOver} onChanged={load} />}
     </div>
   );
 }

@@ -9,6 +9,7 @@ import { CaseScreen } from './CaseScreen';
 import { Checks } from './Checks';
 import { Closing } from './Closing';
 import { clearDrafts, draftKey, readDraft } from './draft';
+import { isLeft, joinedWith, leave, reopen } from './left';
 import { Questionnaires } from './Questionnaires';
 import { Researcher } from './Researcher';
 import { StudyApp } from './StudyApp';
@@ -260,6 +261,24 @@ describe('another device', () => {
     window.history.replaceState(null, '', '/');
   });
 
+  it('does not take the next nurse back into a session that was left on this tablet', async () => {
+    const id = 'b'.repeat(32);
+    server({ 'GET /api/study': () => answer(403, {}) });
+    joinedWith(id, 'KTR852');
+    leave(id);
+    window.history.replaceState({ inside: true, depth: 1 }, '', `/study?session=${id}`);
+    renderIn(<StudyApp />);
+    expect(await screen.findByLabelText('Entry code')).toHaveValue('');
+    cleanup();
+
+    window.history.replaceState(null, '', '/study?kod=KTR852'); // nor the link with her code
+    renderIn(<StudyApp />);
+    expect(await screen.findByLabelText('Entry code')).toHaveValue('');
+    reopen(id);
+    expect(isLeft(id) || isLeft('KTR852')).toBe(false);
+    window.history.replaceState(null, '', '/');
+  });
+
   it('says so when no session has the code', async () => {
     server({ 'GET /api/study': () => answer(403, {}) });
     window.history.replaceState({ inside: true, depth: 0 }, '', '/study');
@@ -422,6 +441,34 @@ describe('who may see what', () => {
     openApp();
     await userEvent.click(await screen.findByRole('button', { name: 'Report' }));
     await waitFor(() => expect(places).toEqual(['people', 'report']));
+  });
+
+  it('says the new name is saved', async () => {
+    let name = 'Some One';
+    server({
+      'GET /api/study': () => answer(200, { ...inside, role: 'Researcher', name }),
+      'POST /api/study/me/name': (init) => {
+        name = (JSON.parse(String(init?.body)) as { name: string }).name;
+        return answer(204);
+      },
+    });
+    openApp();
+    await userEvent.click(await screen.findByRole('button', { name: 'My profile' }));
+    const field = await screen.findByLabelText('Your name');
+    await userEvent.clear(field);
+    await userEvent.type(field, 'New Name');
+    await userEvent.click(screen.getByRole('button', { name: 'Save the name' }));
+    expect(await screen.findByText('Your name has changed.')).toBeInTheDocument();
+  });
+
+  it('leaves the researcher screen in every tab when somebody signs out in one', async () => {
+    let signedIn = true;
+    server({ 'GET /api/study': () => (signedIn ? answer(200, inside) : closed('sign-in')) });
+    openApp();
+    expect(await screen.findByRole('button', { name: 'Participants' })).toBeInTheDocument();
+    signedIn = false;
+    new BroadcastChannel('baton-study').postMessage('signed-out');
+    expect(await screen.findByLabelText('Entry code', {}, { timeout: 3000 })).toBeInTheDocument();
   });
 
   it('lets somebody change their password in the profile', async () => {

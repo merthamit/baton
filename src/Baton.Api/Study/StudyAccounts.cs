@@ -179,7 +179,7 @@ public sealed class StudyAccounts
     {
         lock (gate)
         {
-            if (all.All(a => a.Id != id))
+            if (!Enum.IsDefined(role) || all.All(a => a.Id != id))
             {
                 return false;
             }
@@ -217,11 +217,22 @@ public sealed class StudyAccounts
 
     private static bool IsName(string clean) => clean.Length is >= 3 and <= 60 && !clean.Any(char.IsControl);
 
-    private static string Clean(string? name) => string.Join(' ', (name ?? string.Empty).Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+    /// <summary>One way of writing: no invisible characters, any kind of space as one space.</summary>
+    private static string Clean(string? name)
+    {
+        var visible = new string((name ?? string.Empty).Normalize(System.Text.NormalizationForm.FormC)
+            .Where(c => char.GetUnicodeCategory(c) != System.Globalization.UnicodeCategory.Format).ToArray());
+        return string.Join(' ', visible.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+    }
 
     public static bool IsAdmin(string? name) => Clean(name) is var clean && (clean.Length == 0 || AdminNames.Any(a => Same(a, clean)));
 
-    private static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+    // İlknur, ilknur and ILKNUR are one name: the Turkish dotted and dotless i are one letter here, also in Işık and ışık.
+    private static bool Same(string a, string b) => string.Equals(Key(a), Key(b), StringComparison.Ordinal);
+
+    private static string Key(string name) =>
+        Clean(name).Normalize(System.Text.NormalizationForm.FormKC).Replace('İ', 'i').Replace('I', 'i').Replace('ı', 'i')
+            .ToLowerInvariant().Replace("\u0307", string.Empty, StringComparison.Ordinal);
 
     internal static string Hash(string password, byte[] salt) =>
         Convert.ToHexString(Rfc2898DeriveBytes.Pbkdf2(password, salt, Rounds, HashAlgorithmName.SHA256, 32));

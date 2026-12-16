@@ -9,6 +9,7 @@ afterEach(() => {
   cleanup();
   try {
     localStorage.clear();
+    sessionStorage.clear(); // what a tablet's tab remembers, such as the sessions left in it
   } catch {
     // storage may be unavailable in a test that replaces it
   }

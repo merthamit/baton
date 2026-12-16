@@ -385,6 +385,44 @@ public sealed class StudyDoorTests(WebApplicationFactory<Program> factory) : ICl
     }
 
     [Fact]
+    public void Names_match_whatever_way_the_Turkish_letters_and_spaces_are_typed()
+    {
+        var accounts = new StudyAccounts(Path.Combine(StudySamples.TempFolder(), "members.json"), new Clock());
+        Assert.Null(accounts.Register("İlknur Işık", "a-long-password"));
+        Assert.NotNull(accounts.Find("ilknur  ışık", "a-long-password"));
+        Assert.NotNull(accounts.Find("ILKNUR\u00A0IŞIK", "a-long-password"));
+        Assert.Equal("name-taken", accounts.Register("ilknur ışık", "another-password")?.Code);
+
+        foreach (var admin in new[] { "ADMİN", "Yönetici", "admin\u200B", "ad\u200Bmin" })
+        {
+            Assert.True(StudyAccounts.IsAdmin(admin), admin);
+            Assert.NotNull(accounts.Register(admin, "a-long-password"));
+        }
+    }
+
+    [Fact]
+    public void A_role_nobody_knows_is_refused()
+    {
+        var accounts = new StudyAccounts(Path.Combine(StudySamples.TempFolder(), "members.json"), new Clock());
+        accounts.Register("Some One", "a-long-password");
+        var id = accounts.Named("Some One")!.Id;
+        Assert.False(accounts.Give(id, (MemberRole)7));
+        Assert.True(accounts.Give(id, MemberRole.Viewer));
+    }
+
+    [Fact]
+    public void Somebody_waiting_who_tries_again_and_again_is_one_line()
+    {
+        var visits = Visits(StudySamples.TempFolder(), new Clock());
+        for (var i = 0; i < 2000; i++)
+        {
+            visits.Add(StudyVisitKind.Waiting, "w", "Waiting One");
+        }
+
+        Assert.Equal(2000, Assert.Single(visits.List.All).Times);
+    }
+
+    [Fact]
     public void A_stay_keeps_how_long_it_lasted_and_where_they_went()
     {
         var time = new Clock();
