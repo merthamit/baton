@@ -113,6 +113,19 @@ export function About({ overview, onGo }: { overview: StudyOverview; onGo: (tab:
         </ul>
       </section>
 
+      <section className="about-sources">
+        <h2>{text.sourcesTitle}</h2>
+        <p>{text.sourcesNote}</p>
+        <dl>
+          {text.sources.map((x) => (
+            <div key={x.what}>
+              <dt>{x.what}</dt>
+              <dd>{x.cite}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+
       <section>
         <h2>{text.nextTitle}</h2>
         <ol className="about-next">

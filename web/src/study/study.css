@@ -2989,3 +2989,20 @@ dialog.case-look {
   max-width: 60ch;
   font-weight: 600;
 }
+
+/* Where each part comes from: one row per source, the name over its reference. */
+.about-sources dl {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+}
+
+.about-sources dt {
+  font-weight: 700;
+}
+
+.about-sources dd {
+  margin: 2px 0 0;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}

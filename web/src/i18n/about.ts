@@ -69,6 +69,19 @@ const tr = {
     `İçinde gerçek hasta bilgisi yoktur, hemşirelerin adı da yazılmaz. ${online ? 'Cevapları yalnız araştırma ekibi görür.' : 'Cevaplar yalnız bu bilgisayarda durur.'}`,
   ],
 
+  sourcesTitle: 'Neyi nereden aldık?',
+  sourcesNote: 'Ekranda ve anketlerde kullanılan her şeyin kaynağı.',
+  sources: [
+    { what: 'NEWS2 skoru', cite: 'Royal College of Physicians. National Early Warning Score (NEWS) 2: Standardising the assessment of acute-illness severity in the NHS. Londra: RCP; 2017. Puanlar bu tablodan aynen hesaplanır.' },
+    { what: 'Kullanım kolaylığı anketi (SUS, 10 madde)', cite: 'Brooke J. SUS: a “quick and dirty” usability scale. Jordan PW ve ark. (ed.), Usability Evaluation in Industry. Londra: Taylor & Francis; 1996. s. 189–194.' },
+    { what: 'SUS’un Türkçe formu', cite: 'Demirkol D, Şeneler Ç. Uşak Üniversitesi Sosyal Bilimler Dergisi. 2018;11(3):237–253 (Ek Tablo A2). Maddeler ve ölçek uçları kelimesi kelimesine alındı, değiştirilmedi.' },
+    { what: 'İş yükü anketi (NASA-TLX, 6 kaydırıcı, ağırlıksız ham puan)', cite: 'Hart SG, Staveland LE. Development of NASA-TLX (Task Load Index): results of empirical and theoretical research. Advances in Psychology. 1988;52:139–183. Ham puan: Hart SG. NASA-Task Load Index (NASA-TLX); 20 years later. Proceedings of the Human Factors and Ergonomics Society Annual Meeting. 2006;50(9):904–908.' },
+    { what: 'NASA-TLX’in Türkçe metni', cite: 'Şimdilik geçici çeviridir. Hemşirelerde geçerliği gösterilmiş Türkçe uyarlama: Sönmez B, Oğuz Z, Kutlu L, Yıldırım A. Determination of nurses’ mental workloads using subjective methods. Journal of Clinical Nursing. 2017;26(3–4):514–523. doi:10.1111/jocn.13476. Maddeler yazarlarından alınınca bu metin yerine konacak.' },
+    { what: 'Her vakadaki sorular, katılımcı soruları ve ekran karşılaştırması', cite: 'Karar, hasta için endişe (0–10), kendine güven, beş tanıtıcı soru ve ekranları sıralama soruları bu çalışma için yazıldı. Geçerliği gösterilmiş bir ölçek değildir; uzman görüşüyle son hâli verilecek.' },
+    { what: 'Vakalar', cite: 'Uydurmadır, gerçek hasta değildir. Her vakanın doğru cevabını uzmanlar belirler (Uzmanlar sekmesi).' },
+    { what: 'Analiz (R)', cite: 'Karışık etkili modeller: lme4 (Bates D, Mächler M, Bolker B, Walker S. Journal of Statistical Software. 2015;67(1):1–48), lmerTest (Kuznetsova A, Brockhoff PB, Christensen RHB. Journal of Statistical Software. 2017;82(13):1–26), glmmTMB (Brooks ME ve ark. The R Journal. 2017;9(2):378–400), sıralı cevaplar için ordinal (Christensen RHB), karşılaştırmalar için emmeans (Lenth RV), model kontrolü için DHARMa (Hartig F). Çoklu test düzeltmesi: Holm S. A simple sequentially rejective multiple test procedure. Scandinavian Journal of Statistics. 1979;6(2):65–70.' },
+  ],
+
   nextTitle: 'Şimdi ne yapılacak?',
   next: (target: number) => [
     { tab: 'experts' as const, go: 'Uzmanlar', text: 'Uzmanlar doğru cevapları belirler. Hemşirelerden önce bitmelidir.' },
@@ -144,6 +157,19 @@ const en: typeof tr = {
     'It is not a medical device and is not used on real patients.',
     'It is not an exam that marks nurses. We measure the screens, not the people.',
     `It holds no real patient data and no nurse’s name. ${online ? 'Only the research team sees the answers.' : 'The answers stay on this computer.'}`,
+  ],
+
+  sourcesTitle: 'Where does each part come from?',
+  sourcesNote: 'The source of everything used on the screens and in the questionnaires.',
+  sources: [
+    { what: 'NEWS2 score', cite: 'Royal College of Physicians. National Early Warning Score (NEWS) 2: Standardising the assessment of acute-illness severity in the NHS. London: RCP; 2017. The points are computed from this chart exactly.' },
+    { what: 'Usability questionnaire (SUS, 10 items)', cite: 'Brooke J. SUS: a “quick and dirty” usability scale. In: Jordan PW et al. (eds), Usability Evaluation in Industry. London: Taylor & Francis; 1996. p. 189–194.' },
+    { what: 'Turkish form of the SUS', cite: 'Demirkol D, Şeneler Ç. Uşak Üniversitesi Sosyal Bilimler Dergisi. 2018;11(3):237–253 (Table A2). Items and scale ends taken word for word, unchanged.' },
+    { what: 'Workload questionnaire (NASA-TLX, 6 sliders, raw unweighted score)', cite: 'Hart SG, Staveland LE. Development of NASA-TLX (Task Load Index): results of empirical and theoretical research. Advances in Psychology. 1988;52:139–183. Raw score: Hart SG. NASA-Task Load Index (NASA-TLX); 20 years later. Proceedings of the Human Factors and Ergonomics Society Annual Meeting. 2006;50(9):904–908.' },
+    { what: 'Turkish text of the NASA-TLX', cite: 'Provisional translation for now. The Turkish adaptation validated with nurses: Sönmez B, Oğuz Z, Kutlu L, Yıldırım A. Determination of nurses’ mental workloads using subjective methods. Journal of Clinical Nursing. 2017;26(3–4):514–523. doi:10.1111/jocn.13476. It replaces this text once its authors share the items.' },
+    { what: 'Questions on each case, about the participant and comparing the screens', cite: 'The decision, worry about the patient (0–10), confidence, five background questions and the ranking of the screens were written for this study. They are not a validated scale; experts give them their final form.' },
+    { what: 'Cases', cite: 'Invented, not real patients. Experts set the right answer of each case (Experts tab).' },
+    { what: 'Analysis (R)', cite: 'Mixed models: lme4 (Bates D, Mächler M, Bolker B, Walker S. Journal of Statistical Software. 2015;67(1):1–48), lmerTest (Kuznetsova A, Brockhoff PB, Christensen RHB. Journal of Statistical Software. 2017;82(13):1–26), glmmTMB (Brooks ME et al. The R Journal. 2017;9(2):378–400), ordinal for ordered answers (Christensen RHB), emmeans for comparisons (Lenth RV), DHARMa for model checks (Hartig F). Multiple-test correction: Holm S. A simple sequentially rejective multiple test procedure. Scandinavian Journal of Statistics. 1979;6(2):65–70.' },
   ],
 
   nextTitle: 'What happens next?',

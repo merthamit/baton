@@ -6,6 +6,7 @@ import { point } from '../fixtures';
 import { en } from '../i18n/en';
 import { tr } from '../i18n/tr';
 import { CaseScreen } from './CaseScreen';
+import { About } from './About';
 import { Checks } from './Checks';
 import { Closing } from './Closing';
 import { clearDrafts, draftKey, readDraft } from './draft';
@@ -858,5 +859,15 @@ describe('assumption charts', () => {
       'Effect at each step (OR): Wrong concern',
     ]);
     expect(container.innerHTML).not.toMatch(/NaN|Infinity/);
+  });
+});
+
+describe('what Baton is', () => {
+  it('names where the score, the questionnaires and the analysis come from', () => {
+    renderIn(<About overview={overview} onGo={() => undefined} />);
+    const sources = screen.getByRole('heading', { name: 'Where does each part come from?' }).closest('section')!;
+    for (const name of ['Royal College of Physicians', 'Brooke J', 'Demirkol D', 'Hart SG, Staveland LE', 'doi:10.1111/jocn.13476', 'Holm S']) {
+      expect(within(sources).getAllByText(new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))).length).toBeGreaterThan(0);
+    }
   });
 });
