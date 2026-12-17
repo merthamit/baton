@@ -153,6 +153,9 @@ const tr = {
   slipNote: 'Adresi tarayıcıya yazın, giriş kodunu girin. Yarıda bırakırsanız aynı kodla devam edersiniz.',
   addressTitle: 'Tablet ve telefonlar için adres',
   addressOff: 'Şu an yalnız bu bilgisayar açabilir. Tablet ve telefon için Baton’u “Tabletlere de açık başlat” dosyasıyla açın.',
+  // the researcher tries a session out and stays signed in
+  tryMyself: 'Kendim deneyeceğim',
+  tryMyselfNote: '“Oturumu başlat” cihazı hemşireye vermek içindir: güvenlik için girişiniz kapanır. Kendiniz denerken “Kendim deneyeceğim”e basın; testten çıkınca bu ekrana dönersiniz. Deneme oturumunu sonra silmeyi unutmayın.',
   // a code for a nurse on her own phone
   remoteTitle: 'Hemşire kendi telefonundan girsin',
   remoteSteps: [
@@ -500,6 +503,8 @@ const en: typeof tr = {
   slipNote: 'Type the address into a browser and enter the code. If you stop, the same code takes you back.',
   addressTitle: 'Address for tablets and phones',
   addressOff: 'Only this computer can open the study now. For tablets and phones, start Baton so that the local network can reach it.',
+  tryMyself: 'Try it myself',
+  tryMyselfNote: '“Start session” is for handing the device to a nurse: you are signed out for safety. To try it yourself press “Try it myself”; leaving the test brings you back here. Delete the trial session afterwards.',
   remoteTitle: 'A nurse joins from her own phone',
   remoteSteps: [
     'Press “Make a code”. A 6-character code for one nurse appears.',

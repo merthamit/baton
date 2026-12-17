@@ -552,6 +552,29 @@ describe('who may see what', () => {
     await waitFor(() => expect(window.location.search).toBe(`?session=${id}`));
     expect(state).toBe('desk-sign-in');
   });
+
+  it('lets the researcher try a session out, comes back signed in, and Back passes over the session that was left', async () => {
+    const id = 'c'.repeat(32);
+    const calls = server({
+      'GET /api/study': () => answer(200, inside),
+      'POST /api/study/sessions': () => answer(201, { sessionId: id }),
+      // the case is still coming: only the way out matters here
+      [`GET /api/study/sessions/${id}`]: () => new Promise<Response>(() => undefined) as unknown as Response,
+    });
+    openApp();
+    await userEvent.click(await screen.findByRole('button', { name: 'Try it myself' }));
+    await waitFor(() => expect(window.location.search).toBe(`?session=${id}`));
+    expect(calls).not.toContain('POST /api/study/sign-out');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Leave the test' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Home' }));
+    expect(await screen.findByRole('button', { name: 'Try it myself' })).toBeInTheDocument();
+    expect(window.location.search).toBe('');
+
+    act(() => window.history.back());
+    await waitFor(() => expect(window.location.search).toBe(''));
+    expect(screen.getByRole('button', { name: 'Try it myself' })).toBeInTheDocument();
+  });
 });
 
 describe('a question left empty', () => {

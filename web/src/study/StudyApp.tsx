@@ -4,7 +4,7 @@ import { fieldworkTexts } from '../i18n/fieldwork';
 import { LanguageToggle, useT } from '../i18n/LanguageProvider';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { ThemeToggle } from '../ui/ThemeToggle';
-import { comesByAddress, goPlace, placeNow } from './back';
+import { comesByAddress, goPlace, placeNow, wentWhere } from './back';
 import { BarMenu, gearIcon } from './BarMenu';
 import { Join, linkCode, type TeamWay } from './Join';
 import { isLeft, leave, reopen } from './left';
@@ -65,6 +65,19 @@ export function StudyApp() {
 
   useEffect(() => {
     const back = () => {
+      const way = wentWhere();
+      const gone = readSession(window.location.search);
+      // A session left in this tab is not a stop: the browser goes on past it, so that a press of Back always shows something.
+      if (gone && isLeft(gone)) {
+        if (way < 0 && placeNow().depth > 0) {
+          window.history.back();
+          return;
+        }
+        if (way > 0) {
+          window.history.forward();
+          return;
+        }
+      }
       const id = openable(window.location.search);
       setSession(id);
       setOpening(id === undefined && !placeNow().inside);

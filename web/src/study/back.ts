@@ -20,5 +20,18 @@ export const placeNow = (): StudyPlace => ({ inside: true, depth: 0, ...(window.
 export const comesByAddress = () =>
   window.history.state === null || (performance.getEntriesByType?.('navigation')[0] as PerformanceNavigationTiming | undefined)?.type === 'navigate';
 
-export const goPlace = (place: Omit<StudyPlace, 'depth'>, url?: string) =>
+/** The depth of the entry on screen, to tell which way the browser went when it walks the history. */
+let shown = placeNow().depth;
+
+export const goPlace = (place: Omit<StudyPlace, 'depth'>, url?: string) => {
   window.history.pushState({ ...place, depth: placeNow().depth + 1 }, '', url);
+  shown = placeNow().depth;
+};
+
+/** After the browser moved in its history: -1 back, 1 forward, 0 unknown. Remembers the new entry. */
+export const wentWhere = (): -1 | 0 | 1 => {
+  const depth = placeNow().depth;
+  const way = depth < shown ? -1 : depth > shown ? 1 : 0;
+  shown = depth;
+  return way;
+};

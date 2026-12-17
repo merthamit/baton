@@ -166,6 +166,9 @@ export function Report({ analysis, onAnalysis }: { analysis: StudyAnalysis | nul
         </section>
       ) : (
         <>
+          {/* The answer the study is for comes first; the pictures under it show how it was reached. */}
+          <Analysis report={report} result={analysis} onResult={analysed} />
+
           <div className="study-pair">
             <section className="study-card">
               <h2>{t.reportGrowthTitle}</h2>
@@ -188,8 +191,6 @@ export function Report({ analysis, onAnalysis }: { analysis: StudyAnalysis | nul
               />
             </section>
           </div>
-
-          <Analysis report={report} result={analysis} onResult={analysed} />
 
           <section className="study-card">
             <h2>{t.reportEachTitle}</h2>

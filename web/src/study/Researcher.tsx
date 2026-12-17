@@ -130,8 +130,8 @@ export function Researcher({ onOpen, onRemote, onSignIn, onKnown }: ResearcherPr
   const tab = mine.includes(chosen) ? chosen : 'about';
 
   // The computer goes to the nurse now: first it forgets who signed in.
-  const handOver = (id: string) => {
-    if (overview.closed) {
+  const handOver = (id: string, keep = false) => {
+    if (overview.closed && !keep) {
       signOut().then(() => onOpen(id), () => setLoadFailed(true));
     } else {
       onOpen(id);

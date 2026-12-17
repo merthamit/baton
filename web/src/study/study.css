@@ -370,6 +370,22 @@
   background: linear-gradient(var(--accent-soft), var(--panel) 70%);
 }
 
+/* The analysis is what the study is for: first on the report and marked like the remote code box. */
+.study-card.analysis {
+  border: 2px solid var(--accent);
+  background: linear-gradient(var(--accent-soft), var(--panel) 70%);
+}
+
+.study-card.analysis > .study-sessions-head h2 {
+  font-size: 1.6rem;
+}
+
+.study-card.analysis > .study-sessions-head .btn.primary {
+  min-height: 48px;
+  padding-inline: 28px;
+  font-size: 1.05rem;
+}
+
 .remote-steps {
   display: grid;
   gap: 10px;

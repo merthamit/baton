@@ -27,7 +27,8 @@ const filters = ['all', 'InProgress', 'Completed', 'Withdrawn'] as const;
 
 interface PeopleProps {
   overview: StudyOverview;
-  onOpen: (sessionId: string) => void;
+  /** `keep`: the researcher tries it out and stays signed in. */
+  onOpen: (sessionId: string, keep?: boolean) => void;
   /** Fetches the overview again. */
   onChanged: () => Promise<void>;
 }
@@ -88,11 +89,11 @@ export function People({ overview, onOpen, onChanged }: PeopleProps) {
     }
   };
 
-  const start = async () => {
+  const start = async (keep = false) => {
     setBusy(true);
     setError(null);
     try {
-      onOpen((await startStudySession(code.trim(), conditions)).sessionId);
+      onOpen((await startStudySession(code.trim(), conditions)).sessionId, keep);
     } catch (e) {
       setError({ at: 'one', text: t.studyRefusal(e instanceof ApiError ? e.type : undefined) });
       await onChanged(); // the suggested code may be out of date
@@ -197,7 +198,7 @@ export function People({ overview, onOpen, onChanged }: PeopleProps) {
           className="study-body study-start"
           onSubmit={(e) => {
             e.preventDefault();
-            careful(start);
+            careful(() => start());
           }}
         >
           <label htmlFor={codeId}>{t.studyCode}</label>
@@ -231,7 +232,11 @@ export function People({ overview, onOpen, onChanged }: PeopleProps) {
             <button type="submit" className="btn primary" disabled={busy || code.trim() === ''}>
               {t.studyStart}
             </button>
+            <button type="button" className="btn" disabled={busy || code.trim() === ''} onClick={() => careful(() => start(true))}>
+              {text.tryMyself}
+            </button>
           </div>
+          <p className="muted small">{text.tryMyselfNote}</p>
         </form>
       </section>
 
