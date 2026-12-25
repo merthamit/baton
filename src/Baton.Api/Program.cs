@@ -91,6 +91,8 @@ static string AccountsFolder(IServiceProvider sp) => Path.Combine(
     Path.GetFullPath(sp.GetRequiredService<IOptions<BatonOptions>>().Value.StudyDataPath, sp.GetRequiredService<IHostEnvironment>().ContentRootPath), "accounts");
 builder.Services.AddSingleton(sp => new Baton.Api.Study.StudyVisits(
     Path.Combine(AccountsFolder(sp), "visits.json"), sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ILogger<Baton.Api.Study.StudyVisits>>()));
+builder.Services.AddSingleton(sp => new Baton.Api.Study.StudyAttention(
+    Path.Combine(AccountsFolder(sp), "attention.json"), sp.GetRequiredService<ILogger<Baton.Api.Study.StudyAttention>>()));
 builder.Services.AddSingleton(sp => new Baton.Api.Study.StudyAccounts(Path.Combine(AccountsFolder(sp), "members.json"), sp.GetRequiredService<TimeProvider>()));
 builder.Services.AddSingleton(sp =>
 {

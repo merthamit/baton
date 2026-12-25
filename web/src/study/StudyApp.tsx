@@ -237,7 +237,7 @@ export function StudyApp() {
             <div className="study-actions">{home}</div>
           </div>
         )}
-        {!session && (remote ? <Join key={`${remote}-${team}`} team={team} onOpen={go} door={remote === 'tablet' ? undefined : remote} onSignedIn={() => { setRemote(null); setTeam((way) => way && 'sign-in'); }} /> : <Researcher onOpen={go} onRemote={goRemote} onSignIn={setRemote} onKnown={setKnown} />)}
+        {!session && (remote ? <Join key={`${remote}-${team}`} team={team} onOpen={go} door={remote === 'tablet' ? undefined : remote} onSignedIn={() => { setRemote(null); setTeam((way) => way && 'sign-in'); }} /> : <Researcher covered={opening} onOpen={go} onRemote={goRemote} onSignIn={setRemote} onKnown={setKnown} />)}
         {/* Kept while the leave page is open, so coming back finds the same case with its choices and its time. */}
         {session && leaving !== 'deleted' && (
           <div hidden={leaving === 'out'}>

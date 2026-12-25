@@ -385,6 +385,57 @@ public sealed class StudyDoorTests(WebApplicationFactory<Program> factory) : ICl
     }
 
     [Fact]
+    public async Task What_somebody_looked_at_is_added_up_for_the_admin_only()
+    {
+        const string Own = "my-own-password";
+        var client = Client();
+        await client.PostAsJsonAsync("/api/study/register", new { name = "Some One", password = Own });
+        var admin = await SignIn(client, "admin");
+        async Task<JsonElement> Get(string path)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, path);
+            request.Headers.Add("Cookie", admin);
+            return JsonDocument.Parse(await (await client.SendAsync(request)).Content.ReadAsStringAsync()).RootElement;
+        }
+
+        var id = (await Get("/api/study/members"))[0].GetProperty("id").GetString()!;
+        await Ask(client, admin, $"/api/study/members/{id}", HttpMethod.Post, new { role = "Viewer" });
+        var own = await SignIn(client, "Some One", Own);
+        const string Path = "/api/study/me/attention";
+        var note = new { place = "report", seconds = 15, rested = new[] { new { name = "Analysis", seconds = 6, times = 2 } } };
+        Assert.Equal(HttpStatusCode.NoContent, await Ask(client, own, Path, HttpMethod.Post, note));
+        Assert.Equal(HttpStatusCode.NoContent, await Ask(client, own, Path, HttpMethod.Post, note));
+        Assert.Equal(HttpStatusCode.NoContent, await Ask(client, own, Path, HttpMethod.Post, new { place = "about", seconds = 9999 }));
+        Assert.Equal(HttpStatusCode.BadRequest, await Ask(client, own, Path, HttpMethod.Post, new { place = "elsewhere", seconds = 1 }));
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsJsonAsync(Path, note)).StatusCode);
+
+        var places = (await Get("/api/study/visits")).GetProperty("attention").GetProperty(id);
+        Assert.Equal(["about 60", "report 30"], places.EnumerateArray().Select(p => $"{p.GetProperty("place").GetString()} {p.GetProperty("seconds").GetInt32()}"));
+        var rested = Assert.Single(places[1].GetProperty("rested").EnumerateArray());
+        Assert.Equal(("Analysis", 12, 4), (rested.GetProperty("name").GetString(), rested.GetProperty("seconds").GetInt32(), rested.GetProperty("times").GetInt32()));
+    }
+
+    [Fact]
+    public void What_somebody_looked_at_stays_after_a_restart_and_stays_small()
+    {
+        var file = Path.Combine(StudySamples.TempFolder(), "attention.json");
+        StudyAttention Open() => new(file, Microsoft.Extensions.Logging.Abstractions.NullLogger<StudyAttention>.Instance);
+        var attention = Open();
+        for (var i = 0; i < 150; i++)
+        {
+            attention.Add("a", "report", 1, [new(new string('x', 200) + i, 1, 1), new($"Button {i}", i < 10 ? 5 : 1, 1), new(" ", 5, 1)]);
+        }
+
+        var place = Assert.Single(Open().All["a"]);
+        Assert.Equal(150, place.Seconds);
+        Assert.Equal(StudyAttention.MostThings, place.Rested.Count);
+        Assert.Equal((new string('x', StudyAttention.LongestName), 150), (place.Rested[0].Name, place.Rested[0].Seconds));
+
+        File.WriteAllText(file, "broken");
+        Assert.Empty(Open().All);
+    }
+
+    [Fact]
     public void Names_match_whatever_way_the_Turkish_letters_and_spaces_are_typed()
     {
         var accounts = new StudyAccounts(Path.Combine(StudySamples.TempFolder(), "members.json"), new Clock());

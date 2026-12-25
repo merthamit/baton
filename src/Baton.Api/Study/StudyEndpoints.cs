@@ -237,9 +237,28 @@ public static class StudyEndpoints
             return Results.NoContent();
         });
 
+        seen.MapPost("/me/attention", (StudyAttentionRequest body, HttpContext context, StudyAttention attention) =>
+        {
+            if (body.Place is not { } place || !StudyVisits.Places.Contains(place))
+            {
+                return Refused(new("bad-place", "No such part of the screen."));
+            }
+
+            if (door.AccountOf(context) is { } account)
+            {
+                attention.Add(account, place, body.Seconds, body.Rested ?? []);
+            }
+
+            return Results.NoContent();
+        });
+
         admin.MapGet("/members", (StudyAccounts accounts) => Results.Ok(accounts.All));
 
-        admin.MapGet("/visits", (StudyVisits visits) => Results.Ok(visits.List));
+        admin.MapGet("/visits", (StudyVisits visits, StudyAttention attention) =>
+        {
+            var list = visits.List;
+            return Results.Ok(new { list.Last, list.All, Attention = attention.All });
+        });
 
         admin.MapPost("/members/{id}", (string id, MemberRoleRequest body, StudyAccounts accounts) =>
             accounts.Give(id, body.Role) ? Results.NoContent() : Refused(new("unknown-session", "No such account.")));

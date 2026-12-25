@@ -430,6 +430,34 @@ describe('who may see what', () => {
     expect(screen.getAllByText('Admin')).toHaveLength(2);
   });
 
+  it('shows how long each page was looked at and what the pointer rested on', async () => {
+    const at = '2026-12-14T09:00:00Z';
+    server({
+      'GET /api/study': () => answer(200, inside),
+      'GET /api/study/visits': () =>
+        answer(200, {
+          last: [{ account: 'a', name: 'Some One', at }],
+          all: [],
+          attention: { a: [{ place: 'report', seconds: 95, rested: [{ name: 'Run the analysis', seconds: 12, times: 3 }] }] },
+        }),
+    });
+    openApp();
+    await userEvent.click(await screen.findByRole('button', { name: 'Visits' }));
+    expect(await screen.findByText('1 min 35 s')).toBeInTheDocument();
+    expect(screen.getByText('Run the analysis')).toHaveTextContent('Run the analysis 12 s · 3 times');
+  });
+
+  it('tells a member, not the admin, that the admin sees this', async () => {
+    server({ 'GET /api/study': () => answer(200, { ...inside, role: 'Viewer' }) });
+    openApp();
+    expect(await screen.findByText(/^The admin sees how long you stay/)).toBeInTheDocument();
+    cleanup();
+    server({ 'GET /api/study': () => answer(200, inside) });
+    openApp();
+    await screen.findByRole('button', { name: 'Visits' });
+    expect(screen.queryByText(/^The admin sees how long you stay/)).not.toBeInTheDocument();
+  });
+
   it('tells the server which part of the screen somebody opened', async () => {
     const places: string[] = [];
     server({
@@ -442,6 +470,15 @@ describe('who may see what', () => {
     openApp();
     await userEvent.click(await screen.findByRole('button', { name: 'Report' }));
     await waitFor(() => expect(places).toEqual(['people', 'report']));
+  });
+
+  it('writes nothing down while the opening still covers the screen', async () => {
+    const calls = server({ 'GET /api/study': () => answer(200, inside), 'POST /api/study/me/place': () => answer(204) });
+    openApp(false);
+    const on = await screen.findByRole('button', { name: 'Go on' });
+    expect(calls).not.toContain('POST /api/study/me/place');
+    await userEvent.click(on);
+    await waitFor(() => expect(calls).toContain('POST /api/study/me/place'));
   });
 
   it('says the new name is saved', async () => {

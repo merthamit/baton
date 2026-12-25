@@ -324,6 +324,9 @@ public sealed class StudyDoor : IDisposable
         }
     }
 
+    /// <summary>The account of somebody inside, empty for the admin; null where nobody signs in.</summary>
+    public string? AccountOf(HttpContext context) => Closed ? Visitor(context).Account : null;
+
     // Only for somebody Who has let in: the ticket has been checked.
     private (string Account, string Name) Visitor(HttpContext context)
     {

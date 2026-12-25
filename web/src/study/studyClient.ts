@@ -234,12 +234,31 @@ export interface StudyVisits {
   /** `minutes`: all their stays in the list together. */
   last: { account: string; name: string; at: string; minutes?: number }[];
   all: StudyVisit[];
+  /** By account: how long each part of the screen was looked at, the longest first. */
+  attention?: Record<string, StudyPlaceAttention[]>;
+}
+
+/** What the pointer rested on, by the words on it. */
+export interface StudyRested {
+  name: string;
+  seconds: number;
+  times: number;
+}
+
+export interface StudyPlaceAttention {
+  place: StudyPlace;
+  seconds: number;
+  rested: StudyRested[];
 }
 
 export const fetchVisits = () => send<StudyVisits>('/api/study/visits');
 
 /** Where somebody inside went; a lost note is no reason to bother anybody. */
 export const tellPlace = (place: StudyPlace) => send<void>('/api/study/me/place', { method: 'POST', body: JSON.stringify({ place }) }).catch(() => undefined);
+
+/** `keepalive`: the last note still leaves when the page closes. */
+export const tellAttention = (place: StudyPlace, seconds: number, rested: StudyRested[]) =>
+  send<void>('/api/study/me/attention', { method: 'POST', keepalive: true, body: JSON.stringify({ place, seconds, rested }) }).catch(() => undefined);
 
 export const giveRole = (id: string, role: MemberRole) =>
   send<void>(`/api/study/members/${encodeURIComponent(id)}`, { method: 'POST', body: JSON.stringify({ role }) });

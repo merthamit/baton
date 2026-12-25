@@ -11,6 +11,7 @@ import { Members } from './Members';
 import { People } from './People';
 import { Profile } from './Profile';
 import { Report } from './Report';
+import { useAttention } from './attention';
 import { goPlace, placeNow } from './back';
 import type { Door } from './SignIn';
 import { Visits } from './Visits';
@@ -27,6 +28,8 @@ export interface SignedIn {
 }
 
 interface ResearcherProps {
+  /** The opening lies over this screen: nobody is looking at it yet. */
+  covered?: boolean;
   onOpen: (sessionId: string) => void;
   /** This is a tablet or phone: the server shows the researcher's side only to its own computer. */
   onRemote?: () => void;
@@ -42,7 +45,7 @@ const tabsOf = (overview: StudyOverview) => {
 };
 
 /** The researcher's screen: participants, expert answers and the report. It keeps itself up to date. */
-export function Researcher({ onOpen, onRemote, onSignIn, onKnown }: ResearcherProps) {
+export function Researcher({ covered = false, onOpen, onRemote, onSignIn, onKnown }: ResearcherProps) {
   const { t, lang } = useT();
   const text = fieldworkTexts[lang];
   const [overview, setOverview] = useState<StudyOverview | null>(null);
@@ -103,10 +106,11 @@ export function Researcher({ onOpen, onRemote, onSignIn, onKnown }: ResearcherPr
   // Which part somebody opened, for the admin's list of visits; only where people sign in.
   const shownTab = overview ? (tabsOf(overview).includes(chosen) ? chosen : 'about') : null;
   useEffect(() => {
-    if (closed && shownTab) {
+    if (closed && shownTab && !covered) {
       void tellPlace(shownTab);
     }
-  }, [closed, shownTab]);
+  }, [closed, shownTab, covered]);
+  useAttention(closed && !covered ? shownTab : null);
   useEffect(() => {
     onKnown?.(closed ? { online, name } : undefined);
   }, [onKnown, closed, online, name]);
@@ -199,6 +203,7 @@ export function Researcher({ onOpen, onRemote, onSignIn, onKnown }: ResearcherPr
             {text.guideNurse}
           </a>
         </p>
+        {overview.closed && overview.role !== 'Admin' && <p className="muted small no-print">{text.watched}</p>}
       </div>
       {invite && tab === 'people' && (
         <div className="about-invite no-print">

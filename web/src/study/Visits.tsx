@@ -6,6 +6,7 @@ import { fetchVisits, type StudyVisit, type StudyVisits } from './studyClient';
 const refreshMs = 15_000;
 const hereMs = 60_000; // an open page asks every 15 s
 const first = 50;
+const mostRested = 8;
 
 /** For the admin: who of the research team was here, when, and what they downloaded. */
 export function Visits({ online }: { online: boolean }) {
@@ -49,6 +50,7 @@ export function Visits({ online }: { online: boolean }) {
     const minutes = stayed(v);
     return `${text.visitKinds[v.kind](v.detail, v.times)}${minutes >= 1 ? ` · ${text.visitStayed(text.visitSpan(minutes))}` : ''}`;
   };
+  const looked = visits ? visits.last.filter((v) => (only === null || v.account === only) && (visits.attention?.[v.account]?.length ?? 0) > 0) : [];
   const lines = visits ? visits.all.filter((v) => only === null || v.account === only) : [];
 
   return (
@@ -75,6 +77,32 @@ export function Visits({ online }: { online: boolean }) {
               </li>
             ))}
           </ul>
+          <h3>{text.lookedTitle}</h3>
+          <p className="muted small">{text.lookedNote}</p>
+          {looked.length === 0 && <p>{text.lookedNone}</p>}
+          {looked.map((v) => (
+            <details key={v.account} className="looked" open={v.account !== '' || undefined}>
+              <summary>{who(v)}</summary>
+              <ul>
+                {visits.attention?.[v.account]?.map((p) => (
+                  <li key={p.place}>
+                    <p>
+                      <strong>{text.visitPlaces[p.place] ?? p.place}</strong> <span className="visit-total">{text.lookedSpan(p.seconds)}</span>
+                    </p>
+                    {p.rested.length > 0 && (
+                      <ol>
+                        {p.rested.slice(0, mostRested).map((r) => (
+                          <li key={r.name}>
+                            {r.name} <span className="muted">{text.lookedRested(text.lookedSpan(r.seconds), r.times)}</span>
+                          </li>
+                        ))}
+                      </ol>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          ))}
           <div className="visits-head">
             <h3>{only === null ? text.visitsAll : `${text.visitsAll} · ${who(visits.last.find((v) => v.account === only) ?? { account: only, name: '' })}`}</h3>
             {only !== null && (

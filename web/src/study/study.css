@@ -356,6 +356,36 @@
   font-weight: 600;
 }
 
+.looked {
+  padding: 10px 12px;
+  border-top: 1px solid var(--line);
+}
+
+.looked summary {
+  min-height: 44px;
+  align-content: center;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.looked ul {
+  display: grid;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.looked p {
+  margin: 0;
+}
+
+.looked ol {
+  margin: 4px 0 0;
+  padding-left: 1.6em;
+  overflow-wrap: anywhere;
+}
+
 .visits-head {
   display: flex;
   flex-wrap: wrap;
