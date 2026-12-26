@@ -118,11 +118,6 @@
   padding-bottom: 24px;
 }
 
-/* Above the list of participants it stays where it is. */
-.next-one .plate-words {
-  position: static;
-}
-
 .study-plate h2 {
   font-size: clamp(2.1rem, 1.4rem + 2vw, 3rem);
   font-stretch: 118%;
@@ -1452,7 +1447,6 @@ dialog.case-look {
 .expert-cases,
 .expert-notes,
 .case-sources,
-.condition-list,
 .effects,
 .bars,
 .line-legend {
@@ -1479,17 +1473,6 @@ dialog.case-look {
 
 .study-start .seg {
   justify-self: start;
-}
-
-.condition-list li {
-  display: flex;
-  gap: 14px;
-  padding: 10px 0;
-  border-top: 1px solid var(--line);
-}
-
-.condition-list .mono {
-  font-weight: 800;
 }
 
 .button-row,

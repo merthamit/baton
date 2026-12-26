@@ -570,12 +570,11 @@ describe('who may see what', () => {
     let state = 'choose-password';
     const id = 'b'.repeat(32);
     server({
-      'GET /api/study': () => (state === 'open' ? answer(200, { ...overview, closed: true }) : closed(state)),
+      'GET /api/study': () => (state === 'open' ? answer(200, { ...overview, sessions: [open({ id })], closed: true }) : closed(state)),
       'POST /api/study/password': () => {
         state = 'open';
         return answer(204);
       },
-      'POST /api/study/sessions': () => answer(201, { sessionId: id }),
       'POST /api/study/sign-out': () => {
         state = 'desk-sign-in';
         return answer(204);
@@ -586,7 +585,7 @@ describe('who may see what', () => {
     await userEvent.type(screen.getByLabelText('New password again'), 'desk-password');
     await userEvent.click(screen.getByRole('button', { name: 'Save the password' }));
 
-    await userEvent.click(await screen.findByRole('button', { name: /Start (the )?session/ }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Open' }));
     await waitFor(() => expect(window.location.search).toBe(`?session=${id}`));
     expect(state).toBe('desk-sign-in');
   });
@@ -768,7 +767,7 @@ describe('running the study', () => {
     server({ 'GET /api/study': () => answer(200, overview) });
     renderIn(<Researcher onOpen={() => {}} />);
 
-    expect(await screen.findByLabelText('Participant code')).toHaveValue('H03');
+    expect(await screen.findByText(/opens with the code H03/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'A + B' })).not.toBeInTheDocument();
     expect(screen.getByRole('note')).toHaveTextContent('not approved by experts yet');
     expect(screen.getByText('finished').closest('div')).toHaveTextContent('1 / 72');

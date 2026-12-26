@@ -304,7 +304,7 @@ describe('leaving the test', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Leave the test' }));
     await userEvent.click(screen.getByRole('button', { name: 'Home' }));
-    expect(await screen.findByLabelText('Participant code')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Try it myself' })).toBeInTheDocument();
     expect(window.location.search).toBe('');
   });
 
@@ -617,7 +617,7 @@ describe('questionnaire sliders', () => {
 });
 
 describe('researcher screen', () => {
-  it('starts a participant and opens their session', async () => {
+  it('opens a trial with the next free code, and offers nothing else there', async () => {
     const posts: string[] = [];
     route({
       'POST /api/study/sessions': (_, init) => {
@@ -632,10 +632,11 @@ describe('researcher screen', () => {
     expect(await screen.findByText(/Case file baton-sample · version sample-1 · 9 cases/)).toBeInTheDocument();
     expect(screen.getByText(/: 3 cases with a break/)).toBeInTheDocument(); // one booklet, not the whole file
     expect(screen.getByRole('row', { name: /H01/ })).toHaveTextContent('Completed');
-    expect(screen.getByLabelText('Participant code')).toHaveValue('H03'); // the next free code of these screens
+    expect(screen.getByText(/opens with the code H03/)).toBeInTheDocument(); // the next free code of these screens
+    expect(screen.queryByRole('button', { name: 'Start session' })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'A + B' }));
-    expect(screen.getByLabelText('Participant code')).toHaveValue('H02');
-    await userEvent.click(screen.getByRole('button', { name: 'Start session' }));
+    expect(screen.getByText(/opens with the code H02/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Try it myself' }));
 
     await waitFor(() => expect(onOpen).toHaveBeenCalledWith('new1'));
     expect(posts).toEqual(['{"participant":"H02","conditions":["A","B"]}']);
@@ -648,9 +649,7 @@ describe('researcher screen', () => {
     });
     renderIn(<Researcher onOpen={() => {}} />);
 
-    await userEvent.clear(await screen.findByLabelText('Participant code'));
-    await userEvent.type(screen.getByLabelText('Participant code'), 'H01');
-    await userEvent.click(screen.getByRole('button', { name: 'Start session' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Try it myself' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('This code is already used.');
   });
@@ -688,7 +687,7 @@ describe('researcher screen', () => {
     const blanks = screen.getByRole('heading', { name: 'Blank and unfinished answers' }).closest('section')!;
     expect(blanks).toHaveTextContent('Cases not answered3NEWS2 only: 1 · NEWS2 and a colleague’s concern: 2');
     expect(screen.getByText('72.5 / 100')).toBeInTheDocument();
-    expect(screen.queryByLabelText('Participant code')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Try it myself' })).not.toBeInTheDocument();
   });
 
   const tally = (condition: string, correct: number) => ({ condition, answers: 8, correct });

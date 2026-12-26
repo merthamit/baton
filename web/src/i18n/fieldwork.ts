@@ -145,9 +145,8 @@ const tr = {
   madeUp: 'Buradaki oturumlar uydurmadır. Gerçek katılımcıyı burada başlatmayın.',
 
   // researcher: opening sessions
-  oneTitle: 'Sıradaki katılımcı',
-  oneNote: (cases: number) => `Kod hazır. Başlatın ve cihazı verin: ${cases} vaka, ortada bir ara.`,
-  planned: 'Planda sabit',
+  oneTitle: 'Testi kendiniz deneyin',
+  oneNote: (cases: number) => `Hemşirenin gördüğünü görürsünüz: ${cases} vaka, ortada bir ara.`,
   manyTitle: 'Grup için hazırla',
   manyNote: 'Aynı anda başlayacak kişilerin kodlarını önceden açar. Kitapçık ve ekran dengesini kendisi kurar.',
   manyCount: 'Kaç kişi?',
@@ -161,7 +160,8 @@ const tr = {
   addressOff: 'Şu an yalnız bu bilgisayar açabilir. Tablet ve telefon için Baton’u “Tabletlere de açık başlat” dosyasıyla açın.',
   // the researcher tries a session out and stays signed in
   tryMyself: 'Kendim deneyeceğim',
-  tryMyselfNote: '“Oturumu başlat” cihazı hemşireye vermek içindir: güvenlik için girişiniz kapanır. Kendiniz denerken “Kendim deneyeceğim”e basın; testten çıkınca bu ekrana dönersiniz. Deneme oturumunu sonra silmeyi unutmayın.',
+  tryNote: (code: string) => `Denemeniz ${code} koduyla açılır. Girişiniz açık kalır; testten çıkınca bu ekrana dönersiniz. Deneme oturumunu sonra listeden silin.`,
+  tryNurse: 'Hemşire yanınızdaysa yukarıdan “Kod oluştur”a, sonra aşağıdaki listede “Aç”a basıp cihazı verin. Güvenlik için sizin girişiniz kapanır.',
   // a code for a nurse on her own phone
   remoteTitle: 'Hemşire kendi telefonundan girsin',
   remoteSteps: [
@@ -505,9 +505,8 @@ const en: typeof tr = {
   restoredConflicts: (codes) => `These codes belong to other sessions here and were not added: ${codes}`,
   madeUp: 'The sessions here are made up. Do not start a real participant here.',
 
-  oneTitle: 'Next participant',
-  oneNote: (cases) => `The code is ready. Start and hand over the device: ${cases} cases with a break in the middle.`,
-  planned: 'Fixed by the plan',
+  oneTitle: 'Try the test yourself',
+  oneNote: (cases) => `You see what a nurse sees: ${cases} cases with a break in the middle.`,
   manyTitle: 'Prepare for a group',
   manyNote: 'Opens the codes for people who start together. It keeps booklets and screens balanced by itself.',
   manyCount: 'How many people?',
@@ -520,7 +519,8 @@ const en: typeof tr = {
   addressTitle: 'Address for tablets and phones',
   addressOff: 'Only this computer can open the study now. For tablets and phones, start Baton so that the local network can reach it.',
   tryMyself: 'Try it myself',
-  tryMyselfNote: '“Start session” is for handing the device to a nurse: you are signed out for safety. To try it yourself press “Try it myself”; leaving the test brings you back here. Delete the trial session afterwards.',
+  tryNote: (code) => `Your trial opens with the code ${code}. You stay signed in, and leaving the test brings you back here. Delete the trial session from the list afterwards.`,
+  tryNurse: 'If a nurse is with you, press “Make a code” above, then “Open” in the list below, and hand over the device. You are signed out for safety.',
   remoteTitle: 'A nurse joins from her own phone',
   remoteSteps: [
     'Press “Make a code”. A 6-character code for one nurse appears.',

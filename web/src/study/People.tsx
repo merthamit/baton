@@ -3,7 +3,6 @@ import { ApiError } from '../api/client';
 import { fieldworkTexts } from '../i18n/fieldwork';
 import { useT } from '../i18n/LanguageProvider';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
-import { Tablets } from './Blister';
 import { EditSession } from './EditSession';
 import { FileButton } from './FileButton';
 import { RemoteCode } from './RemoteCode';
@@ -14,7 +13,6 @@ import {
   refusalOf,
   restoreBackup,
   sessionExportUrl,
-  screenOf,
   startManySessions,
   startStudySession,
   type StudyCondition,
@@ -33,13 +31,11 @@ interface PeopleProps {
   onChanged: () => Promise<void>;
 }
 
-/** Running the study: open the next session or many codes at once, watch the balance, keep a backup, see who finished. */
+/** Running the study: make codes for one nurse or for many, try the test oneself, watch the balance, keep a backup, see who finished. */
 export function People({ overview, onOpen, onChanged }: PeopleProps) {
   const { t, lang } = useT();
   const text = fieldworkTexts[lang];
-  const codeId = useId();
   const countId = useId();
-  const [typed, setTyped] = useState<string | null>(null);
   const [choice, setChoice] = useState(overview.offersAi);
   const [count, setCount] = useState('12');
   const [error, setError] = useState<{ at: 'one' | 'many' | 'backup'; text: string } | null>(null);
@@ -67,7 +63,7 @@ export function People({ overview, onOpen, onChanged }: PeopleProps) {
 
   const withAi = overview.offersAi && (overview.conditions === null ? choice : overview.conditions === 'ABC');
   const conditions: StudyCondition[] = withAi ? ['A', 'B', 'C'] : ['A', 'B'];
-  const code = typed ?? (withAi ? overview.nextCodes.abc : overview.nextCodes.ab) ?? '';
+  const code = (withAi ? overview.nextCodes.abc : overview.nextCodes.ab) ?? '';
   const when = (iso: string) => new Date(iso).toLocaleString(lang === 'tr' ? 'tr-TR' : 'en-GB', { dateStyle: 'short', timeStyle: 'short' });
 
   const own = overview.sessions.filter((s) => s.current);
@@ -89,11 +85,11 @@ export function People({ overview, onOpen, onChanged }: PeopleProps) {
     }
   };
 
-  const start = async (keep = false) => {
+  const start = async () => {
     setBusy(true);
     setError(null);
     try {
-      onOpen((await startStudySession(code.trim(), conditions)).sessionId, keep);
+      onOpen((await startStudySession(code, conditions)).sessionId, true);
     } catch (e) {
       setError({ at: 'one', text: t.studyRefusal(e instanceof ApiError ? e.type : undefined) });
       await onChanged(); // the suggested code may be out of date
@@ -186,27 +182,11 @@ export function People({ overview, onOpen, onChanged }: PeopleProps) {
         </div>
       </dl>
 
-      <section className="study-split next-one">
-        <header className="study-plate">
-          <div className="plate-words">
-            <h2>{text.oneTitle}</h2>
-            <p>{text.oneNote(overview.casesEach)}</p>
-          </div>
-          <Tablets name="desk" />
-        </header>
-        <form
-          className="study-body study-start"
-          onSubmit={(e) => {
-            e.preventDefault();
-            careful(() => start());
-          }}
-        >
-          <label htmlFor={codeId}>{t.studyCode}</label>
-          <input id={codeId} className="study-input mono" value={code} maxLength={20} autoComplete="off" spellCheck={false} onChange={(e) => setTyped(e.target.value)} />
-          <p className="muted small">{t.studyCodeHint}</p>
-
-          <p className="study-label">{t.studyConditions}</p>
-          {overview.conditions === null && (
+      <section className="study-card study-start">
+        <h2>{text.oneTitle}</h2>
+        {overview.conditions === null && (
+          <>
+            <p className="study-label">{t.studyConditions}</p>
             <div className="seg" role="group" aria-label={t.studyConditions}>
               <button type="button" aria-pressed={!withAi} onClick={() => setChoice(false)}>
                 A + B
@@ -215,29 +195,19 @@ export function People({ overview, onOpen, onChanged }: PeopleProps) {
                 A + B + C
               </button>
             </div>
-          )}
-          <ul className="condition-list">
-            {conditions.map((c) => (
-              <li key={c}>
-                <span className="mono">{c}</span> {t.studyScreenName(screenOf(c))}
-              </li>
-            ))}
-          </ul>
-          <p className="muted small">
-            {overview.conditions !== null && `${text.planned}. `}
-            {overview.offersAi ? t.studyConditionsHint : t.studyNoAi}
-          </p>
-          {problem('one')}
-          <div className="study-actions">
-            <button type="submit" className="btn primary" disabled={busy || code.trim() === ''}>
-              {t.studyStart}
-            </button>
-            <button type="button" className="btn" disabled={busy || code.trim() === ''} onClick={() => careful(() => start(true))}>
-              {text.tryMyself}
-            </button>
-          </div>
-          <p className="muted small">{text.tryMyselfNote}</p>
-        </form>
+            {!overview.offersAi && <p className="muted small">{t.studyNoAi}</p>}
+          </>
+        )}
+        <p className="study-note">
+          {text.oneNote(overview.casesEach)} {text.tryNote(code)}
+        </p>
+        {problem('one')}
+        <div className="button-row">
+          <button type="button" className="btn primary" disabled={busy || code === ''} onClick={() => careful(start)}>
+            {text.tryMyself}
+          </button>
+        </div>
+        <p className="study-note small">{text.tryNurse}</p>
       </section>
 
       <div className="study-pair">
