@@ -928,7 +928,7 @@ describe('what Baton is', () => {
   it('names where the score, the questionnaires and the analysis come from', () => {
     renderIn(<About overview={overview} onGo={() => undefined} />);
     const sources = screen.getByRole('heading', { name: 'Where does each part come from?' }).closest('section')!;
-    for (const name of ['Royal College of Physicians', 'Brooke J', 'Demirkol D', 'Hart SG, Staveland LE', 'doi:10.1111/jocn.13476', 'Holm S']) {
+    for (const name of ['Royal College of Physicians', 'Brooke J', 'Demirkol D', 'Hart SG, Staveland LE', 'doi:10.1111/jocn.13476', 'doi:10.1093/jamiaopen/ooz033', 'doi:10.1186/1472-6947-12-113', 'validity does not carry over', 'Holm S']) {
       expect(within(sources).getAllByText(new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))).length).toBeGreaterThan(0);
     }
   });
