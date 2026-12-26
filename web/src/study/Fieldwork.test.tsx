@@ -651,6 +651,18 @@ describe('a code for a nurse on her own phone', () => {
     await userEvent.click(within(box).getByRole('button', { name: 'Copy the message' }));
     expect(writes[0]).toContain('http://10.0.0.5:5188/study?kod=KTR852');
     expect(writes[0]).toContain('KTR-852');
+    await userEvent.click(within(box).getByText('http://10.0.0.5:5188/study?kod=KTR852'));
+    expect(writes[1]).toBe('http://10.0.0.5:5188/study?kod=KTR852');
+    expect(within(box).getByText('Copied ✓')).toBeInTheDocument();
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: undefined });
+    await userEvent.click(within(box).getByText('http://10.0.0.5:5188/study?kod=KTR852'));
+    expect(within(box).getByText(/Could not copy/)).toBeInTheDocument();
+    const older: string[] = [];
+    document.execCommand = () => older.push((document.activeElement as HTMLTextAreaElement).value) > 0;
+    await userEvent.click(within(box).getByText('http://10.0.0.5:5188/study?kod=KTR852'));
+    expect(older).toEqual(['http://10.0.0.5:5188/study?kod=KTR852']);
+    expect(within(box).getByText('Copied ✓')).toBeInTheDocument();
+    Reflect.deleteProperty(document, 'execCommand');
     expect(within(box).getByRole('link', { name: 'Send on WhatsApp' })).toHaveAttribute('href', expect.stringContaining('https://wa.me/?text='));
     expect(within(box).queryByText(/opens on this computer only/)).not.toBeInTheDocument();
   });

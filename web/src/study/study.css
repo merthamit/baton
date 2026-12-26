@@ -452,6 +452,8 @@
 }
 
 .remote-made {
+  display: grid;
+  gap: 16px;
   margin-top: 16px;
   padding: 16px;
   border: 1px solid var(--line);
@@ -463,7 +465,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 12px 32px;
-  margin: 0 0 12px;
+  margin: 0;
 }
 
 .remote-made dt {
@@ -485,6 +487,44 @@
 
 .remote-link {
   flex-basis: 100%;
+}
+
+.remote-made p {
+  margin: 0;
+}
+
+/* The whole link is the button: a press anywhere on it copies it. */
+.remote-copy {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  max-width: 100%;
+  min-height: 48px;
+  margin-top: 6px;
+  padding: 8px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.remote-copy > span {
+  min-width: 0;
+  user-select: text;
+}
+
+.remote-copy b {
+  color: var(--accent);
+}
+
+.remote-copy:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
 }
 
 .visits time,
@@ -3123,4 +3163,16 @@ dialog.case-look {
   padding: 10px 14px;
   background: var(--foil);
   font-weight: 700;
+}
+
+/* Closed, only its title stands there: no gap for the list that is not shown. */
+.all-cases:not([open]) {
+  gap: 0;
+  padding-block: 14px;
+}
+
+.all-cases > summary {
+  min-height: 44px;
+  align-content: center;
+  cursor: pointer;
 }

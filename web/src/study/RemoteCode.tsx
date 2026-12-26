@@ -5,6 +5,29 @@ import { refusalOf, startManySessions, type StudyCondition } from './studyClient
 
 const spaced = (code: string) => `${code.slice(0, 3)}-${code.slice(3)}`;
 
+/** The clipboard is for https and this computer only; on a tablet that came by http the older way still copies. */
+async function copied(words: string) {
+  try {
+    await navigator.clipboard.writeText(words);
+    return true;
+  } catch {
+    const before = document.activeElement;
+    const field = document.createElement('textarea');
+    field.value = words;
+    field.readOnly = true; // no keyboard on a tablet
+    field.style.cssText = 'position:fixed;top:0;opacity:0';
+    document.body.append(field);
+    field.focus({ preventScroll: true });
+    field.select();
+    const done = typeof document.execCommand === 'function' && document.execCommand('copy');
+    field.remove();
+    if (before instanceof HTMLElement) {
+      before.focus({ preventScroll: true });
+    }
+    return done;
+  }
+}
+
 interface RemoteCodeProps {
   /** Where phones reach Baton; missing when only this computer can open it. */
   address: string | undefined;
@@ -30,12 +53,12 @@ export function RemoteCode({ address, conditions, careful, onChanged }: RemoteCo
   const [made, setMade] = useState<Made | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [last, setLast] = useState<'link' | 'message' | 'failed' | null>(null);
 
   const make = async () => {
     setBusy(true);
     setFailed(null);
-    setCopied(false);
+    setLast(null);
     try {
       const done = await startManySessions(1, conditions);
       const first = done.codes?.[0];
@@ -51,13 +74,8 @@ export function RemoteCode({ address, conditions, careful, onChanged }: RemoteCo
   const link = made && address ? `${address}?kod=${made.joinCode}` : null;
   const onlyHere = link !== null && /^http:\/\/(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(link);
   const message = made ? text.remoteMessage(link ?? address ?? '', spaced(made.joinCode)) : '';
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(message);
-      setCopied(true);
-    } catch {
-      setCopied(false);
-    }
+  const copy = async (what: 'link' | 'message') => {
+    setLast((await copied(what === 'link' ? link! : message)) ? what : 'failed');
   };
 
   return (
@@ -93,20 +111,25 @@ export function RemoteCode({ address, conditions, careful, onChanged }: RemoteCo
             {link && (
               <div className="remote-link">
                 <dt>{text.remoteLink}</dt>
-                <dd className="mono">{link}</dd>
+                <dd>
+                  <button type="button" className="remote-copy" onClick={() => void copy('link')}>
+                    <span className="mono">{link}</span> <b>{last === 'link' ? text.remoteLinkCopied : text.remoteLinkCopy}</b>
+                  </button>
+                </dd>
               </div>
             )}
           </dl>
           {onlyHere && <p className="remote-only-here small">{text.remoteOnlyHere}</p>}
           <div className="button-row">
-            <button type="button" className="btn primary" onClick={() => void copy()}>
+            <button type="button" className="btn primary" onClick={() => void copy('message')}>
               {text.remoteCopy}
             </button>
             <a className="btn" href={`https://wa.me/?text=${encodeURIComponent(message)}`} target="_blank" rel="noreferrer">
               {text.remoteWhatsApp}
             </a>
           </div>
-          {copied && <p className="study-good small">{text.remoteCopied}</p>}
+          {last === 'message' && <p className="study-good small">{text.remoteCopied}</p>}
+          {last === 'failed' && <p className="study-error small">{text.remoteCopyFailed}</p>}
         </div>
       )}
       <p className="study-note small">{text.remoteNote}</p>

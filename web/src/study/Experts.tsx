@@ -138,6 +138,30 @@ export function Experts({ online = false }: { online?: boolean }) {
 
   return (
     <>
+      <details className="study-card all-cases">
+        <summary>{text.allCases}</summary>
+        <p className="study-note">{text.allCasesNote}</p>
+        <ul className="expert-cases">
+          {[...summary.cases].sort((a, b) => a.id.localeCompare(b.id, 'en', { numeric: true })).map((c) => (
+            <li key={c.id} className="expert-case">
+              <div>
+                <CaseCode id={c.id} onLook={setLooking} />
+                <span className="small">{text.realisticCount(c.realistic, c.realisticAnswers)}</span>
+              </div>
+              <ul className="case-sources">
+                {c.sources.map((s) => (
+                  <li key={s.url + s.title}>
+                    <a href={s.url} target="_blank" rel="noreferrer">
+                      {s.title}
+                    </a>
+                    {s.kind === 'guideline' && <small>{[s.by, s.year].filter(Boolean).join(', ')}</small>}
+                  </li>
+                ))}
+              </ul>
+            </li>
+          ))}
+        </ul>
+      </details>
       <section className="study-card">
         <h2>{text.expertsTitle}</h2>
         <p className="study-note">{text.expertsNote(summary.needed)}</p>
@@ -289,30 +313,6 @@ export function Experts({ online = false }: { online?: boolean }) {
           )}
         </>
       )}
-      <details className="study-card">
-        <summary>{text.allCases}</summary>
-        <p className="study-note">{text.allCasesNote}</p>
-        <ul className="expert-cases">
-          {[...summary.cases].sort((a, b) => a.id.localeCompare(b.id, 'en', { numeric: true })).map((c) => (
-            <li key={c.id} className="expert-case">
-              <div>
-                <CaseCode id={c.id} onLook={setLooking} />
-                <span className="small">{text.realisticCount(c.realistic, c.realisticAnswers)}</span>
-              </div>
-              <ul className="case-sources">
-                {c.sources.map((s) => (
-                  <li key={s.url + s.title}>
-                    <a href={s.url} target="_blank" rel="noreferrer">
-                      {s.title}
-                    </a>
-                    {s.kind === 'guideline' && <small>{[s.by, s.year].filter(Boolean).join(', ')}</small>}
-                  </li>
-                ))}
-              </ul>
-            </li>
-          ))}
-        </ul>
-      </details>
       {looking && <CaseLook id={looking} onClose={() => setLooking(null)} />}
       {asking && (
         <ConfirmDialog
