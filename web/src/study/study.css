@@ -3043,21 +3043,191 @@ dialog.case-look {
   font-weight: 600;
 }
 
-/* Where each part comes from: one row per source, the name over its reference. */
-.about-sources dl {
+/* Where each part comes from: the part itself as the nurse sees it, an arrow, and its source beside it. */
+.proofs {
+  counter-reset: proof;
   display: grid;
-  gap: 14px;
-  margin: 0;
+  gap: 36px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
 }
 
-.about-sources dt {
+.about .proof {
+  counter-increment: proof;
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 64px;
+  max-width: none;
+}
+
+.proof-picture {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  padding: 20px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  font-size: 1rem;
+}
+
+.proof:is([data-part='concern'], [data-part='ai']) .proof-picture {
+  background: var(--foil);
+}
+
+.proof:is([data-part='decision'], [data-part='worry'], [data-part='confidence']) .proof-picture {
+  --ink: #fff;
+  --muted: var(--field-muted);
+  --line: var(--field-line);
+  --accent: #fff;
+  border-color: transparent;
+  background: var(--field);
+  color: #fff;
+}
+
+.proof-question {
+  margin-bottom: 4px;
+  font-family: var(--display);
+  font-size: 1.5rem;
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+.proof-picture .cue-level strong {
+  font-size: 1.7rem;
+}
+
+.proof-picture .cue-text {
+  font-size: 1.05rem;
+}
+
+/* The picture is half a page wide, so it takes the phone's form of the slider. */
+.proof-picture .tlx-row {
+  grid-template-columns: 1fr auto 1fr;
+}
+
+.proof-picture .tlx-row input[type='range'] {
+  grid-column: 1 / -1;
+  order: -1;
+}
+
+.proof-picture .tlx-row output {
+  order: 1;
+  text-align: center;
+}
+
+.proof-picture .tlx-row > :nth-child(3) {
+  order: 2;
+  text-align: right;
+}
+
+.study .proof-picture .choices-5 {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.proof-picture .choices :is(.choice > span) {
+  padding-inline: 4px;
+}
+
+.proof-words {
+  position: relative;
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.proof-words h3::before {
+  content: counter(proof) '. ';
+  color: var(--accent);
+}
+
+/* The arrow: from the words to the picture. */
+.proof-words::before,
+.proof-words::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  background: var(--accent);
+}
+
+.proof-words::before {
+  right: calc(100% + 12px);
+  width: 40px;
+  height: 3px;
+  margin-top: -1.5px;
+}
+
+.proof-words::after {
+  right: calc(100% + 40px);
+  width: 14px;
+  height: 18px;
+  margin-top: -9px;
+  clip-path: polygon(100% 0, 0 50%, 100% 100%);
+}
+
+.proof-kind {
+  justify-self: start;
+  padding: 3px 12px;
+  border: 2px solid var(--accent);
+  border-radius: 999px;
+  font-size: 0.92rem;
   font-weight: 700;
 }
 
-.about-sources dd {
-  margin: 2px 0 0;
+.proof-kind[data-kind='taken'] {
+  background: var(--accent);
+  color: var(--on-solid);
+}
+
+.proof-kind[data-kind='provisional'] {
+  border-style: dashed;
+}
+
+.proof-cite {
   color: var(--muted);
+  font-size: 0.92rem;
   overflow-wrap: anywhere;
+}
+
+.about .proof-validity {
+  max-width: none;
+  margin-top: 12px;
+  padding: 14px 18px;
+  background: var(--foil);
+  font-weight: 700;
+}
+
+@media (max-width: 760px) {
+  .about .proof {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 40px;
+  }
+
+  .proof-words::before {
+    top: -32px;
+    right: auto;
+    left: 24px;
+    width: 3px;
+    height: 24px;
+    margin: 0;
+  }
+
+  .proof-words::after {
+    top: -36px;
+    right: auto;
+    left: 16.5px;
+    width: 18px;
+    height: 14px;
+    margin: 0;
+    clip-path: polygon(0 100%, 50% 0, 100% 100%);
+  }
+}
+
+@media print {
+  .about .proof {
+    break-inside: avoid;
+  }
 }
 
 /* The contents page: numbered like the parts below, one press goes there and one press comes back. */

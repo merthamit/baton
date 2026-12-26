@@ -2,6 +2,7 @@ import { useRef } from 'react';
 import { aboutTexts } from '../i18n/about';
 import { useT } from '../i18n/LanguageProvider';
 import { useSeen } from './motion';
+import { Proofs } from './Proofs';
 import type { StudyOverview } from './studyClient';
 
 /**
@@ -172,14 +173,8 @@ export function About({ overview, onGo }: { overview: StudyOverview; onGo: (tab:
       <section className="about-sources">
         {heading(text.sourcesTitle)}
         <p>{text.sourcesNote}</p>
-        <dl>
-          {text.sources.map((x) => (
-            <div key={x.what}>
-              <dt>{x.what}</dt>
-              <dd>{x.cite}</dd>
-            </div>
-          ))}
-        </dl>
+        <Proofs />
+        <p className="proof-validity">{text.validity}</p>
       </section>
 
       <section>

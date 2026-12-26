@@ -931,5 +931,14 @@ describe('what Baton is', () => {
     for (const name of ['Royal College of Physicians', 'Brooke J', 'Demirkol D', 'Hart SG, Staveland LE', 'doi:10.1111/jocn.13476', 'doi:10.1093/jamiaopen/ooz033', 'doi:10.1186/1472-6947-12-113', 'validity does not carry over', 'Holm S']) {
       expect(within(sources).getAllByText(new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))).length).toBeGreaterThan(0);
     }
+
+    // Every part has its picture, which nobody can press, and says whether it was taken or written.
+    const parts = [...sources.querySelectorAll('.proof')];
+    expect(parts).toHaveLength(12);
+    for (const part of parts) {
+      expect(part.querySelector('.proof-picture[inert]')?.textContent).toBeTruthy();
+      expect(part.querySelector('.proof-kind')?.textContent).toMatch(/Taken|Written|taken/);
+    }
+    expect(within(sources).queryByRole('radio')).not.toBeInTheDocument();
   });
 });

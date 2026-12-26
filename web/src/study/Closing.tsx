@@ -16,7 +16,7 @@ interface RankingProps {
 }
 
 /** Ranks the screens best first by pressing them in order. With two screens the other one fills itself; a press on a full ranking starts over. */
-function Ranking({ question, screens, value, missing, onChange }: RankingProps) {
+export function Ranking({ question, screens, value, missing, onChange }: RankingProps) {
   const { t } = useT();
   const id = useId();
   const press = (screen: StudyScreen) => {

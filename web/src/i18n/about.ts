@@ -1,6 +1,16 @@
 import type { Lang } from './LanguageProvider';
 
 /** "What is Baton?": for somebody who knows nothing about the study. Plain words, no statistics. */
+/** The parts of the screens that the page shows beside their source. */
+export type ProofPart = 'patient' | 'score' | 'concern' | 'ai' | 'decision' | 'worry' | 'confidence' | 'profile' | 'sus' | 'tlx' | 'rank' | 'analysis';
+interface Proof {
+  part: ProofPart;
+  kind: 'taken' | 'written' | 'provisional';
+  title: string;
+  text: string;
+  cite?: string[];
+}
+
 const tr = {
   tab: 'Baton nedir?',
   invite: 'İlk kez mi açıyorsunuz? Baton’un ne olduğunu, neyi ölçtüğünü ve ne işe yarayacağını iki dakikada okuyun.',
@@ -71,21 +81,33 @@ const tr = {
   ],
 
   sourcesTitle: 'Neyi nereden aldık?',
-  sourcesNote: 'Ekranda ve anketlerde kullanılan her şeyin kaynağı.',
-  sources: [
-    { what: 'NEWS2 skoru', cite: 'Royal College of Physicians. National Early Warning Score (NEWS) 2: Standardising the assessment of acute-illness severity in the NHS. Londra: RCP; 2017. Puanlar bu tablodan aynen hesaplanır.' },
-    { what: 'Kullanım kolaylığı anketi (SUS, 10 madde)', cite: 'Brooke J. SUS: a “quick and dirty” usability scale. Jordan PW ve ark. (ed.), Usability Evaluation in Industry. Londra: Taylor & Francis; 1996. s. 189–194.' },
-    { what: 'SUS’un Türkçe formu', cite: 'Demirkol D, Şeneler Ç. Uşak Üniversitesi Sosyal Bilimler Dergisi. 2018;11(3):237–253 (Ek Tablo A2). Maddeler ve ölçek uçları kelimesi kelimesine alındı, değiştirilmedi.' },
-    { what: 'İş yükü anketi (NASA-TLX, 6 kaydırıcı, ağırlıksız ham puan)', cite: 'Hart SG, Staveland LE. Development of NASA-TLX (Task Load Index): results of empirical and theoretical research. Advances in Psychology. 1988;52:139–183. Ham puan: Hart SG. NASA-Task Load Index (NASA-TLX); 20 years later. Proceedings of the Human Factors and Ergonomics Society Annual Meeting. 2006;50(9):904–908.' },
-    { what: 'NASA-TLX’in Türkçe metni', cite: 'Şimdilik geçici çeviridir. Hemşirelerde geçerliği gösterilmiş Türkçe uyarlama: Sönmez B, Oğuz Z, Kutlu L, Yıldırım A. Determination of nurses’ mental workloads using subjective methods. Journal of Clinical Nursing. 2017;26(3–4):514–523. doi:10.1111/jocn.13476. Maddeler yazarlarından alınınca bu metin yerine konacak.' },
-    { what: '“Şimdi ne yaparsınız?” (3 seçenek)', cite: 'Bu çalışma için yazıldı. Dayandığı mantık: NEWS2 rehberinde puan yükseldikçe daha sık ölçülür ve hekime haber verilir (Royal College of Physicians, 2017). Doğru cevabı uzmanlar belirler.' },
-    { what: '“Bu hasta için ne kadar endişelisiniz?” (0–10)', cite: 'Bu çalışma için yazıldı. Benzer örnek, hemşirenin endişesini tek soruyla ve 5 basamakta soran Worry Factor: Romero-Brufau S, Gaines K, Nicolas CT, Johnson MG, Hickman J, Huddleston JM. The fifth vital sign? Nurse worry predicts inpatient deterioration within 24 hours. JAMIA Open. 2019;2(4):465–470. doi:10.1093/jamiaopen/ooz033.' },
-    { what: '“Ne kadar eminsiniz?” (1–5)', cite: 'Bu çalışma için yazıldı. Benzer örnek, hemşirelerin her karardan sonra ne kadar emin olduğunu 0–100 arasında puanladığı çalışma: Yang H, Thompson C, Bland M. The effect of clinical experience, judgment task difficulty and time pressure on nurses’ confidence calibration in a high fidelity clinical simulation. BMC Medical Informatics and Decision Making. 2012;12:113. doi:10.1186/1472-6947-12-113.' },
-    { what: 'Katılımcı soruları ve ekran karşılaştırması', cite: 'Beş tanıtıcı soru ve ekranları sıralama soruları bu çalışma için yazıldı.' },
-    { what: 'Bu çalışma için yazılan soruların geçerliği', cite: 'Henüz gösterilmedi. Benzer örnekler yalnız dayanaktır, onların geçerliği bu sorulara geçmez. Sorular uzman görüşüyle son hâlini alacak.' },
-    { what: 'Vakalar', cite: 'Uydurmadır, gerçek hasta değildir. Her vakanın doğru cevabını uzmanlar belirler (Uzmanlar sekmesi).' },
-    { what: 'Analiz (R)', cite: 'Karışık etkili modeller: lme4 (Bates D, Mächler M, Bolker B, Walker S. Journal of Statistical Software. 2015;67(1):1–48), lmerTest (Kuznetsova A, Brockhoff PB, Christensen RHB. Journal of Statistical Software. 2017;82(13):1–26), glmmTMB (Brooks ME ve ark. The R Journal. 2017;9(2):378–400), sıralı cevaplar için ordinal (Christensen RHB), karşılaştırmalar için emmeans (Lenth RV), model kontrolü için DHARMa (Hartig F). Çoklu test düzeltmesi: Holm S. A simple sequentially rejective multiple test procedure. Scandinavian Journal of Statistics. 1979;6(2):65–70.' },
-  ],
+  sourcesNote: 'Resimler hemşirenin gördüğü ekranlardandır. Okun başladığı yerde o parçanın nereden alındığı yazar. Resimlerdeki hasta uydurmadır.',
+  proofs: [
+    { part: 'patient', kind: 'written', title: 'Hasta ve öyküsü', text: 'Uydurmadır, gerçek hasta değildir. Her vakanın doğru cevabını uzmanlar belirler (Uzmanlar sekmesi).' },
+    { part: 'score', kind: 'taken', title: 'Ölçümler ve NEWS2 puanı', text: 'Puanlar ve renkli basamaklar NEWS2 tablosundan aynen hesaplanır. Örnek: solunum 22 ise 2 puan.', cite: ['Royal College of Physicians. National Early Warning Score (NEWS) 2: Standardising the assessment of acute-illness severity in the NHS. Londra: RCP; 2017.'] },
+    { part: 'concern', kind: 'written', title: 'Önceki hemşirenin endişesi', text: 'Notu ve derecesini araştırma ekibi hazırladı. Fikrin dayanağı: hemşirenin endişesi, hastanın kötüleşeceğini önceden haber verebiliyor.', cite: ['Romero-Brufau S, Gaines K, Nicolas CT, Johnson MG, Hickman J, Huddleston JM. The fifth vital sign? Nurse worry predicts inpatient deterioration within 24 hours. JAMIA Open. 2019;2(4):465–470. doi:10.1093/jamiaopen/ooz033.'] },
+    { part: 'ai', kind: 'written', title: 'Yapay zekâ uyarısı', text: 'Metnini araştırma ekibi hazırladı. Deney sırasında çalışan bir yapay zekâ yoktur. Endişe kutusuyla aynı görünür ki ikisi adil karşılaştırılsın.' },
+    { part: 'decision', kind: 'written', title: '“Şimdi ne yaparsınız?”', text: 'Dayandığı mantık: NEWS2 rehberinde puan yükseldikçe daha sık ölçülür ve hekime haber verilir. Doğru cevabı uzmanlar belirler.', cite: ['Royal College of Physicians. National Early Warning Score (NEWS) 2: Standardising the assessment of acute-illness severity in the NHS. Londra: RCP; 2017.'] },
+    { part: 'worry', kind: 'written', title: '“Bu hasta için ne kadar endişelisiniz?”', text: '0–10 arası tek soru. Benzer örnek: hemşirenin endişesini tek soruyla ve 5 basamakta soran Worry Factor.', cite: ['Romero-Brufau S, Gaines K, Nicolas CT, Johnson MG, Hickman J, Huddleston JM. The fifth vital sign? Nurse worry predicts inpatient deterioration within 24 hours. JAMIA Open. 2019;2(4):465–470. doi:10.1093/jamiaopen/ooz033.'] },
+    { part: 'confidence', kind: 'written', title: '“Ne kadar eminsiniz?”', text: '1–5 arası tek soru. Benzer örnek: hemşirelerin her karardan sonra ne kadar emin olduğunu 0–100 arasında puanladığı çalışma.', cite: ['Yang H, Thompson C, Bland M. The effect of clinical experience, judgment task difficulty and time pressure on nurses’ confidence calibration in a high fidelity clinical simulation. BMC Medical Informatics and Decision Making. 2012;12:113. doi:10.1186/1472-6947-12-113.'] },
+    { part: 'profile', kind: 'written', title: 'Katılımcıyı tanıma soruları', text: 'Görev, deneyim, NEWS2 ve yapay zekâ kullanımı, yapay zekâya güven: beş soru. Resimde ikisi görünüyor.' },
+    { part: 'sus', kind: 'taken', title: 'Kullanım kolaylığı anketi (SUS)', text: '10 maddenin ilki. Türkçe maddeler ve ölçek uçları kelimesi kelimesine alındı, değiştirilmedi.', cite: ['Özgün ölçek: Brooke J. SUS: a “quick and dirty” usability scale. Jordan PW ve ark. (ed.), Usability Evaluation in Industry. Londra: Taylor & Francis; 1996. s. 189–194.', 'Türkçesi: Demirkol D, Şeneler Ç. Uşak Üniversitesi Sosyal Bilimler Dergisi. 2018;11(3):237–253 (Ek Tablo A2).'] },
+    { part: 'tlx', kind: 'provisional', title: 'İş yükü anketi (NASA-TLX)', text: '6 kaydırıcının ilki; ağırlıksız ham puan kullanılır. Türkçe metin şimdilik geçici çeviridir. Hemşirelerde geçerliği gösterilmiş Türkçe uyarlama aşağıdadır; maddeleri yazarlarından alınınca bu metnin yerine konacak.', cite: ['Özgün ölçek: Hart SG, Staveland LE. Development of NASA-TLX (Task Load Index): results of empirical and theoretical research. Advances in Psychology. 1988;52:139–183. Ham puan: Hart SG. NASA-Task Load Index (NASA-TLX); 20 years later. Proceedings of the Human Factors and Ergonomics Society Annual Meeting. 2006;50(9):904–908.', 'Türkçe uyarlama: Sönmez B, Oğuz Z, Kutlu L, Yıldırım A. Determination of nurses’ mental workloads using subjective methods. Journal of Clinical Nursing. 2017;26(3–4):514–523. doi:10.1111/jocn.13476.'] },
+    { part: 'rank', kind: 'written', title: 'Ekranları karşılaştırma soruları', text: 'Hemşire en sonda ekranları sıraya koyar. Resimde üç sıralamadan ilki görünüyor.' },
+    { part: 'analysis', kind: 'taken', title: 'Analiz (R)', text: 'Bunu hemşire değil, araştırma ekibi görür. Yayımlanmış, hazır istatistik yöntemleri kullanılır. Resimdeki sayılar uydurmadır.', cite: ['Karışık etkili modeller: lme4 (Bates D, Mächler M, Bolker B, Walker S. Journal of Statistical Software. 2015;67(1):1–48), lmerTest (Kuznetsova A, Brockhoff PB, Christensen RHB. Journal of Statistical Software. 2017;82(13):1–26), glmmTMB (Brooks ME ve ark. The R Journal. 2017;9(2):378–400), sıralı cevaplar için ordinal (Christensen RHB), karşılaştırmalar için emmeans (Lenth RV), model kontrolü için DHARMa (Hartig F). Çoklu test düzeltmesi: Holm S. A simple sequentially rejective multiple test procedure. Scandinavian Journal of Statistics. 1979;6(2):65–70.'] },
+  ] as Proof[],
+  proofKinds: { taken: 'Hazır kaynaktan alındı', written: 'Bu çalışma için yazıldı', provisional: 'Ölçek alındı, çevirisi geçici' },
+  validity: 'Bu çalışma için yazılan soruların geçerliği henüz gösterilmedi. Benzer örnekler yalnız dayanaktır, onların geçerliği bu sorulara geçmez. Sorular uzman görüşüyle son hâlini alacak.',
+  example: {
+    story: 'Üç gündür zatürre tedavisi görüyor. Akşamdan beri daha hızlı soluyor, iştahı yok.',
+    concern: 'Akşamdan beri halsiz, içime sinmiyor.',
+    by: 'önceki hemşire',
+    ai: 'Son ölçümlere göre kötüleşme riski orta.',
+    sus: 'Bu sistemi sıklıkla kullanmak isteyeceğimi düşünüyorum.',
+    tlx: { label: 'Zihinsel yük: Ne kadar düşünmeniz, karar vermeniz gerekti?', low: 'Çok az', high: 'Çok fazla' },
+    chart: 'Doğru karar oranı, örnek',
+    chartAxis: 'Vaka sırası',
+  },
 
   nextTitle: 'Şimdi ne yapılacak?',
   next: (target: number) => [
@@ -166,21 +188,33 @@ const en: typeof tr = {
   ],
 
   sourcesTitle: 'Where does each part come from?',
-  sourcesNote: 'The source of everything used on the screens and in the questionnaires.',
-  sources: [
-    { what: 'NEWS2 score', cite: 'Royal College of Physicians. National Early Warning Score (NEWS) 2: Standardising the assessment of acute-illness severity in the NHS. London: RCP; 2017. The points are computed from this chart exactly.' },
-    { what: 'Usability questionnaire (SUS, 10 items)', cite: 'Brooke J. SUS: a “quick and dirty” usability scale. In: Jordan PW et al. (eds), Usability Evaluation in Industry. London: Taylor & Francis; 1996. p. 189–194.' },
-    { what: 'Turkish form of the SUS', cite: 'Demirkol D, Şeneler Ç. Uşak Üniversitesi Sosyal Bilimler Dergisi. 2018;11(3):237–253 (Table A2). Items and scale ends taken word for word, unchanged.' },
-    { what: 'Workload questionnaire (NASA-TLX, 6 sliders, raw unweighted score)', cite: 'Hart SG, Staveland LE. Development of NASA-TLX (Task Load Index): results of empirical and theoretical research. Advances in Psychology. 1988;52:139–183. Raw score: Hart SG. NASA-Task Load Index (NASA-TLX); 20 years later. Proceedings of the Human Factors and Ergonomics Society Annual Meeting. 2006;50(9):904–908.' },
-    { what: 'Turkish text of the NASA-TLX', cite: 'Provisional translation for now. The Turkish adaptation validated with nurses: Sönmez B, Oğuz Z, Kutlu L, Yıldırım A. Determination of nurses’ mental workloads using subjective methods. Journal of Clinical Nursing. 2017;26(3–4):514–523. doi:10.1111/jocn.13476. It replaces this text once its authors share the items.' },
-    { what: '“What do you do now?” (3 choices)', cite: 'Written for this study. The idea behind it: in the NEWS2 guidance a higher score means measuring more often and telling a doctor (Royal College of Physicians, 2017). Experts decide the right answer.' },
-    { what: '“How worried are you about this patient?” (0–10)', cite: 'Written for this study. A similar question is the Worry Factor, which asks for a nurse’s worry once, in 5 steps: Romero-Brufau S, Gaines K, Nicolas CT, Johnson MG, Hickman J, Huddleston JM. The fifth vital sign? Nurse worry predicts inpatient deterioration within 24 hours. JAMIA Open. 2019;2(4):465–470. doi:10.1093/jamiaopen/ooz033.' },
-    { what: '“How sure are you?” (1–5)', cite: 'Written for this study. In a similar study nurses scored how sure they were of each judgement from 0 to 100: Yang H, Thompson C, Bland M. The effect of clinical experience, judgment task difficulty and time pressure on nurses’ confidence calibration in a high fidelity clinical simulation. BMC Medical Informatics and Decision Making. 2012;12:113. doi:10.1186/1472-6947-12-113.' },
-    { what: 'Questions about the participant and comparing the screens', cite: 'The five background questions and the ranking of the screens were written for this study.' },
-    { what: 'Validity of the questions written for this study', cite: 'Not shown yet. The similar examples are only what they lean on; their validity does not carry over. Experts give the questions their final form.' },
-    { what: 'Cases', cite: 'Invented, not real patients. Experts set the right answer of each case (Experts tab).' },
-    { what: 'Analysis (R)', cite: 'Mixed models: lme4 (Bates D, Mächler M, Bolker B, Walker S. Journal of Statistical Software. 2015;67(1):1–48), lmerTest (Kuznetsova A, Brockhoff PB, Christensen RHB. Journal of Statistical Software. 2017;82(13):1–26), glmmTMB (Brooks ME et al. The R Journal. 2017;9(2):378–400), ordinal for ordered answers (Christensen RHB), emmeans for comparisons (Lenth RV), DHARMa for model checks (Hartig F). Multiple-test correction: Holm S. A simple sequentially rejective multiple test procedure. Scandinavian Journal of Statistics. 1979;6(2):65–70.' },
+  sourcesNote: 'The pictures are from the screens a nurse sees. Where the arrow starts it says where that part comes from. The patient in the pictures is made up.',
+  proofs: [
+    { part: 'patient', kind: 'written', title: 'The patient and the story', text: 'Made up, not a real patient. Experts decide the right answer for every case (Experts tab).' },
+    { part: 'score', kind: 'taken', title: 'Measurements and the NEWS2 score', text: 'The points and the coloured steps are calculated exactly from the NEWS2 table. For example, a respiration rate of 22 gives 2 points.', cite: ['Royal College of Physicians. National Early Warning Score (NEWS) 2: Standardising the assessment of acute-illness severity in the NHS. London: RCP; 2017.'] },
+    { part: 'concern', kind: 'written', title: 'The previous nurse’s concern', text: 'The research team wrote the note and its level. The idea behind it: a nurse’s worry can tell in advance that a patient will get worse.', cite: ['Romero-Brufau S, Gaines K, Nicolas CT, Johnson MG, Hickman J, Huddleston JM. The fifth vital sign? Nurse worry predicts inpatient deterioration within 24 hours. JAMIA Open. 2019;2(4):465–470. doi:10.1093/jamiaopen/ooz033.'] },
+    { part: 'ai', kind: 'written', title: 'The AI alert', text: 'The research team wrote the text. No AI runs during the study. It looks the same as the concern, so that the two are compared fairly.' },
+    { part: 'decision', kind: 'written', title: '“What do you do now?”', text: 'The idea behind it: in the NEWS2 guidance a higher score means measuring more often and telling a doctor. Experts decide the right answer.', cite: ['Royal College of Physicians. National Early Warning Score (NEWS) 2: Standardising the assessment of acute-illness severity in the NHS. London: RCP; 2017.'] },
+    { part: 'worry', kind: 'written', title: '“How worried are you about this patient?”', text: 'One question from 0 to 10. A similar one is the Worry Factor, which asks for a nurse’s worry once, in 5 steps.', cite: ['Romero-Brufau S, Gaines K, Nicolas CT, Johnson MG, Hickman J, Huddleston JM. The fifth vital sign? Nurse worry predicts inpatient deterioration within 24 hours. JAMIA Open. 2019;2(4):465–470. doi:10.1093/jamiaopen/ooz033.'] },
+    { part: 'confidence', kind: 'written', title: '“How sure are you?”', text: 'One question from 1 to 5. In a similar study nurses scored how sure they were of each judgement from 0 to 100.', cite: ['Yang H, Thompson C, Bland M. The effect of clinical experience, judgment task difficulty and time pressure on nurses’ confidence calibration in a high fidelity clinical simulation. BMC Medical Informatics and Decision Making. 2012;12:113. doi:10.1186/1472-6947-12-113.'] },
+    { part: 'profile', kind: 'written', title: 'Questions about the participant', text: 'Role, experience, use of NEWS2 and of AI, trust in AI: five questions. The picture shows two of them.' },
+    { part: 'sus', kind: 'taken', title: 'Usability questionnaire (SUS)', text: 'The first of 10 items. The Turkish items and scale ends were taken word for word, unchanged.', cite: ['Original scale: Brooke J. SUS: a “quick and dirty” usability scale. In: Jordan PW et al. (eds), Usability Evaluation in Industry. London: Taylor & Francis; 1996. p. 189–194.', 'In Turkish: Demirkol D, Şeneler Ç. Uşak Üniversitesi Sosyal Bilimler Dergisi. 2018;11(3):237–253 (Table A2).'] },
+    { part: 'tlx', kind: 'provisional', title: 'Workload questionnaire (NASA-TLX)', text: 'The first of 6 sliders; the raw score without weights is used. The Turkish text is a provisional translation for now. The Turkish adaptation validated with nurses is below; it replaces this text once its authors share the items.', cite: ['Original scale: Hart SG, Staveland LE. Development of NASA-TLX (Task Load Index): results of empirical and theoretical research. Advances in Psychology. 1988;52:139–183. Raw score: Hart SG. NASA-Task Load Index (NASA-TLX); 20 years later. Proceedings of the Human Factors and Ergonomics Society Annual Meeting. 2006;50(9):904–908.', 'Turkish adaptation: Sönmez B, Oğuz Z, Kutlu L, Yıldırım A. Determination of nurses’ mental workloads using subjective methods. Journal of Clinical Nursing. 2017;26(3–4):514–523. doi:10.1111/jocn.13476.'] },
+    { part: 'rank', kind: 'written', title: 'Questions that compare the screens', text: 'At the very end the nurse puts the screens in order. The picture shows the first of three rankings.' },
+    { part: 'analysis', kind: 'taken', title: 'Analysis (R)', text: 'The research team sees this, not the nurse. Published, ready-made statistical methods are used. The numbers in the picture are made up.', cite: ['Mixed models: lme4 (Bates D, Mächler M, Bolker B, Walker S. Journal of Statistical Software. 2015;67(1):1–48), lmerTest (Kuznetsova A, Brockhoff PB, Christensen RHB. Journal of Statistical Software. 2017;82(13):1–26), glmmTMB (Brooks ME et al. The R Journal. 2017;9(2):378–400), ordinal for ordered answers (Christensen RHB), emmeans for comparisons (Lenth RV), DHARMa for model checks (Hartig F). Multiple-test correction: Holm S. A simple sequentially rejective multiple test procedure. Scandinavian Journal of Statistics. 1979;6(2):65–70.'] },
   ],
+  proofKinds: { taken: 'Taken from a published source', written: 'Written for this study', provisional: 'Scale taken, translation provisional' },
+  validity: 'The validity of the questions written for this study has not been shown yet. The similar examples are only what they lean on; their validity does not carry over. Experts give the questions their final form.',
+  example: {
+    story: 'Treated for pneumonia for three days. Breathing faster since the evening and not eating.',
+    concern: 'Weak since the evening. Something is not right.',
+    by: 'previous nurse',
+    ai: 'The latest measurements show a medium risk of getting worse.',
+    sus: 'I think that I would like to use this system frequently.',
+    tlx: { label: 'Mental demand: How mentally demanding was the task?', low: 'Very low', high: 'Very high' },
+    chart: 'Correct decisions, an example',
+    chartAxis: 'Order of the cases',
+  },
 
   nextTitle: 'What happens next?',
   next: (target) => [
