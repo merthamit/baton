@@ -89,7 +89,7 @@ public sealed record StudyReport(
             study.StudyId,
             study.Version,
             done.Count,
-            sessions.Count(s => s.Status == StudyStatus.InProgress),
+            sessions.Count(s => s.Status == StudyStatus.InProgress && s.ConsentAt is not null), // a prepared code is nobody yet
             sessions.Count(s => s.Status == StudyStatus.Withdrawn),
             study.Plan,
             Enum.GetValues<StudyCondition>().Select(c => Screen(study, done, c)).OfType<StudyReportScreen>().ToList(),

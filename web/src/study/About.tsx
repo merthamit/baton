@@ -26,6 +26,7 @@ export function About({ overview, onGo }: { overview: StudyOverview; onGo: (tab:
     text.notTitle,
     text.sourcesTitle,
     text.nextTitle,
+    ...(overview.role === 'Viewer' ? [] : [text.askTitle]),
   ];
 
   // Not links with a #: they would put a step in the history, and Back is for leaving the page.
@@ -197,6 +198,17 @@ export function About({ overview, onGo }: { overview: StudyOverview; onGo: (tab:
           </p>
         )}
       </section>
+
+      {overview.role !== 'Viewer' && (
+        <section>
+          {heading(text.askTitle)}
+          <ol>
+            {text.ask(overview.target, overview.casesEach).map((a) => (
+              <li key={a}>{a}</li>
+            ))}
+          </ol>
+        </section>
+      )}
     </article>
   );
 }

@@ -301,6 +301,7 @@ const tr = {
   uneven: (booklets: { booklet: number; right: number; wrong: number }[]) =>
     `Uzmanların kararlarıyla doğru ve yanlış uyarı sayısı eşit değil: ${booklets.map((b) => `Kitapçık ${b.booklet}: ${b.right} doğru, ${b.wrong} yanlış`).join('; ')}. Katılımcı almadan önce vakaları düzeltin ya da yeni yedek vaka ekleyin.`,
   locked: 'Katılımcılar cevap vermeye başladığı için doğru cevaplar kilitli.',
+  lockedMadeUp: 'Buradaki uydurma katılımcılar cevap verdiği için bu adım şimdilik kapalı. Gerçek çalışma boş başlar; ilk hemşire cevap verene kadar açık olur.',
 
   // report
   progressName: 'Analizin ilerlemesi',
@@ -658,6 +659,7 @@ const en: typeof tr = {
   uneven: (booklets) =>
     `With the experts’ decisions the right and the wrong cues are no longer equal in number: ${booklets.map((b) => `Booklet ${b.booklet}: ${b.right} right, ${b.wrong} wrong`).join('; ')}. Change the cases or add a spare case before the first participant.`,
   locked: 'Participants have started answering, so the right answers are locked.',
+  lockedMadeUp: 'The made-up participants here have answered, so this step is closed for now. The real study starts empty; the step is open until the first nurse answers.',
 
   progressName: 'Progress of the analysis',
   progressStart: 'The analysis is starting; the time left will appear here shortly.',

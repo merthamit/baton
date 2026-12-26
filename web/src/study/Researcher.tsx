@@ -49,8 +49,10 @@ export function Researcher({ covered = false, onOpen, onRemote, onSignIn, onKnow
   const { t, lang } = useT();
   const text = fieldworkTexts[lang];
   const [overview, setOverview] = useState<StudyOverview | null>(null);
+  // Somebody new first reads what Baton is, until they go on from there.
+  const [start] = useState<(typeof tabs)[number]>(() => (localStorage.getItem(aboutRead) === null ? 'about' : 'people'));
   const [loadFailed, setLoadFailed] = useState(false);
-  const [chosen, setTab] = useState<(typeof tabs)[number]>('people');
+  const [chosen, setTab] = useState(start);
   // The account menu sits in the top bar, which the page around this screen draws.
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const [navSlot, setNavSlot] = useState<HTMLElement | null>(null);
@@ -58,7 +60,6 @@ export function Researcher({ covered = false, onOpen, onRemote, onSignIn, onKnow
     setSlot(document.getElementById('study-account'));
     setNavSlot(document.getElementById('study-nav'));
   }, []);
-  const [invite, setInvite] = useState(() => localStorage.getItem(aboutRead) === null);
   const [analysis, setAnalysis] = useState<StudyAnalysis | null>(null); // here, so another tab does not cost a new run
 
   const load = useCallback(async () => {
@@ -95,10 +96,10 @@ export function Researcher({ covered = false, onOpen, onRemote, onSignIn, onKnow
   }, [load]);
 
   useEffect(() => {
-    const back = () => setTab(tabs.find((x) => x === placeNow().tab) ?? 'people');
+    const back = () => setTab(tabs.find((x) => x === placeNow().tab) ?? start);
     window.addEventListener('popstate', back);
     return () => window.removeEventListener('popstate', back);
-  }, []);
+  }, [start]);
 
   const closed = overview?.closed === true;
   const online = overview?.online === true;
@@ -142,9 +143,8 @@ export function Researcher({ covered = false, onOpen, onRemote, onSignIn, onKnow
     }
   };
   const open = (next: (typeof tabs)[number]) => {
-    if (next === 'about') {
+    if (tab === 'about' && next !== 'about') {
       localStorage.setItem(aboutRead, 'yes');
-      setInvite(false);
     }
     if (next !== tab) {
       goPlace({ inside: true, tab: next });
@@ -205,20 +205,12 @@ export function Researcher({ covered = false, onOpen, onRemote, onSignIn, onKnow
         </p>
         {overview.closed && overview.role !== 'Admin' && <p className="muted small no-print">{text.watched}</p>}
       </div>
-      {invite && tab === 'people' && (
-        <div className="about-invite no-print">
-          <p>{aboutTexts[lang].invite}</p>
-          <button type="button" className="btn primary" onClick={() => open('about')}>
-            {aboutTexts[lang].inviteGo}
-          </button>
-        </div>
-      )}
       {overview.madeUp && tab !== 'report' && tab !== 'about' && (
         <p className="made-up" role="note">
           {text.madeUp}
         </p>
       )}
-      {tab === 'profile' ? <Profile overview={overview} onChanged={load} /> : tab === 'visits' ? <Visits online={overview.online} /> : tab === 'members' ? <Members onChanged={load} /> : tab === 'about' ? <About overview={overview} onGo={open} /> : tab === 'report' ? <Report analysis={analysis} onAnalysis={setAnalysis} /> : tab === 'experts' ? <Experts online={overview.online} /> : <People overview={overview} onOpen={handOver} onChanged={load} />}
+      {tab === 'profile' ? <Profile overview={overview} onChanged={load} /> : tab === 'visits' ? <Visits online={overview.online} /> : tab === 'members' ? <Members onChanged={load} /> : tab === 'about' ? <About overview={overview} onGo={open} /> : tab === 'report' ? <Report analysis={analysis} onAnalysis={setAnalysis} /> : tab === 'experts' ? <Experts online={overview.online} madeUp={overview.madeUp} /> : <People overview={overview} onOpen={handOver} onChanged={load} />}
     </div>
   );
 }

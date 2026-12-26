@@ -330,6 +330,7 @@ export async function walk({ only, langs = ['tr', 'en'], raw = false, visit }) {
         const context = await browser.newContext({ reducedMotion: 'reduce', viewport: { width: 1440, height: 900 } });
         await context.addInitScript(([l, opening]) => {
           localStorage.setItem('baton.lang', l);
+          localStorage.setItem('baton.aboutRead', 'yes');
           if (!opening) { // as after a reload: behind the opening
             performance.getEntriesByType = () => [];
             if (history.state === null) history.replaceState({ inside: true, depth: 0 }, '');

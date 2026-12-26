@@ -13,8 +13,6 @@ interface Proof {
 
 const tr = {
   tab: 'Baton nedir?',
-  invite: 'İlk kez mi açıyorsunuz? Baton’un ne olduğunu, neyi ölçtüğünü ve ne işe yarayacağını iki dakikada okuyun.',
-  inviteGo: 'Baton nedir?',
   lead: 'Baton, hemşirelerle yapılacak bir araştırmanın uygulamasıdır. Tek bir soruya cevap arar:',
   question: 'Hemşireye ekranda bir uyarı gösterirsek daha doğru karar mı verir, yoksa uyarı yanlışsa ona kanar mı?',
   secret: 'Bu sayfa araştırma ekibi içindir. Hemşireler çalışmayı bitirmeden okumasın: aşağıda onlara baştan söylenmeyen bir bilgi var.',
@@ -115,13 +113,19 @@ const tr = {
     { tab: 'people' as const, go: 'Katılımcılar', text: `Gerekli onaylar alındıktan sonra hemşireler katılır. Hedef ${target} kişi.` },
     { tab: 'report' as const, go: 'Rapor', text: 'Tek düğmeyle analiz yapılır, sonuç Türkçe yorumuyla çıkar. İsteyen bütün cevapları CSV dosyası olarak indirip RStudio’da kendisi de inceler.' },
   ],
+  askTitle: 'Hocamızdan istediklerimiz',
+  ask: (target: number, each: number) => [
+    'Vakaları ve uyarı metinlerini okuyup gerçekçi olmayanları söylemesi. Hepsi Uzmanlar sayfasında, “Bütün vakalar ve kaynakları” başlığında.',
+    'Bu çalışma için yazdığımız soruların uygun olup olmadığını söylemesi. Sorular bu sayfada, “Neyi nereden aldık?” bölümünde.',
+    'Doğru cevapları belirleyecek en az üç deneyimli hemşire ya da hekim önermesi.',
+    `${target} katılımcı ve kişi başı ${each} vaka hedefinin uygun olup olmadığını söylemesi.`,
+    'Etik kurul ve kurum izni için yol göstermesi.',
+  ],
   guide: 'Adım adım kullanım için araştırmacı kılavuzu',
 };
 
 const en: typeof tr = {
   tab: 'What is Baton?',
-  invite: 'First time here? Read in two minutes what Baton is, what it measures and what it is for.',
-  inviteGo: 'What is Baton?',
   lead: 'Baton is the app of a study with nurses. It looks for the answer to one question:',
   question: 'If the screen shows a nurse an alert, do they decide better, or are they misled when the alert is wrong?',
   secret: 'This page is for the research team. Nurses should not read it before they have finished: it holds something they are not told at the start.',
@@ -221,6 +225,14 @@ const en: typeof tr = {
     { tab: 'experts', go: 'Experts', text: 'Experts decide the right answers. This must be finished before the nurses start.' },
     { tab: 'people', go: 'Participants', text: `Once the approvals are in place, the nurses take part. The target is ${target} people.` },
     { tab: 'report', go: 'Report', text: 'One button runs the analysis; the result comes with an explanation in words. The answers also download as a CSV file for RStudio.' },
+  ],
+  askTitle: 'What we ask of our supervisor',
+  ask: (target, each) => [
+    'To read the cases and the alerts and say which are not realistic. They are all on the Experts page, under “All cases and their sources”.',
+    'To say whether the questions we wrote for this study are suitable. They are on this page, under “Where does each part come from?”.',
+    'To suggest at least three experienced nurses or doctors who decide the right answers.',
+    `To say whether ${target} participants and ${each} cases each is a suitable target.`,
+    'To guide us through the ethics committee and the permission of the institution.',
   ],
   guide: 'The researcher guide, step by step',
 };

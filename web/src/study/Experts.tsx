@@ -54,7 +54,7 @@ async function restarted(version: string) {
 }
 
 /** Expert answers: send the form, load the files that come back, see the agreement, write the agreed answers into the case file. */
-export function Experts({ online = false }: { online?: boolean }) {
+export function Experts({ online = false, madeUp = false }: { online?: boolean; madeUp?: boolean }) {
   const { t, lang } = useT();
   const text = fieldworkTexts[lang];
   const [summary, setSummary] = useState<ExpertSummary | null>(null);
@@ -201,7 +201,7 @@ export function Experts({ online = false }: { online?: boolean }) {
           </li>
           <li data-now={(summary.people.length > 0 && summary.waiting === 0 && !summary.locked) || undefined}>
             <h3>{text.stepWrite}</h3>
-            <p>{summary.locked ? text.locked : text.writeNote}</p>
+            <p>{!summary.locked ? text.writeNote : madeUp ? text.lockedMadeUp : text.locked}</p>
             <div className="button-row">
               <button type="button" className="btn primary" disabled={busy || summary.locked || summary.agreed === 0} onClick={() => setAsking('apply')}>
                 {text.apply}

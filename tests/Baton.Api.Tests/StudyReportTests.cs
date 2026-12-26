@@ -117,10 +117,15 @@ public class StudyReportTests(WebApplicationFactory<Program> factory) : IClassFi
         var study = Study;
         var open = Full(study);
         open.FinishedAt = null;
+        open.ConsentAt = At;
         var withdrawn = Full(study);
         withdrawn.WithdrawnAt = At;
 
-        var report = StudyReport.Of(study, [open, withdrawn]);
+        var prepared = Full(study); // a code nobody has used yet: not somebody who is under way
+        prepared.FinishedAt = null;
+        prepared.ConsentAt = null;
+
+        var report = StudyReport.Of(study, [open, withdrawn, prepared]);
 
         Assert.Equal((0, 1, 1), (report.Completed, report.InProgress, report.Withdrawn));
         Assert.Empty(report.Screens);

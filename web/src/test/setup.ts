@@ -3,7 +3,14 @@ import { cleanup } from '@testing-library/react';
 import { afterEach, beforeEach } from 'vitest';
 
 // The opening has its own test; everywhere else the page starts behind it.
-beforeEach(() => window.history.replaceState({ inside: true, depth: 0 }, ''));
+beforeEach(() => {
+  window.history.replaceState({ inside: true, depth: 0 }, '');
+  try {
+    localStorage.setItem('baton.aboutRead', 'yes'); // not the first visit, which starts on "What is Baton?"
+  } catch {
+    // no storage in this test
+  }
+});
 
 afterEach(() => {
   cleanup();

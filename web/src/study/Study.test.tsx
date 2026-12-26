@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { LanguageProvider } from '../i18n/LanguageProvider';
 import { renderIn } from '../test/render';
@@ -799,9 +799,8 @@ describe('researcher screen', () => {
     localStorage.removeItem('baton.aboutRead');
     route({ '/api/study': () => respond(200, overview) });
     renderIn(<Researcher onOpen={() => {}} />);
-    await userEvent.click((await screen.findAllByRole('button', { name: 'What is Baton?' }))[1]!);
 
-    expect(screen.getByRole('heading', { name: 'What is Baton?' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'What is Baton?' })).toBeInTheDocument();
     expect(screen.getByText(/Nurses should not read it before they have finished/)).toBeInTheDocument();
     expect(screen.getByText(/The numbers below are made up/)).toBeInTheDocument();
     expect(document.querySelector('.about .bars')).toHaveAttribute('data-seen'); // without it the bars stay empty
@@ -809,7 +808,11 @@ describe('researcher screen', () => {
     const last = screen.getByRole('heading', { name: 'What happens next?' }).closest('section')!;
     await userEvent.click(within(last).getByRole('button', { name: 'Participants' }));
     expect(screen.queryByRole('heading', { name: 'What is Baton?' })).not.toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: 'What is Baton?' })).toHaveLength(1); // the invitation is gone, the tab stays
+    expect(screen.getAllByRole('button', { name: 'What is Baton?' })).toHaveLength(1);
+    cleanup();
+    renderIn(<Researcher onOpen={() => {}} />); // the next time it opens on the participants
+    await screen.findByRole('button', { name: 'What is Baton?' });
+    expect(screen.queryByRole('heading', { name: 'What is Baton?' })).not.toBeInTheDocument();
   });
 
   it('has a contents list that goes to every part and back', async () => {

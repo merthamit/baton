@@ -52,7 +52,10 @@ const overview: StudyOverview = {
   approved: 0, madeUp: false, backedUpAt: null, lost: null, joinAddresses: ['http://10.0.0.5:5188/study'], online: false, closed: false, role: 'Admin', waiting: 0, name: '',
 };
 
-beforeEach(() => window.localStorage.clear());
+beforeEach(() => {
+  window.localStorage.clear();
+  window.localStorage.setItem('baton.aboutRead', 'yes');
+});
 
 /** Every part of the case is in its place and the clock has started, in the frame after that. */
 const started = async () => {
@@ -842,6 +845,18 @@ describe('expert answers', () => {
     realism: { answers: 5, yes: 3, notAnswered: 1, cases: 2, allYes: 1, mostlyNo: 1 },
     uneven: [{ booklet: 2, right: 13, wrong: 11 }],
   };
+
+  it('says that made-up participants, not real ones, closed the last step', async () => {
+    server({
+      'GET /api/study': () => answer(200, { ...overview, madeUp: true }),
+      'GET /api/study/experts': () => answer(200, { ...summary, locked: true }),
+    });
+    renderIn(<Researcher onOpen={() => {}} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Experts' }));
+
+    expect(await screen.findByText(/made-up participants here have answered/)).toBeInTheDocument();
+    expect(screen.queryByText(/Participants have started answering/)).not.toBeInTheDocument();
+  });
 
   it('shows the agreement and the cases that wait, and applies only after the question', async () => {
     const calls = server({
