@@ -180,6 +180,7 @@ const tr = {
   remoteMessage: (link: string, code: string) =>
     `Merhaba, Baton çalışmasına katılmak için bu linki açın: ${link}\nGiriş kodunuz: ${code}\nYarıda bırakırsanız aynı linkle kaldığınız yerden devam edersiniz.`,
   remoteNote: 'Her kod tek kişiliktir. Yarıda kalırsa hemşire aynı linkle kaldığı yerden devam eder. Kodlar aşağıdaki tabloda da durur.',
+  remoteOnlyHere: 'Bu link yalnız bu bilgisayarda açılır. Hemşireye göndermek için Baton’u internet adresinden açıp kodu orada hazırlayın.',
   remoteOff: 'Telefonlar şu an bu bilgisayara ulaşamaz. Kod yine de çıkar ama hemşire aynı ağda değilse giremez.',
   refusedCount: 'Bir seferde 1 ile 100 arasında kod açılabilir.',
 
@@ -534,6 +535,7 @@ const en: typeof tr = {
   remoteMessage: (link, code) =>
     `Hello, to take part in the Baton study open this link: ${link}\nYour entry code: ${code}\nIf you stop halfway, the same link takes you back to where you were.`,
   remoteNote: 'Each code is for one person. If she stops halfway, the same link takes her back. The codes also stay in the table below.',
+  remoteOnlyHere: 'This link opens on this computer only. To send one to a nurse, open Baton at its internet address and make the code there.',
   remoteOff: 'Phones cannot reach this computer now. The code is made, but a nurse outside this network cannot use it.',
   refusedCount: 'Open 1 to 100 codes at a time.',
 

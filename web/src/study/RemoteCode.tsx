@@ -49,6 +49,7 @@ export function RemoteCode({ address, conditions, careful, onChanged }: RemoteCo
   };
 
   const link = made && address ? `${address}?kod=${made.joinCode}` : null;
+  const onlyHere = link !== null && /^http:\/\/(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(link);
   const message = made ? text.remoteMessage(link ?? address ?? '', spaced(made.joinCode)) : '';
   const copy = async () => {
     try {
@@ -96,6 +97,7 @@ export function RemoteCode({ address, conditions, careful, onChanged }: RemoteCo
               </div>
             )}
           </dl>
+          {onlyHere && <p className="remote-only-here small">{text.remoteOnlyHere}</p>}
           <div className="button-row">
             <button type="button" className="btn primary" onClick={() => void copy()}>
               {text.remoteCopy}

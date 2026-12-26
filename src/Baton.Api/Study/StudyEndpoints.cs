@@ -188,7 +188,7 @@ public static class StudyEndpoints
                 study.Cases.Count(c => c.Experts is not null),
                 analyst.MadeUp,
                 store.BackedUpAt,
-                door.Online ? [$"https://{request.Host}/study"] : StudyNetwork.Addresses(server),
+                door.Online ? [StudyNetwork.OnlineAddress(request.Host)] : StudyNetwork.Addresses(server),
                 viewer ? null : store.Lost,
                 door.Online,
                 door.Closed,

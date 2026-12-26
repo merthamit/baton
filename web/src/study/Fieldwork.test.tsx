@@ -652,6 +652,20 @@ describe('a code for a nurse on her own phone', () => {
     expect(writes[0]).toContain('http://10.0.0.5:5188/study?kod=KTR852');
     expect(writes[0]).toContain('KTR-852');
     expect(within(box).getByRole('link', { name: 'Send on WhatsApp' })).toHaveAttribute('href', expect.stringContaining('https://wa.me/?text='));
+    expect(within(box).queryByText(/opens on this computer only/)).not.toBeInTheDocument();
+  });
+
+  it('says so when the link opens on this computer only', async () => {
+    server({
+      'GET /api/study': () => answer(200, { ...overview, approved: 72, online: true, joinAddresses: ['http://localhost:5188/study'] }),
+      'POST /api/study/sessions/many': () => answer(200, { opened: 1, codes: [{ id: 'n1', participant: 'H07', joinCode: 'KTR852' }] }),
+    });
+    renderIn(<Researcher onOpen={() => {}} />);
+    const box = await screen.findByRole('region', { name: 'A nurse joins from her own phone' });
+    await userEvent.click(within(box).getByRole('button', { name: 'Make a code' }));
+
+    expect(await within(box).findByText('http://localhost:5188/study?kod=KTR852')).toBeInTheDocument();
+    expect(within(box).getByText(/opens on this computer only/)).toBeInTheDocument();
   });
 });
 

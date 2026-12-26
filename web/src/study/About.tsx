@@ -1,5 +1,7 @@
+import { useRef } from 'react';
 import { aboutTexts } from '../i18n/about';
 import { useT } from '../i18n/LanguageProvider';
+import { useSeen } from './motion';
 import type { StudyOverview } from './studyClient';
 
 /**
@@ -9,6 +11,45 @@ import type { StudyOverview } from './studyClient';
 export function About({ overview, onGo }: { overview: StudyOverview; onGo: (tab: 'people' | 'experts' | 'report') => void }) {
   const { lang } = useT();
   const text = aboutTexts[lang];
+  const [bars, seen] = useSeen<HTMLUListElement>();
+  const contents = useRef<HTMLHeadingElement>(null);
+  const parts = useRef(new Map<string, HTMLHeadingElement>());
+  const titles = [
+    text.problemTitle,
+    text.screensTitle,
+    text.stepsTitle,
+    text.trickTitle,
+    text.keyTitle,
+    text.readTitle,
+    text.aimTitle,
+    text.notTitle,
+    text.sourcesTitle,
+    text.nextTitle,
+  ];
+
+  // Not links with a #: they would put a step in the history, and Back is for leaving the page.
+  const goTo = (to: HTMLElement | null | undefined) => {
+    to?.focus({ preventScroll: true });
+    to?.scrollIntoView({ block: 'start' }); // at once: gliding over the whole page takes long and can stop half way
+  };
+  const heading = (title: string) => (
+    <div className="about-title">
+      <h2
+        tabIndex={-1}
+        ref={(at) => {
+          if (at) {
+            parts.current.set(title, at);
+          }
+        }}
+      >
+        {title}
+      </h2>
+      <button type="button" className="about-back no-print" onClick={() => goTo(contents.current)}>
+        <span aria-hidden="true">↑ </span>
+        {text.contentsTitle}
+      </button>
+    </div>
+  );
   return (
     <article className="about">
       <header className="about-head">
@@ -20,15 +61,30 @@ export function About({ overview, onGo }: { overview: StudyOverview; onGo: (tab:
         {text.secret}
       </p>
 
+      <nav className="about-contents no-print" aria-label={text.contentsTitle}>
+        <h2 tabIndex={-1} ref={contents}>
+          {text.contentsTitle}
+        </h2>
+        <ol className="about-list">
+          {titles.map((title) => (
+            <li key={title}>
+              <button type="button" onClick={() => goTo(parts.current.get(title))}>
+                {title}
+              </button>
+            </li>
+          ))}
+        </ol>
+      </nav>
+
       <section>
-        <h2>{text.problemTitle}</h2>
+        {heading(text.problemTitle)}
         {text.problem.map((p) => (
           <p key={p}>{p}</p>
         ))}
       </section>
 
       <section>
-        <h2>{text.screensTitle}</h2>
+        {heading(text.screensTitle)}
         <p>{text.screensNote}</p>
         <ul className="about-screens">
           {text.screens.map((s) => (
@@ -58,7 +114,7 @@ export function About({ overview, onGo }: { overview: StudyOverview; onGo: (tab:
       </section>
 
       <section>
-        <h2>{text.stepsTitle}</h2>
+        {heading(text.stepsTitle)}
         <ol>
           {text.steps(overview.casesEach).map((s) => (
             <li key={s}>{s}</li>
@@ -67,21 +123,21 @@ export function About({ overview, onGo }: { overview: StudyOverview; onGo: (tab:
       </section>
 
       <section className="about-trick">
-        <h2>{text.trickTitle}</h2>
+        {heading(text.trickTitle)}
         {text.trick.map((p) => (
           <p key={p}>{p}</p>
         ))}
       </section>
 
       <section>
-        <h2>{text.keyTitle}</h2>
+        {heading(text.keyTitle)}
         <p>{text.key}</p>
       </section>
 
       <section>
-        <h2>{text.readTitle}</h2>
+        {heading(text.readTitle)}
         <p>{text.readNote}</p>
-        <ul className="bars">
+        <ul ref={bars} className="bars" data-seen={seen}>
           {text.bars.map((b) => (
             <li key={b.name}>
               <span className="bar-name">{b.name}</span>
@@ -96,7 +152,7 @@ export function About({ overview, onGo }: { overview: StudyOverview; onGo: (tab:
       </section>
 
       <section>
-        <h2>{text.aimTitle}</h2>
+        {heading(text.aimTitle)}
         <ul>
           {text.aim.map((p) => (
             <li key={p}>{p}</li>
@@ -105,7 +161,7 @@ export function About({ overview, onGo }: { overview: StudyOverview; onGo: (tab:
       </section>
 
       <section>
-        <h2>{text.notTitle}</h2>
+        {heading(text.notTitle)}
         <ul>
           {text.not(overview.online).map((p) => (
             <li key={p}>{p}</li>
@@ -114,7 +170,7 @@ export function About({ overview, onGo }: { overview: StudyOverview; onGo: (tab:
       </section>
 
       <section className="about-sources">
-        <h2>{text.sourcesTitle}</h2>
+        {heading(text.sourcesTitle)}
         <p>{text.sourcesNote}</p>
         <dl>
           {text.sources.map((x) => (
@@ -127,7 +183,7 @@ export function About({ overview, onGo }: { overview: StudyOverview; onGo: (tab:
       </section>
 
       <section>
-        <h2>{text.nextTitle}</h2>
+        {heading(text.nextTitle)}
         <ol className="about-next">
           {text.next(overview.target).filter((n) => overview.role !== 'Viewer' || n.tab === 'report').map((n) => (
             <li key={n.tab}>

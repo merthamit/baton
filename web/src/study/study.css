@@ -3036,3 +3036,91 @@ dialog.case-look {
   color: var(--muted);
   overflow-wrap: anywhere;
 }
+
+/* The contents page: numbered like the parts below, one press goes there and one press comes back. */
+.about {
+  counter-reset: part;
+}
+
+.about > section {
+  counter-increment: part;
+}
+
+.about-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 20px;
+}
+
+.about :is(.about-title, .about-contents) h2 {
+  scroll-margin-top: 20px;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.about-title h2::before {
+  content: counter(part) '. ';
+  color: var(--accent);
+}
+
+.about-list {
+  counter-reset: line;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 0 32px;
+  padding: 0;
+  list-style: none;
+}
+
+.about .about-list li {
+  counter-increment: line;
+  max-width: none;
+}
+
+.about-list button,
+.about-back {
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.about-list button {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+  font-weight: 700;
+}
+
+.about-list button::before {
+  content: counter(line) '.';
+  flex: 0 0 1.6em;
+}
+
+.about-back {
+  flex: none;
+  min-height: 44px;
+  padding: 8px 0;
+  font-size: 0.95rem;
+}
+
+.about-list button:hover,
+.about-back:hover {
+  text-decoration: underline;
+}
+
+/* A link that opens on this computer only is said beside the link, before it is sent to anybody. */
+.remote-only-here {
+  max-width: 60ch;
+  padding: 10px 14px;
+  background: var(--foil);
+  font-weight: 700;
+}

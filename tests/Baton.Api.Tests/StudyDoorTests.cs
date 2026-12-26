@@ -81,7 +81,12 @@ public sealed class StudyDoorTests(WebApplicationFactory<Program> factory) : ICl
         client.DefaultRequestHeaders.Add("Cookie", await SignIn(client));
         var overview = await client.GetFromJsonAsync<JsonElement>("/api/study");
         Assert.True(overview.GetProperty("online").GetBoolean());
-        Assert.Equal("https://localhost/study", overview.GetProperty("joinAddresses")[0].GetString());
+        Assert.Equal("http://localhost/study", overview.GetProperty("joinAddresses")[0].GetString()); // no https on the computer itself
+
+        client.DefaultRequestHeaders.Host = "baton.example.org";
+        overview = await client.GetFromJsonAsync<JsonElement>("/api/study");
+        Assert.Equal("https://baton.example.org/study", overview.GetProperty("joinAddresses")[0].GetString());
+        client.DefaultRequestHeaders.Host = null;
 
         var cleared = Assert.Single((await client.PostAsync("/api/study/sign-out", null)).Headers.GetValues("Set-Cookie"));
         Assert.StartsWith($"{StudyDoor.Cookie}=;", cleared, StringComparison.Ordinal);

@@ -805,11 +805,37 @@ describe('researcher screen', () => {
     expect(screen.getByRole('heading', { name: 'What is Baton?' })).toBeInTheDocument();
     expect(screen.getByText(/Nurses should not read it before they have finished/)).toBeInTheDocument();
     expect(screen.getByText(/The numbers below are made up/)).toBeInTheDocument();
+    expect(document.querySelector('.about .bars')).toHaveAttribute('data-seen'); // without it the bars stay empty
 
     const last = screen.getByRole('heading', { name: 'What happens next?' }).closest('section')!;
     await userEvent.click(within(last).getByRole('button', { name: 'Participants' }));
     expect(screen.queryByRole('heading', { name: 'What is Baton?' })).not.toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: 'What is Baton?' })).toHaveLength(1); // the invitation is gone, the tab stays
+  });
+
+  it('has a contents list that goes to every part and back', async () => {
+    const seen: (string | null)[] = [];
+    const before = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (this: Element) {
+      seen.push(this.textContent);
+    };
+    try {
+      route({ '/api/study': () => respond(200, overview) });
+      renderIn(<Researcher onOpen={() => {}} />);
+      await userEvent.click((await screen.findAllByRole('button', { name: 'What is Baton?' }))[0]!);
+      const list = screen.getByRole('navigation', { name: 'Contents' });
+      const parts = [...document.querySelectorAll('.about > section h2')].map((h) => h.textContent);
+      expect(within(list).getAllByRole('button').map((b) => b.textContent)).toEqual(parts);
+
+      for (const part of parts) {
+        await userEvent.click(within(list).getByRole('button', { name: part! }));
+        expect(screen.getByRole('heading', { name: part! })).toHaveFocus();
+      }
+      await userEvent.click(screen.getAllByRole('button', { name: /Contents/ })[0]!);
+      expect(seen).toEqual([...parts, 'Contents']);
+    } finally {
+      Element.prototype.scrollIntoView = before;
+    }
   });
 
   it('says how long the running analysis still needs', async () => {

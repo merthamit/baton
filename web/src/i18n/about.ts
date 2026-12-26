@@ -9,6 +9,7 @@ const tr = {
   question: 'Hemşireye ekranda bir uyarı gösterirsek daha doğru karar mı verir, yoksa uyarı yanlışsa ona kanar mı?',
   secret: 'Bu sayfa araştırma ekibi içindir. Hemşireler çalışmayı bitirmeden okumasın: aşağıda onlara baştan söylenmeyen bir bilgi var.',
 
+  contentsTitle: 'İçindekiler',
   problemTitle: 'Sorun ne?',
   problem: [
     'Hastanede yatan birinin durumu çoğu zaman birden değil, saatler içinde bozulur. Hemşire düzenli olarak nabız, tansiyon, solunum ve ateş gibi değerleri ölçer. Bu değerler tek bir puana çevrilir. Puanın adı NEWS2: ne kadar yüksekse tehlike o kadar büyüktür.',
@@ -99,6 +100,7 @@ const en: typeof tr = {
   question: 'If the screen shows a nurse an alert, do they decide better, or are they misled when the alert is wrong?',
   secret: 'This page is for the research team. Nurses should not read it before they have finished: it holds something they are not told at the start.',
 
+  contentsTitle: 'Contents',
   problemTitle: 'What is the problem?',
   problem: [
     'A patient in hospital usually gets worse over hours, not all at once. The nurse regularly measures the pulse, blood pressure, breathing, temperature and more. These values are turned into one score, called NEWS2: the higher it is, the greater the danger.',

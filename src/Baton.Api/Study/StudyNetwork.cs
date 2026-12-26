@@ -37,6 +37,12 @@ public static class StudyNetwork
     }
 
     /// <summary>
+    /// The page's address for a Baton on the internet, from the name the researcher reached it by. The proxy in front speaks
+    /// https; Baton itself speaks plain http, so the same Baton opened on its own computer has no https to send anybody to.
+    /// </summary>
+    public static string OnlineAddress(HostString host) => $"{(IsLocal(host.Host) ? "http" : "https")}://{host}/study";
+
+    /// <summary>
     /// Runs Baton for somebody who double-clicked a start file: plain Turkish text in the window, the page in the browser, and
     /// a second double click opens the page again instead of failing on the busy port.
     /// </summary>
